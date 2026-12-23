@@ -1,6 +1,18 @@
 {
-  "name": "@kala/api-client", "version": "0.1.0", "private": true, "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "typecheck": "tsc -p ." },
-  "dependencies": { "@kala/types": "workspace:*", "@kala/schemas": "workspace:*", "@kala/business-logic": "workspace:*" }
+  "name": "@kala/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@kala/business-logic": "workspace:*",
+    "@kala/schemas": "workspace:*",
+    "@kala/types": "workspace:*",
+    "@supabase/supabase-js": "^2.121.0"
+  }
 }
