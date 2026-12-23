@@ -26,7 +26,7 @@ export function Connections() {
         <Section title="Requests for you" show={d.incoming.length}><ul className="space-y-3">{d.incoming.map((c) => <Person key={c.id} c={c}><Button onClick={() => answer(c, true)}>Accept</Button><Button look="quiet" onClick={() => answer(c, false)}>Decline</Button></Person>)}</ul></Section>
         <Section title="Waiting for an answer" show={d.outgoing.length}><ul className="space-y-3">{d.outgoing.map((c) => <Person key={c.id} c={c}><Button look="quiet" onClick={() => act(() => api.removeConnection(c.id), 'Request withdrawn.')}>Withdraw</Button></Person>)}</ul></Section>
         <Section title={plural(d.connected.length, 'connection')} show={d.connected.length}><ul className="space-y-3">{d.connected.map((c) => <Person key={c.id} c={{ ...c, note: '' }}><ButtonLink look="soft" to={`/u/${c.person.username}`}>See their work</ButtonLink><Button look="bare" onClick={() => act(() => api.removeConnection(c.id), 'Connection ended.')}>End connection</Button></Person>)}</ul></Section>
-        {!d.incoming.length && !d.outgoing.length && !d.connected.length && <Empty title="No connections yet">Connect with artists you meet on Discover.<div className="mt-4"><ButtonLink to="/discover">Discover people</ButtonLink></div></Empty>}
+        {!d.incoming.length && !d.outgoing.length && !d.connected.length && <Empty title="No connections yet">Connect with people you meet on Discover.<div className="mt-4"><ButtonLink to="/discover">Discover people</ButtonLink></div></Empty>}
       </>}</Load>
     </Page>
   );
@@ -42,6 +42,8 @@ function sentence(n: NotificationView): { text: ReactNode; to: string } {
     case 'like': return { text: <>{b} liked {t}</>, to: work };
     case 'collect': return { text: <>{b} added {t} to a collection</>, to: work };
     case 'comment': return { text: <>{b} commented on {t}: {n.text}</>, to: work };
+    case 'interpretation': return { text: <>{b} interpreted “{n.text}” with {t}</>, to: work };
+    case 'picked': return { text: <><strong>{n.text}</strong> picked {t}</>, to: work };
     case 'connection_request': return { text: <>{b} would like to connect: {n.text}</>, to: '/connections' };
     case 'connection_accepted': return { text: <>You’re now connected with {b}</>, to: first };
     case 'content_hidden': return { text: n.text, to: work };

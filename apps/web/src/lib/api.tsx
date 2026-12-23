@@ -2,7 +2,8 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Rea
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 import { browserStore, createDemoApi, createSupabaseApi, type DemoApi, type KalaApi } from '@kala/api-client';
-import { KalaError } from '@kala/types';
+import { KalaError, type ChallengeCard } from '@kala/types';
+import { track } from '@kala/analytics';
 
 export const isSingleFile = import.meta.env.MODE === 'singlefile';
 
@@ -64,6 +65,29 @@ export function useGate() {
     if (me?.onboarded) action();
     else navigate(me ? '/welcome' : '/signin', { state: { from: location.pathname } });
   };
+}
+
+/** Sends a link through the phone's share sheet, or copies it on a computer. */
+export function useShare() {
+  const { say } = useAct();
+  return async (what: 'work' | 'collection' | 'challenge' | 'theatre', path: string, title: string) => {
+    if (isSingleFile) return say('Links can be shared in the live app, not in this demo.');
+    const url = window.location.origin + path;
+    if (typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ title: `${title} on KALA`, url }); track('share_link', { what, method: 'share' }); } catch { /* closed without sharing */ }
+      return;
+    }
+    try { await navigator.clipboard.writeText(url); track('share_link', { what, method: 'copy' }); say('Link copied.'); } catch { say(`Copy this link: ${url}`); }
+  };
+}
+
+const date = (at: string) => new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+/** When a challenge opens or closes, counted in the viewer's own days. */
+export function timing(c: Pick<ChallengeCard, 'state' | 'startsAt' | 'endsAt'>) {
+  if (c.state === 'planned') return `opens ${date(c.startsAt)}, ends ${date(c.endsAt)}`;
+  if (c.state === 'ended') return `ended ${date(c.endsAt)}`;
+  const days = Math.round((new Date(c.endsAt).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+  return days <= 0 ? 'last day today' : days === 1 ? 'ends tomorrow' : `${days} days left`;
 }
 
 export function ago(at: string) {

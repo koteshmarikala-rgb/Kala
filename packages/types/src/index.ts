@@ -36,7 +36,7 @@ export const REPORT_REASONS = {
   other: 'Something else',
 } as const;
 export type ReportReason = keyof typeof REPORT_REASONS;
-export type ReportTarget = 'work' | 'comment' | 'profile';
+export type ReportTarget = 'work' | 'comment' | 'profile' | 'theatre';
 export type Severity = 'critical' | 'high' | 'medium' | 'low';
 
 export const NOTIFICATION_KINDS = {
@@ -44,6 +44,8 @@ export const NOTIFICATION_KINDS = {
   like: 'Likes on your work',
   comment: 'Comments and replies',
   collect: 'Your work added to a collection',
+  interpretation: 'Interpretations of your work',
+  picked: 'Your work being picked',
   connection_request: 'Connection requests',
   connection_accepted: 'Accepted connections',
   report_outcome: 'Outcomes of your reports',
@@ -51,7 +53,9 @@ export const NOTIFICATION_KINDS = {
 } as const;
 export type NotificationKind = keyof typeof NOTIFICATION_KINDS;
 
-export type MediaKind = 'image' | 'audio' | 'video';
+export type FileKind = 'image' | 'audio' | 'video';
+/** "text" is a written piece, which has no file. */
+export type MediaKind = FileKind | 'text';
 
 export interface Profile {
   id: string;
@@ -87,12 +91,28 @@ export interface Work {
   noAiTraining: boolean;
   ownershipConfirmed: boolean;
   hidden: boolean;
+  /** The words of a written piece, and empty for everything else. Cards carry only the start. */
+  body: string;
+  /** The challenge this was made for. */
+  challengeId: string | null;
+  /** The theatre it was shared in. */
+  theatreId: string | null;
+  /** Only members of its theatre can see it. */
+  membersOnly: boolean;
+  /** Chosen by the theatre's directors, or by KALA from one of its own challenges. */
+  picked: boolean;
+  /** The other person's work that this one answers. */
+  interpretsId: string | null;
   createdAt: string;
 }
 
 export interface WorkCard extends Work {
   owner: Profile;
-  /** Null when an audio or video work has no cover image. */
+  theatre: { id: string; name: string } | null;
+  challenge: { id: string; title: string } | null;
+  /** Null when the original is gone or can't be seen. */
+  interprets: { id: string; title: string; by: string } | null;
+  /** Null for written pieces, and when an audio or video work has no cover image. */
   thumbUrl: string | null;
   likeCount: number;
   liked: boolean;
@@ -111,7 +131,10 @@ export interface Comment {
 export interface CommentView extends Comment { author: Profile; replies: CommentView[] }
 
 export interface WorkDetail extends WorkCard {
-  mediaUrl: string;
+  /** Null for written pieces. */
+  mediaUrl: string | null;
+  original: WorkCard | null;
+  interpretations: WorkCard[];
   comments: CommentView[];
   commentCount: number;
   inCollections: CollectionCard[];
@@ -158,6 +181,8 @@ export interface ProfileDetail extends ArtistCard {
   followingCount: number;
   connectionCount: number;
   mutuals: Profile[];
+  /** The ones the viewer is allowed to know about. */
+  theatres: { id: string; name: string }[];
   works: WorkCard[];
   collections: CollectionCard[];
   isMe: boolean;
@@ -188,7 +213,76 @@ export interface ReportView {
   excerpt: string;
 }
 
+export interface Challenge {
+  id: string;
+  title: string;
+  brief: string;
+  /** Empty when every art form is welcome. */
+  disciplines: Discipline[];
+  startsAt: string;
+  endsAt: string;
+  /** Null when it's for everyone on KALA. */
+  theatreId: string | null;
+  /** Lets people outside a public theatre take part. */
+  openToAll: boolean;
+}
+export interface ChallengeCard extends Challenge {
+  /** Only the people running a challenge receive planned ones. */
+  state: 'planned' | 'open' | 'ended';
+  entryCount: number;
+  entered: boolean;
+  theatre: { id: string; name: string } | null;
+  canEnter: boolean;
+  canManage: boolean;
+  covers: string[];
+}
+export interface ChallengeDetail extends ChallengeCard { works: WorkCard[] }
+
+export const THEATRE_KINDS = {
+  university: 'University or college', school: 'School', company: 'Company', city: 'City', arts: 'Art community', group: 'Independent group',
+} as const;
+export type TheatreKind = keyof typeof THEATRE_KINDS;
+/** Directors run a theatre: its programme, its picks and its members. */
+export type TheatreRole = 'director' | 'member';
+/** A university, a company, a city or a group, with its own people, stages and challenges. */
+export interface Theatre {
+  id: string;
+  name: string;
+  kind: TheatreKind;
+  about: string;
+  city: string;
+  /** Who can watch. */
+  visibility: 'public' | 'members';
+  /** People can only join with a link from a member. */
+  needsInvite: boolean;
+  hidden: boolean;
+}
+export interface TheatreCard extends Theatre {
+  memberCount: number;
+  /** Null for people who haven't joined. */
+  role: TheatreRole | null;
+  canManage: boolean;
+  /** False for outsiders of a members-only theatre: they see its name and description, and nothing inside. */
+  canWatch: boolean;
+  /** Only members and moderators receive it. */
+  inviteCode: string | null;
+  covers: string[];
+}
+export interface TheatreDetail extends TheatreCard {
+  challenges: ChallengeCard[];
+  works: WorkCard[];
+  /** Empty for visitors who aren't signed in. */
+  people: { person: Profile; role: TheatreRole }[];
+}
+
+export interface InterpretationPair { original: WorkCard; answer: WorkCard }
+
 export interface HomeSections {
+  challenges: ChallengeCard[];
+  interpretations: InterpretationPair[];
+  /** The ones the person belongs to, and the newest work in them. */
+  theatres: TheatreCard[];
+  fromTheatres: WorkCard[];
   forYou: WorkCard[];
   artists: ArtistCard[];
   following: WorkCard[];

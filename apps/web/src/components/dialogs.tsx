@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check as Tick, Plus } from 'lucide-react';
-import { CONNECTION_REASONS, REPORT_REASONS, type Collection, type ConnectionReason, type Profile, type ReportReason, type ReportTarget, type WorkCard } from '@kala/types';
+import { CONNECTION_REASONS, DISCIPLINES, REPORT_REASONS, type Challenge, type Collection, type ConnectionReason, type Profile, type ReportReason, type ReportTarget, type WorkCard } from '@kala/types';
+import type { ChallengeFields } from '@kala/schemas';
 import { track } from '@kala/analytics';
 import { api, plural, useAct } from '../lib/api';
-import { Button, Check, Dialog, Field } from './ui';
+import { Button, Check, Chip, Dialog, Field } from './ui';
 
 export function CollectionForm({ initial, submit, onSubmit }: { initial?: Collection; submit: string; onSubmit: (f: { title: string; description: string; isPublic: boolean }) => void }) {
   const [f, set] = useState({ title: initial?.title ?? '', description: initial?.description ?? '', isPublic: initial?.isPublic ?? true });
@@ -92,5 +93,32 @@ export function ReportDialog({ type, id, what, onClose }: { type: ReportTarget; 
         <Button type="submit" className="w-full" disabled={!reason}>Send report</Button>
       </form>
     </Dialog>
+  );
+}
+
+/** A date input's value, in the viewer's own time zone. */
+const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+const at = (date: string, time: string) => (date ? new Date(`${date}T${time}`).toISOString() : '');
+
+export function ChallengeForm({ initial, theatre, submit, onSubmit }: { initial?: Challenge; theatre?: { name: string } | null; submit: string; onSubmit: (f: ChallengeFields) => void }) {
+  const [f, setF] = useState({
+    title: initial?.title ?? '', brief: initial?.brief ?? '', disciplines: initial?.disciplines ?? [], openToAll: initial?.openToAll ?? false,
+    first: day(initial ? new Date(initial.startsAt) : new Date()), last: day(initial ? new Date(initial.endsAt) : inDays(6)),
+  });
+  const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
+  return (
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSubmit({ title: f.title, brief: f.brief, disciplines: f.disciplines, openToAll: f.openToAll, startsAt: at(f.first, '00:00:00'), endsAt: at(f.last, '23:59:59') }); }}>
+      <Field label="Name">{(id) => <input id={id} className="field" autoFocus maxLength={80} placeholder="Hyderabad through your eyes" value={f.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
+      <Field label="The prompt">{(id) => <textarea id={id} className="field" rows={4} maxLength={1000} value={f.brief} onChange={(e) => set({ brief: e.target.value })} />}</Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="First day">{(id) => <input id={id} type="date" required className="field" value={f.first} onChange={(e) => set({ first: e.target.value })} />}</Field>
+        <Field label="Last day">{(id) => <input id={id} type="date" required className="field" min={f.first} value={f.last} onChange={(e) => set({ last: e.target.value })} />}</Field>
+      </div>
+      {theatre && <Check checked={f.openToAll} onChange={(openToAll) => set({ openToAll })}>Let people outside {theatre.name} take part, if they can see the theatre</Check>}
+      <fieldset><legend className="font-medium">Art forms</legend><p className="mb-2 text-[15px] text-muted">Choose none to welcome all of them.</p>
+        <div className="flex flex-wrap gap-2">{DISCIPLINES.map((d) => <Chip key={d} on={f.disciplines.includes(d)} onClick={() => set({ disciplines: f.disciplines.includes(d) ? f.disciplines.filter((x) => x !== d) : [...f.disciplines, d] })}>{d}</Chip>)}</div></fieldset>
+      <Button type="submit" className="w-full">{submit}</Button>
+    </form>
   );
 }

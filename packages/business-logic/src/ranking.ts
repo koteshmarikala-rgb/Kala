@@ -23,7 +23,7 @@ export interface Taste {
   collected: Map<string, number>;
   /** Tags on work they made, liked or collected. */
   tags: Set<string>;
-  /** Tags on work they liked, collected or commented on. */
+  /** Tags on work they liked, collected, commented on or interpreted. */
   engagedTags: Set<string>;
 }
 

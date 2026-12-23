@@ -9,8 +9,8 @@ import { People } from '../components/cards';
 import { Button, Check, Chip, Field, Load, Page, Title } from '../components/ui';
 
 const BLURB: Record<Role, string> = {
-  artist: 'I make things and want them seen.', enthusiast: 'I love art and want to find more of it.',
-  learner: 'I’m finding my way into an art form.', organisation: 'We’re a gallery, school, studio or event.',
+  enthusiast: 'I’m here to enjoy the show: to look, listen and collect.', artist: 'I make things and I’m ready for the stage.',
+  learner: 'I’m finding my way into an art form.', organisation: 'We’re a school, company, gallery, studio or event.',
 };
 const EMPTY = { role: null as Role | null, disciplines: [] as Discipline[], interests: [] as string[], displayName: '', username: '', bio: '', city: '', showCity: true };
 const DRAFT = 'kala-onboarding';
@@ -61,7 +61,7 @@ function Steps({ who, onDone }: { who: string; onDone: () => void }) {
       <div role="progressbar" aria-label="Joining KALA" aria-valuemin={1} aria-valuemax={5} aria-valuenow={f.step + 1} className="mb-8 flex gap-1.5">{[0, 1, 2, 3, 4].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= f.step ? 'bg-green' : 'bg-line'}`} />)}</div>
       {f.step === 0 && <>
         <Title>What brings you to KALA?</Title>
-        <div className="grid gap-3" role="radiogroup" aria-label="What brings you to KALA?">{(Object.keys(ROLES) as Role[]).map((r) => <button key={r} type="button" role="radio" aria-checked={f.role === r} onClick={() => set({ role: r })} className={`rounded-2xl border p-5 text-left ${f.role === r ? 'border-green bg-green text-white' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}><span className="block text-xl font-semibold">{ROLES[r]}</span><span className={f.role === r ? 'text-green-soft' : 'text-muted'}>{BLURB[r]}</span></button>)}</div>
+        <div className="grid gap-3" role="radiogroup" aria-label="What brings you to KALA?">{(Object.keys(BLURB) as Role[]).map((r) => <button key={r} type="button" role="radio" aria-checked={f.role === r} onClick={() => set({ role: r })} className={`rounded-2xl border p-5 text-left ${f.role === r ? 'border-green bg-green text-white' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}><span className="block text-xl font-semibold">{ROLES[r]}</span><span className={f.role === r ? 'text-green-soft' : 'text-muted'}>{BLURB[r]}</span></button>)}</div>
       </>}
       {f.step === 1 && <><Title sub="Choose at least one. They can be things you make or things you love.">Which art forms are yours?</Title><div className="flex flex-wrap gap-2.5">{DISCIPLINES.map((d) => <Chip key={d} on={f.disciplines.includes(d)} onClick={() => set({ disciplines: flip(f.disciplines, d) })}>{d}</Chip>)}</div></>}
       {f.step === 2 && <><Title sub={`Choose at least 5. This is how KALA makes your first introductions. ${f.interests.length} chosen.`}>What do you keep coming back to?</Title><div className="flex flex-wrap gap-2.5">{INTERESTS.map((d) => <Chip key={d} on={f.interests.includes(d)} onClick={() => set({ interests: flip(f.interests, d) })}>{d}</Chip>)}</div></>}

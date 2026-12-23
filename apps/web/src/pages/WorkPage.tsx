@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Flag, Layers, Pencil, Trash2 } from 'lucide-react';
+import { Brush, Flag, Layers, Lock, Pencil, Share2, Trash2 } from 'lucide-react';
 import type { CommentView, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
-import { ago, api, plural, useAct, useGate, useSession } from '../lib/api';
-import { CollectionTile, Cover, LikeButton, Wall } from '../components/cards';
+import { ago, api, plural, useAct, useGate, useSession, useShare } from '../lib/api';
+import { CollectionTile, Cover, LikeButton, Picked, Wall } from '../components/cards';
 import { CollectSheet, ReportDialog } from '../components/dialogs';
-import { toFields, useWorkDraft, WorkInputs } from '../components/WorkForm';
-import { Avatar, Button, Confirm, Dialog, Founding, IconButton, Load, Page } from '../components/ui';
+import { toFields, useWorkDraft, WordsInput, WorkInputs } from '../components/WorkForm';
+import { Avatar, Button, ButtonLink, Check, Confirm, Dialog, Founding, IconButton, Load, Page } from '../components/ui';
 import { Section } from './Home';
 
 export function WorkPage() {
@@ -18,7 +18,7 @@ export function WorkPage() {
 }
 
 function Detail({ w }: { w: WorkDetail }) {
-  const { data: me } = useSession(), { act } = useAct(), gate = useGate(), navigate = useNavigate();
+  const { data: me } = useSession(), { act } = useAct(), gate = useGate(), navigate = useNavigate(), share = useShare();
   const fresh = (useLocation().state as { collect?: boolean } | null)?.collect;
   const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | null>(fresh ? 'collect' : null);
   const close = () => setOpen(null), mine = w.ownerId === me?.id;
@@ -27,19 +27,27 @@ function Detail({ w }: { w: WorkDetail }) {
       {w.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">Moderators have hidden this work. Only its artist and KALA moderators can see it.</p>}
       <div className="grid items-start gap-8 lg:grid-cols-[1.6fr_1fr] lg:gap-12">
         <div className="lg:sticky lg:top-24">
-          {w.mediaKind === 'video' ? <video src={w.mediaUrl} poster={w.thumbUrl ?? undefined} controls playsInline className="hang max-h-[80dvh] w-full rounded-[4px] bg-ink" />
-            : w.mediaKind === 'image' ? <img src={w.mediaUrl} alt={w.title} width={w.width} height={w.height} className="hang mx-auto block h-auto max-h-[82dvh] w-auto max-w-full rounded-[4px]" />
-              : <div className="hang mx-auto max-w-xl overflow-hidden rounded-[4px] bg-surface"><Cover work={w} /><audio src={w.mediaUrl} controls className="w-full p-3" /></div>}
+          {w.mediaKind === 'video' ? <video src={w.mediaUrl!} poster={w.thumbUrl ?? undefined} controls playsInline className="hang max-h-[80dvh] w-full rounded-[4px] bg-ink" />
+            : w.mediaKind === 'image' ? <img src={w.mediaUrl!} alt={w.title} width={w.width} height={w.height} className="hang mx-auto block h-auto max-h-[82dvh] w-auto max-w-full rounded-[4px]" />
+              : w.mediaKind === 'text' ? <div className="hang mx-auto max-w-2xl rounded-[4px] bg-surface px-6 py-10 text-xl leading-relaxed break-words whitespace-pre-line sm:px-12 sm:py-16 sm:text-2xl sm:leading-relaxed">{w.body}</div>
+              : <div className="hang mx-auto max-w-xl overflow-hidden rounded-[4px] bg-surface"><Cover work={w} /><audio src={w.mediaUrl!} controls className="w-full p-3" /></div>}
         </div>
         <div>
           <h1 className="text-[34px] leading-[1.1] font-semibold break-words">{w.title}</h1>
           <Link to={`/u/${w.owner.username}`} className="mt-4 flex items-center gap-3"><Avatar person={w.owner} size={46} /><span><span className="block font-semibold">{w.owner.displayName}</span><span className="text-muted">{w.owner.city}</span></span>{w.owner.isFounding && <Founding />}</Link>
           <div className="my-5 flex flex-wrap items-center gap-1.5">
             <Button onClick={() => gate(() => setOpen('collect'))}><Layers size={19} />{w.collected ? 'In your collections' : 'Collect'}</Button>
+            {!mine && <ButtonLink look="soft" to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret</ButtonLink>}
             <LikeButton work={w} />
+            {!w.hidden && <IconButton label="Share work" onClick={() => share('work', `/w/${w.id}`, w.title)}><Share2 size={20} /></IconButton>}
             {mine ? <><IconButton label="Edit work" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Delete work" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>
               : <IconButton label="Report work" onClick={() => gate(() => setOpen('report'))}><Flag size={20} /></IconButton>}
           </div>
+          {w.original && <Link to={`/w/${w.original.id}`} className="mb-5 flex items-center gap-4 rounded-2xl bg-green-soft p-3 hover:bg-[#d5e2d9]">
+            <span className="block size-20 shrink-0 overflow-hidden rounded-[4px] [&>*]:h-full [&>*]:object-cover"><Cover work={w.original} mini /></span>
+            <span className="min-w-0"><span className="block text-green-deep">Interprets</span><span className="block font-semibold break-words">{w.original.title}</span><span className="block text-green-deep">{w.original.owner.displayName}</span></span>
+          </Link>}
+          {(w.challenge || w.picked || w.theatre || w.membersOnly) && <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">{w.picked && <Picked work={w} />}{(w.theatre || w.membersOnly) && <span className="inline-flex items-center gap-1.5">{w.membersOnly && <Lock size={15} />}{w.theatre ? <span>{w.membersOnly ? 'Only for members of ' : 'On stage at '}<Link to={`/theatres/${w.theatre.id}`} className="font-medium text-green underline underline-offset-4">{w.theatre.name}</Link></span> : 'Its theatre has closed, so only you can see this'}</span>}{w.challenge && <span>Made for <Link to={`/challenges/${w.challenge.id}`} className="font-medium text-green underline underline-offset-4">{w.challenge.title}</Link></span>}</p>}
           {w.description && <p className="text-lg break-words whitespace-pre-line">{w.description}</p>}
           <p className="mt-4 text-muted">{w.discipline}, shared {ago(w.createdAt)}{w.noAiTraining && '. No AI training.'}</p>
           <p className="mt-1 flex flex-wrap gap-x-4">{w.tags.map((t) => <Link key={t} to={`/discover?tab=works&q=${encodeURIComponent(`#${t}`)}`} className="flex min-h-9 items-center text-green hover:underline">#{t}</Link>)}</p>
@@ -47,24 +55,31 @@ function Detail({ w }: { w: WorkDetail }) {
         </div>
       </div>
       <div className="mt-16">
+        {w.interpretations.length > 0 ? <Section title={plural(w.interpretations.length, 'interpretation')} show={1}><Wall works={w.interpretations} wide below={mine ? (x) => <Button look="bare" className="-ml-5 text-muted" onClick={() => act(() => api.unlinkInterpretation(x.id), 'It’s no longer linked to your work.')}>Unlink from my work</Button> : undefined} /></Section>
+          : !mine && !w.hidden && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-6"><p className="max-w-xl text-lg">Does this make you want to make something? Answer it with a picture, a sound or a few lines, and the two stay linked.</p><ButtonLink to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret this</ButtonLink></div>}
         <Section title="Collected in" show={w.inCollections.length}><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{w.inCollections.map((c) => <CollectionTile key={c.id} c={c} />)}</div></Section>
         <Section title={`More from ${w.owner.displayName}`} show={w.moreByOwner.length}><Wall works={w.moreByOwner} wide /></Section>
       </div>
       {open === 'collect' && <CollectSheet work={w} onClose={close} />}
       {open === 'report' && <ReportDialog type="work" id={w.id} what="this work" onClose={close} />}
       {open === 'edit' && <EditWork w={w} onClose={close} />}
-      {open === 'delete' && <Confirm title="Delete this work?" action="Delete" onClose={close} onYes={async () => { const to = `/u/${w.owner.username}`; navigate(to, { replace: true }); await act(() => api.deleteWork(w.id), 'Deleted.'); }}>It will disappear from KALA and from every collection it’s in. This can’t be undone.</Confirm>}
+      {open === 'delete' && <Confirm title="Delete this work?" action="Delete" onClose={close} onYes={async () => { const to = `/u/${w.owner.username}`; navigate(to, { replace: true }); await act(() => api.deleteWork(w.id), 'Deleted.'); }}>It will disappear from KALA and from every collection it’s in. Interpretations of it stay, without the link. This can’t be undone.</Confirm>}
     </>
   );
 }
 
 function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
   const { act } = useAct();
-  const { draft, set } = useWorkDraft({ title: w.title, description: w.description, discipline: w.discipline, tags: w.tags.join(', '), noAiTraining: w.noAiTraining });
+  const { draft, set } = useWorkDraft({ title: w.title, description: w.description, discipline: w.discipline, tags: w.tags.join(', '), noAiTraining: w.noAiTraining, body: w.body }), [membersOnly, setMembersOnly] = useState(w.membersOnly);
+  const { data: theatres } = useQuery({ queryKey: ['theatres', 'edit'], queryFn: () => api.theatres(), enabled: w.membersOnly || !!w.theatreId });
+  // In a members-only theatre there's no choice to make.
+  const canChoose = (w.membersOnly || !!w.theatreId) && theatres && theatres.find((t) => t.id === w.theatreId)?.visibility !== 'members';
+  const written = w.mediaKind === 'text';
   return (
     <Dialog title="Edit work" onClose={onClose}>
-      <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await act(async () => { await api.updateWork(w.id, toFields(draft)); return true; }, 'Saved.')) onClose(); }}>
-        <WorkInputs draft={draft} set={set} /><Button type="submit" className="w-full">Save changes</Button>
+      <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await act(async () => { await api.updateWork(w.id, { ...toFields(draft, written), ...(canChoose ? { membersOnly } : {}) }); return true; }, 'Saved.')) onClose(); }}>
+        {written && <WordsInput draft={draft} set={set} />}
+        <WorkInputs draft={draft} set={set} />{canChoose && <Check checked={membersOnly} onChange={setMembersOnly}>{w.theatre ? `Only members of ${w.theatre.name} can see this` : 'Keep this visible to me alone'}</Check>}<Button type="submit" className="w-full">Save changes</Button>
       </form>
     </Dialog>
   );

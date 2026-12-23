@@ -19,31 +19,32 @@ const PEOPLE: P[] = [
   ['studio', 'Banyan Studio', 'organisation', 'Hyderabad', ['Painting and drawing', 'Photography'], ['Landscape', 'Nature', 'Watercolour', 'Portraits', 'Everyday life'], 'A shared studio with weekend open hours.'],
 ];
 
-type W = [art: string, owner: string, title: string, discipline: Discipline, tags: string[], days: number, about: string, tone?: string];
+type W = [art: string, owner: string, title: string, discipline: Discipline, tags: string[], days: number, about: string, more?: { tone?: string; body?: string; challenge?: string; theatre?: string; membersOnly?: boolean; picked?: boolean; interprets?: string }];
 const WORKS: W[] = [
-  ['dusk', 'imran', 'The hour the lamps come on', 'Painting and drawing', ['old city', 'architecture', 'oil painting'], 3, 'From a friend’s terrace. The sky was brighter than this. I kept turning it down.'],
-  ['monsoon', 'ananya', 'First rain, second umbrella', 'Photography', ['street photography', 'monsoon', 'everyday life'], 2, 'Nobody in this lane was in a hurry except the water.'],
+  ['dusk', 'imran', 'The hour the lamps come on', 'Painting and drawing', ['old city', 'architecture', 'oil painting'], 3, 'From a friend’s terrace. The sky was brighter than this. I kept turning it down.', { challenge: 'hyderabad' }],
+  ['monsoon', 'ananya', 'First rain, second umbrella', 'Photography', ['street photography', 'monsoon', 'everyday life'], 2, 'Nobody in this lane was in a hurry except the water.', { challenge: 'hyderabad' }],
   ['kolam', 'lakshmi', 'Doorstep, Tuesday', 'Craft and design', ['rangoli', 'geometry', 'folk'], 5, 'Eighty-one dots or fewer. Drawn before 6, gone by 9.'],
-  ['arches', 'ananya', 'Five arches and one visitor', 'Photography', ['monochrome', 'architecture', 'old city'], 11, 'I waited forty minutes for someone to walk into the light.'],
-  ['veena', 'vikram', 'Slow dawn (veena sketch)', 'Music', ['carnatic', 'ambient'], 4, 'An unhurried phrase I return to most mornings.', 'dawn'],
+  ['arches', 'ananya', 'Five arches and one visitor', 'Photography', ['monochrome', 'architecture', 'old city'], 11, 'I waited forty minutes for someone to walk into the light.', { theatre: 'musi', picked: true }],
+  ['veena', 'vikram', 'Slow dawn (veena sketch)', 'Music', ['carnatic', 'ambient'], 4, 'An unhurried phrase I return to most mornings.', { tone: 'dawn', theatre: 'musi' }],
   ['mask', 'lakshmi', 'Uncle with opinions', 'Craft and design', ['cheriyal', 'folk', 'portraits'], 13, 'Tamarind paste, sawdust, natural colour. He looks like someone we all know.'],
-  ['chai', 'sara', 'Two chai, one plan', 'Illustration', ['everyday life', 'colour'], 6, 'The plan was never discussed.'],
+  ['chai', 'sara', 'Two chai, one plan', 'Illustration', ['everyday life', 'colour'], 6, 'The plan was never discussed.', { challenge: 'colour', picked: true }],
   ['rocks', 'studio', 'Balanced, Deccan', 'Photography', ['landscape', 'nature'], 9, 'Older than every city that has grown around them.'],
   ['portrait', 'imran', 'Woman in a red dupatta', 'Painting and drawing', ['portraits', 'colour'], 20, 'Third attempt. She said the second one looked like her sister.'],
-  ['weave', 'sara', 'Loom study 4', 'Digital art', ['geometry', 'textiles', 'colour'], 15, 'Quarter circles pretending to be thread.'],
-  ['dancer', 'kavya', 'Aramandi', 'Dance', ['kuchipudi', 'storytelling'], 2, 'A still from practice, drawn over by a friend. Everything starts from this stance.'],
-  ['pots', 'meher', 'Three that survived the kiln', 'Sculpture', ['ceramics', 'everyday life'], 8, 'There were nine.'],
-  ['poem', 'ravi', 'Rain keeps no address', 'Literature and poetry', ['monsoon', 'typography', 'storytelling'], 1, 'వాన గురించి రాసినది. Written on a bus, finished on a balcony.'],
+  ['weave', 'sara', 'Loom study 4', 'Digital art', ['geometry', 'textiles', 'colour'], 15, 'Quarter circles pretending to be thread.', { challenge: 'colour' }],
+  ['dancer', 'kavya', 'Aramandi', 'Dance', ['kuchipudi', 'storytelling'], 2, 'A still from practice, drawn over by a friend. Everything starts from this stance.', { interprets: 'veena', theatre: 'musi' }],
+  ['pots', 'meher', 'Three that survived the kiln', 'Sculpture', ['ceramics', 'everyday life'], 8, 'There were nine.', { challenge: 'colour' }],
+  ['poem', 'ravi', 'Rain keeps no address', 'Literature and poetry', ['monsoon', 'typography', 'storytelling'], 1, 'వాన గురించి రాసినది. Written on a bus, finished on a balcony.', { interprets: 'monsoon', theatre: 'musi' }],
   ['wires', 'ananya', 'Parliament', 'Photography', ['monochrome', 'street photography'], 17, 'They were discussing me.'],
   ['tree', 'lakshmi', 'Tree with two peacocks', 'Craft and design', ['kalamkari', 'nature', 'folk'], 24, 'After an old hanging in my grandmother’s house.'],
-  ['tabla', 'vikram', 'Rain on a tin roof', 'Music', ['monsoon', 'folk', 'ambient'], 10, 'Played along with the actual roof, then without it.', 'rain'],
+  ['tabla', 'vikram', 'Rain on a tin roof', 'Music', ['monsoon', 'folk', 'ambient'], 10, 'Played along with the actual roof, then without it.', { tone: 'rain' }],
   ['auto', 'sara', 'Meter not working', 'Illustration', ['everyday life', 'old city'], 19, 'It has never been working.'],
-  ['lotus', 'studio', 'Lotus tank, morning class', 'Painting and drawing', ['nature', 'watercolour'], 12, 'A demonstration piece from our Saturday session.'],
-  ['film', 'ravi', 'Kite, in three frames', 'Film and animation', ['animation', 'storytelling', 'short film'], 5, 'Storyboard for a one-minute film about a very long string.'],
-  ['kites', 'kavya', 'Sankranti from the terrace', 'Illustration', ['colour', 'everyday life'], 3, 'The two on the roof are my cousins. They lost.'],
+  ['lotus', 'studio', 'Lotus tank, morning class', 'Painting and drawing', ['nature', 'watercolour'], 12, 'A demonstration piece from our Saturday session.', { theatre: 'saturday', membersOnly: true }],
+  ['film', 'ravi', 'Kite, in three frames', 'Film and animation', ['animation', 'storytelling', 'short film'], 5, 'Storyboard for a one-minute film about a very long string.', { theatre: 'musi' }],
+  ['kites', 'kavya', 'Sankranti from the terrace', 'Illustration', ['colour', 'everyday life'], 3, 'The two on the roof are my cousins. They lost.', { challenge: 'lectures', theatre: 'musi' }],
   ['banyan', 'studio', 'The one we’re named after', 'Photography', ['monochrome', 'nature', 'landscape'], 28, 'It was here first.'],
   ['windows', 'imran', 'Twelve windows, nobody home', 'Painting and drawing', ['architecture', 'old city', 'colour'], 26, 'Some of these are real. I’m not saying which.'],
-  ['night', 'vikram', 'Last bus home', 'Music', ['ambient', 'storytelling'], 1, 'No cover for this one yet. If you draw, write to me.', 'night'],
+  ['night', 'vikram', 'Last bus home', 'Music', ['ambient', 'storytelling'], 1, 'No cover for this one yet. If you draw, write to me.', { tone: 'night', interprets: 'dusk' }],
+  ['lane', 'ravi', 'Before the shutters go up', 'Literature and poetry', ['old city', 'telugu poetry', 'everyday life'], 1.5, '', { challenge: 'hyderabad', body: 'ఇంకా తెరవని దుకాణం ముందు\nఒక పిల్లి, ఒక ఉదయం.\n\nIn front of the shop that isn’t open yet,\none cat, one morning.\n\nThe tea is ahead of both of them.' }],
 ];
 
 const COLLECTIONS: [id: string, owner: string, title: string, about: string, works: string[], isPublic?: boolean, featured?: boolean][] = [
@@ -85,11 +86,12 @@ export function seed(now: number): Data {
     id, email: `${id}@example.com`, username: id, displayName, role: 'artist', bio: '', city: '', showCity: true, link: '', disciplines: [], interests: [], avatar: null,
     isFounding: false, isAdmin: false, onboarded: true, termsAcceptedAt: ago(30 * DAY), termsVersion: TERMS_VERSION, mutedNotifications: [], createdAt: ago(30 * DAY), ...more,
   });
-  const works: Data['works'] = WORKS.map(([art, ownerId, title, discipline, tags, days, description, tone]) => {
+  const works: Data['works'] = WORKS.map(([art, ownerId, title, discipline, tags, days, description, more = {}]) => {
+    const { tone, body = '', challenge = null, theatre = null, membersOnly = false, picked = false, interprets = null } = more;
     const a = ART[art];
     return {
-      id: art, ownerId, title, description, discipline, tags, mediaKind: tone ? 'audio' : 'image', width: a?.w ?? 800, height: a?.h ?? 800, noAiTraining: true,
-      ownershipConfirmed: true, hidden: false, createdAt: ago(days * DAY - 3 * HOUR), media: tone ? `tone:${tone}` : `art:${art}`, thumb: a ? `art:${art}` : null,
+      id: art, ownerId, title, description, discipline, tags, mediaKind: body ? 'text' : tone ? 'audio' : 'image', body, challengeId: challenge, theatreId: theatre, membersOnly, picked, interpretsId: interprets, width: a?.w ?? 800, height: a?.h ?? 800, noAiTraining: true,
+      ownershipConfirmed: true, hidden: false, createdAt: ago(days * DAY - 3 * HOUR), media: body ? null : tone ? `tone:${tone}` : `art:${art}`, thumb: a ? `art:${art}` : null,
     };
   });
   const owner = (id: string) => works.find((w) => w.id === id)!.ownerId;
@@ -102,6 +104,18 @@ export function seed(now: number): Data {
       profile('kala_team', 'KALA team', { role: 'organisation', isAdmin: true, bio: 'Curation and moderation.', disciplines: ['Painting and drawing'] }),
     ],
     works,
+    challenges: [
+      { id: 'hyderabad', title: 'Hyderabad through your eyes', brief: 'One city, thousands of perspectives. Show us the Hyderabad only you know: a lane, a sound, a face, a line of a poem. Any art form.', disciplines: [], startsAt: ago(3 * DAY), endsAt: ago(-4 * DAY), theatreId: null, openToAll: false },
+      { id: 'colour', title: 'One colour, five interpretations', brief: 'Pick a single colour and let it run the whole piece.', disciplines: [], startsAt: ago(16 * DAY), endsAt: ago(3.5 * DAY), theatreId: null, openToAll: false },
+      { id: 'sound', title: 'What does your city sound like?', brief: 'Record it, play it, or draw it so we can hear it.', disciplines: ['Music', 'Film and animation'], startsAt: ago(-5 * DAY), endsAt: ago(-12 * DAY), theatreId: null, openToAll: false },
+      { id: 'lectures', title: 'Between two lectures', brief: 'Ten minutes, whatever is in your bag. Show us the campus when nobody is teaching.', disciplines: [], startsAt: ago(4 * DAY), endsAt: ago(-3 * DAY), theatreId: 'musi', openToAll: true },
+    ],
+    theatres: [
+      { id: 'musi', name: 'Musi University', kind: 'university', about: 'Everyone on campus, on stage or in the audience. Any department, any year.', city: 'Hyderabad', visibility: 'public', needsInvite: false, hidden: false, inviteCode: 'musi-demo' },
+      { id: 'saturday', name: 'Banyan Saturday sketchers', kind: 'arts', about: 'We meet at the lotus tank at 7. Work in progress stays between us.', city: 'Hyderabad', visibility: 'members', needsInvite: true, hidden: false, inviteCode: 'lotus-demo' },
+    ],
+    members: 'kavya>musi>director ananya>musi>member ravi>musi>member arjun>musi>member vikram>musi>member studio>saturday>director imran>saturday>member'.split(' ')
+      .map((x, i) => { const [a, b, role] = x.split('>') as [string, string, 'member' | 'director']; return { a, b, role, at: ago((20 - i) * DAY) }; }),
     collections: COLLECTIONS.map(([id, ownerId, title, description, , isPublic = true, featured = false], i) => ({ id, ownerId, title, description, isPublic, featured, createdAt: ago((4 + i) * DAY) })),
     items: COLLECTIONS.flatMap(([collectionId, , , , ids], c) => ids.map((workId, position) => ({ collectionId, workId, position, at: ago((c + position + 0.5) * DAY) }))),
     likes: Object.entries(LIKES).flatMap(([b, who]) => who.split(' ').map((a, i) => ({ a, b, at: ago((i * 1.6 + 0.4) * DAY) }))),
@@ -114,7 +128,7 @@ export function seed(now: number): Data {
       note(2, 'connection_request', 'imran', 24, null, CONNECTIONS[3]![3]),
       note(3, 'like', 'imran', 10, 'monsoon'), note(4, 'like', 'arjun', 10.1, 'monsoon'), note(5, 'like', 'kavya', 10.2, 'monsoon'),
       note(6, 'follow', 'studio', 30), note(7, 'follow', 'ravi', 30.1),
-      note(8, 'collect', 'imran', 50, 'arches'),
+      note(8, 'collect', 'imran', 50, 'arches'), note(9, 'interpretation', 'ravi', 21, 'poem', 'First rain, second umbrella'),
     ],
     reports: [
       { id: 'r1', reporterId: 'meher', targetType: 'work', targetId: 'weave', ownerId: owner('weave'), reason: 'ai_undisclosed', note: 'Is this generated? It isn’t labelled.', createdAt: ago(80 * HOUR), status: 'open', resolvedBy: null, resolvedAt: null },

@@ -1,9 +1,9 @@
-import type { Collection, Comment, ConnectionReason, Profile, ReportReason, ReportTarget, Work } from '@kala/types';
+import type { Challenge, Collection, Comment, ConnectionReason, Profile, ReportReason, ReportTarget, Theatre, TheatreRole, Work } from '@kala/types';
 import type { RawNotification } from '@kala/business-logic';
 
 export type ProfileRow = Omit<Profile, 'avatarUrl'> & { email: string; avatar: string | null };
-/** `media` and `thumb` are "art:<name>" or "tone:<name>" for samples, and "file:<id>" for uploads. */
-export type WorkRow = Work & { media: string; thumb: string | null };
+/** `media` and `thumb` are "art:<name>" or "tone:<name>" for samples, and "file:<id>" for uploads. Written pieces have neither. */
+export type WorkRow = Work & { media: string | null; thumb: string | null };
 export interface Pair { a: string; b: string; at: string }
 export interface ConnectionRow {
   id: string; from: string; to: string; reason: ConnectionReason; note: string;
@@ -21,6 +21,10 @@ export interface Data {
   me: string | null;
   profiles: ProfileRow[];
   works: WorkRow[];
+  challenges: Challenge[];
+  theatres: (Theatre & { inviteCode: string })[];
+  /** a is the person, b the theatre. */
+  members: (Pair & { role: TheatreRole | 'removed' })[];
   collections: Collection[];
   items: { collectionId: string; workId: string; position: number; at: string }[];
   likes: Pair[];
@@ -42,7 +46,7 @@ export const memoryStore = (): Store => {
 };
 
 /** Keeps demo data in this browser. If storage is refused, the demo still works until reload. */
-export function browserStore(name = 'kala-demo-v1'): Store {
+export function browserStore(name = 'kala-demo-v2'): Store {
   const open = () => new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('data');

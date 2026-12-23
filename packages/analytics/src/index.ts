@@ -4,12 +4,17 @@ export interface Events {
   sign_up: { method: 'email' | 'google' };
   onboarding_complete: { role: string; disciplines: string; interests_count: number };
   work_upload: { media_kind: string; discipline: string; tags_count: number };
+  challenge_view: { state: string };
+  challenge_enter: { media_kind: string };
+  interpretation_create: { media_kind: string };
+  theatre_create: { kind: string };
+  theatre_join: { kind: string; invited: boolean };
+  share_link: { what: 'work' | 'collection' | 'challenge' | 'theatre'; method: 'copy' | 'share' };
   collection_create: { source: 'sheet' | 'page' };
   collection_add: Record<string, never>;
   follow: { source: 'discover' | 'profile' | 'work' | 'onboarding' };
   like: Record<string, never>;
   comment: { is_reply: boolean };
-  share_collection: { method: 'copy' };
   recommendation_click: { kind: 'artist' | 'collection'; position: number };
   report_submit: { reason: string; target_type: string };
   connection_request_sent: { source: string; has_intro: boolean };

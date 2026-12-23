@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { KalaError } from '@kala/types';
-import type { KalaApi } from '../contract';
+import type { KalaApi, NewWork } from '../contract';
 import { createSupabaseApi } from './api';
 
 const { SUPABASE_TEST_URL: url = '', SUPABASE_TEST_KEY: key = '', SUPABASE_TEST_SECRET: secret = '' } = process.env;
@@ -44,7 +44,7 @@ describe.skipIf(!url)('Supabase', () => {
     const id = await share(ana);
     const w = await visitor.work(id);
     expect(w.title).toBe('Rain');
-    expect(await open(w.mediaUrl)).toBe(200);
+    expect(await open(w.mediaUrl!)).toBe(200);
     expect(await code(visitor.setLiked(id, true))).toBe('not_allowed');
     expect(await code(visitor.home())).toBe('not_allowed');
     expect((await visitorDb.from('notifications').select()).error).toBeTruthy();
@@ -65,7 +65,7 @@ describe.skipIf(!url)('Supabase', () => {
     expect(await code(ben.api.setFeatured(id, true))).toBe('not_allowed');
     expect((await ben.db.storage.from('works').upload(`${ana.id}/x.jpg`, jpg)).error).toBeTruthy();
     expect((await ben.db.storage.from('works').remove([`${ana.id}/${id}.jpg`])).data).toEqual([]);
-    expect(await open((await visitor.work(id)).mediaUrl)).toBe(200);
+    expect(await open((await visitor.work(id)).mediaUrl!)).toBe(200);
   });
 
   it('needs onboarding before anyone can post', async () => {
@@ -175,6 +175,139 @@ describe.skipIf(!url)('Supabase', () => {
     expect((await ana.api.notifications())[0]!.kind).toBe('content_hidden');
     expect((await ben.api.notifications())[0]!.kind).toBe('report_outcome');
     expect((await root.from('moderation_actions').select().eq('target_id', w)).data).toHaveLength(1);
+  });
+
+  describe('theatres', () => {
+    const soon = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+    const words = (p: Person, more: Partial<NewWork> = {}) => p.api.createWork({ title: 'Lines', description: '', discipline: 'Literature and poetry', tags: [], noAiTraining: true, ownershipConfirmed: true, body: 'First line', file: null, thumb: null, width: 800, height: 800, ...more });
+    const theatre = (p: Person, name: string, more = {}) => p.api.createTheatre({ name: `${name} ${stamp}`, kind: 'university', about: '', city: '', visibility: 'public', needsInvite: false, ...more });
+    const challenge = { title: 'Rain', brief: '', disciplines: [], openToAll: false, startsAt: soon(-1), endsAt: soon(24) };
+
+    it('keeps everything in a members-only theatre inside, files included', async () => {
+      const t = await theatre(ana, 'Closed', { visibility: 'members' }), id = await share(ana, 'x').then(() => ana.api.createWork({ title: 'Inside', description: '', discipline: 'Photography', tags: ['secrettag'], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 9, height: 9, theatreId: t }));
+      await ana.api.createChallenge(challenge, t);
+      expect((await ana.api.work(id)).membersOnly).toBe(true);
+      const col = await ana.api.createCollection({ title: 'Open list', description: '', isPublic: true }, id);
+      for (const who of [ben.api, visitor]) {
+        const page = await who.theatre(t);
+        expect([page.canWatch, page.works, page.people, page.challenges, page.covers, page.inviteCode]).toEqual([false, [], [], [], [], null]);
+        expect(await code(who.work(id))).toBe('not_available');
+        expect((await who.collection(col)).works).toEqual([]);
+        expect((await who.profile(ana.name)).works.map((w) => w.id)).not.toContain(id);
+        expect((await who.profile(ana.name)).theatres.map((x) => x.id)).not.toContain(t);
+        expect((await who.challenges()).map((c) => c.theatreId)).not.toContain(t);
+      }
+      expect((await ben.api.discoverWorks({ q: '#secrettag' }))).toEqual([]);
+      expect((await ben.db.storage.from('works').createSignedUrl(`${ana.id}/${id}.jpg`, 60)).data?.signedUrl).toBeFalsy();
+      expect((await ben.db.from('works').select().eq('id', id)).data).toEqual([]);
+      expect((await ben.db.from('theatre_members').select().eq('theatre_id', t)).data).toEqual([]);
+      expect(await code(ben.api.setLiked(id, true))).toBe('not_allowed');
+      expect(await code(ben.api.addComment(id, 'hi'))).toBe('not_allowed');
+      expect(await code(words(ben, { interpretsId: id }))).toBe('not_available');
+      expect(await code(ben.api.report('work', id, { reason: 'spam', note: '' }))).toBe('not_available');
+      expect(await code(words(ben, { theatreId: t }))).toBe('not_allowed');
+      await ben.api.joinTheatre(t);
+      expect(await open((await ben.api.work(id)).mediaUrl!)).toBe(200);
+      expect((await ben.api.home()).fromTheatres.map((w) => w.id)).toContain(id);
+      await ben.api.leaveTheatre(t);
+      expect(await code(ben.api.work(id))).toBe('not_available');
+      // Opening up, or closing for good, never exposes what was shared in confidence.
+      await ana.api.updateTheatre(t, { name: `Closed ${stamp}`, kind: 'university', about: '', city: '', visibility: 'public', needsInvite: false });
+      expect(await code(ben.api.work(id))).toBe('not_available');
+      await ana.api.deleteTheatre(t);
+      expect(await code(ben.api.work(id))).toBe('not_available');
+      expect((await ana.api.work(id)).theatre).toBeNull();
+    });
+
+    it('covers earlier work when a public theatre closes to outsiders', async () => {
+      const f = { name: `Turning ${stamp}`, kind: 'arts' as const, about: '', city: '', needsInvite: false }, t = await ana.api.createTheatre({ ...f, visibility: 'public' }), id = await words(ana, { theatreId: t });
+      expect((await visitor.work(id)).theatre!.name).toBe(f.name);
+      await ana.api.updateTheatre(t, { ...f, visibility: 'members' });
+      await ana.api.updateWork(id, { title: 'Lines', description: '', discipline: 'Literature and poetry', tags: [], noAiTraining: true, body: 'x', membersOnly: false });
+      expect(await code(visitor.work(id))).toBe('not_available');
+      await ana.api.deleteTheatre(t);
+      expect(await code(visitor.work(id))).toBe('not_available');
+    });
+
+    it('gives directors, and nobody else, the run of their theatre', async () => {
+      const t = await theatre(ana, 'Run'), row = (role: string) => ({ theatre_id: t, user_id: ben.id, role });
+      expect(await code(theatre(ben, 'RUN'))).toBe('invalid');
+      expect((await ben.db.from('theatre_members').insert(row('director'))).error).toBeTruthy();
+      await ben.api.joinTheatre(t);
+      expect((await ben.db.from('theatre_members').update({ role: 'director' }).eq('theatre_id', t)).error).toBeTruthy();
+      expect(await code(ben.api.setTheatreRole(t, ana.id, 'removed'))).toBe('not_allowed');
+      expect(await code(ben.api.createChallenge(challenge, t))).toBe('not_allowed');
+      expect(await code(ana.api.createChallenge(challenge))).toBe('not_allowed');
+      await ben.api.updateTheatre(t, { name: 'Mine', kind: 'group', about: '', city: '', visibility: 'public', needsInvite: false });
+      await ben.api.deleteTheatre(t);
+      expect((await ana.api.theatre(t)).name).toBe(`Run ${stamp}`);
+      expect((await ben.db.from('theatres').select('invite_code')).error).toBeTruthy();
+      const id = await words(ben, { theatreId: t });
+      expect(await code(ben.api.setPicked(id, true))).toBe('not_allowed');
+      expect((await ben.db.from('works').update({ picked: true }).eq('id', id)).error).toBeTruthy();
+      await ana.api.setPicked(id, true);
+      expect((await ben.api.notifications())[0]).toMatchObject({ kind: 'picked', text: `Run ${stamp}` });
+      expect(await code(ana.api.leaveTheatre(t))).toBe('not_allowed');
+      await ana.api.setTheatreRole(t, ben.id, 'director');
+      await ana.api.leaveTheatre(t);
+      expect((await ben.api.theatre(t)).people.map((p) => [p.person.id, p.role])).toEqual([[ben.id, 'director']]);
+      expect((await visitor.theatre(t)).people).toEqual([]);
+      await ana.api.joinTheatre(t);
+      await ben.api.setTheatreRole(t, ana.id, 'removed');
+      expect(await code(ana.api.leaveTheatre(t))).toBe('ok');
+      expect(await code(ana.api.joinTheatre(t))).toBe('not_allowed');
+    });
+
+    it('asks for the invite link when a theatre wants one', async () => {
+      const t = await theatre(ana, 'Invited', { needsInvite: true }), invite = (await ana.api.theatre(t)).inviteCode!;
+      expect((await ben.api.theatre(t)).inviteCode).toBeNull();
+      expect(await code(ben.api.joinTheatre(t))).toBe('not_allowed');
+      expect(await code(ben.api.joinTheatre(t, invite))).toBe('ok');
+      expect((await ben.api.theatre(t)).role).toBe('member');
+    });
+
+    it('takes challenge entries from the right people, while it runs', async () => {
+      const t = await theatre(ana, 'Programme'), c = await ana.api.createChallenge({ ...challenge, disciplines: ['Literature and poetry'] }, t);
+      const planned = await ana.api.createChallenge({ ...challenge, startsAt: soon(5) }, t), ended = await ana.api.createChallenge({ ...challenge, startsAt: soon(-5), endsAt: soon(-1) }, t);
+      expect(await code(ben.api.challenge(planned))).toBe('not_available');
+      expect((await visitor.challenge(c)).canEnter).toBe(false);
+      expect(await code(words(ben, { challengeId: c }))).toBe('not_allowed');
+      await ana.api.updateChallenge(c, { ...challenge, openToAll: true, disciplines: ['Literature and poetry'] });
+      const id = await words(ben, { challengeId: c });
+      expect((await visitor.challenge(c)).works.map((w) => [w.id, w.theatreId])).toEqual([[id, t]]);
+      expect(await code(words(ben, { challengeId: c, discipline: 'Music' }))).toBe('invalid');
+      expect(await code(words(ana, { challengeId: ended }))).toBe('not_allowed');
+      const all = await mod.api.createChallenge(challenge);
+      expect((await cy.api.home()).challenges.map((x) => x.id)).toContain(all);
+      expect((await cy.api.home()).challenges.map((x) => x.id)).not.toContain(c);
+      await mod.api.deleteChallenge(all);
+    });
+
+    it('links an interpretation to its original, credits both, and lets the original’s maker unlink it', async () => {
+      const original = await share(ana, 'Photo'), answer = await words(ben, { interpretsId: original });
+      expect((await visitor.work(original)).interpretations.map((w) => w.id)).toEqual([answer]);
+      expect((await visitor.work(answer)).original!.owner.id).toBe(ana.id);
+      expect((await ana.api.notifications())[0]).toMatchObject({ kind: 'interpretation', text: 'Photo' });
+      expect(await code(words(ana, { interpretsId: original }))).toBe('not_allowed');
+      expect(await code(cy.api.unlinkInterpretation(answer))).toBe('not_allowed');
+      await ana.api.unlinkInterpretation(answer);
+      expect((await visitor.work(original)).interpretations).toEqual([]);
+      expect((await visitor.work(answer)).body).toBe('First line');
+      expect(await code(words(ben, { body: ' ' }))).toBe('invalid');
+    });
+
+    it('hides a reported theatre, and only moderators name founding creators', async () => {
+      const t = await theatre(cy, 'Fake');
+      await ben.api.report('theatre', t, { reason: 'spam', note: '' });
+      const r = (await mod.api.reports()).find((x) => x.targetId === t)!;
+      expect([r.owner.id, r.excerpt]).toEqual([cy.id, `Fake ${stamp}`]);
+      await mod.api.resolveReport(r.id, 'hide');
+      expect(await code(ben.api.theatre(t))).toBe('not_available');
+      expect((await cy.api.theatre(t)).hidden).toBe(true);
+      expect(await code(ben.api.setFounding(ben.id, true))).toBe('not_allowed');
+      await mod.api.setFounding(ben.id, true);
+      expect((await visitor.profile(ben.name)).isFounding).toBe(true);
+    });
   });
 
   it('deletes an account with its files', async () => {

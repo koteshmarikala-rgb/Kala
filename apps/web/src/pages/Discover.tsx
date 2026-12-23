@@ -8,7 +8,7 @@ import { api, useSession } from '../lib/api';
 import { CollectionTile, People, Wall } from '../components/cards';
 import { Button, Empty, Load, Page, Title } from '../components/ui';
 
-const TABS = [['artists', 'Artists'], ['works', 'Artworks'], ['collections', 'Collections']] as const;
+const TABS = [['artists', 'People'], ['works', 'Artworks'], ['collections', 'Collections']] as const;
 
 export function Discover() {
   const [params, setParams] = useSearchParams(), { data: me } = useSession();

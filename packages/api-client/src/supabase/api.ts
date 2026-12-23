@@ -1,8 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { KalaError, type ErrorCode, type Profile } from '@kala/types';
 import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, type RawNotification } from '@kala/business-logic';
-import { TERMS_VERSION, check, collectionFields, commentBody, connectionRequest, newWork, onboarding, profileUpdate, reportFields, username, workFields } from '@kala/schemas';
-import type { ArtistCard, NotificationView, ReportView, WorkCard } from '@kala/types';
+import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, newWork, onboarding, profileUpdate, reportFields, theatreFields, username, workFields } from '@kala/schemas';
+import type { ChallengeFields, TheatreFields } from '@kala/schemas';
+import type { ArtistCard, HomeSections, NotificationView, ReportView, WorkCard } from '@kala/types';
 import type { KalaApi, Search } from '../contract';
 
 const LINK_SECONDS = 3600;
@@ -69,6 +70,9 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
   const call = async <T>(fn: string, args: object = {}) => done(await db.rpc(fn, args)) as T;
   const get = async <T>(fn: string, args: object = {}) => open(await call<T>(fn, args));
 
+  const challengeRow = (input: ChallengeFields) => { const f = check(challengeFields, input); return { title: f.title, brief: f.brief, disciplines: f.disciplines, starts_at: f.startsAt, ends_at: f.endsAt, open_to_all: f.openToAll }; };
+  const theatreRow = (input: TheatreFields) => { const f = check(theatreFields, input); return { name: f.name, kind: f.kind, about: f.about, city: f.city, visibility: f.visibility, needs_invite: f.needsInvite }; };
+  const nameTaken = (e: Failure | null) => { if (e?.code === '23505') throw new KalaError('invalid', 'There’s already a theatre with that name.'); if (e) throw readable(e); };
   const filters = (s: Search) => ({ q: s.q ?? '', in_discipline: s.discipline ?? '', in_city: s.city ?? '' });
   const artists = async (s: Search, most = 60) => diversify(await get<ArtistCard[]>('discover_artists', { ...filters(s), most }), (a) => a.disciplines[0]);
   const works = async (s: Search, most = 120) => diversify(await get<WorkCard[]>('discover_works', { ...filters(s), most }), (w) => w.discipline);
@@ -153,7 +157,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     featured: () => get('featured'),
     async home() {
       const [forYou, people, cs, rest] = await Promise.all([works({}, 60), artists({}, 6), collections({}, 4),
-        get<{ following: WorkCard[]; newArtists: WorkCard[]; trending: WorkCard[] }>('home_sections')]);
+        get<Omit<HomeSections, 'forYou' | 'artists' | 'collections'>>('home_sections')]);
       return { forYou: forYou.slice(0, 9), artists: people, collections: cs, ...rest };
     },
     cities: () => call('cities'),
@@ -164,16 +168,18 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
 
     work: (id) => get('work_page', { work: id }),
     async createWork({ file, thumb, width, height, seconds, ...fields }) {
-      const f = check(newWork, fields), media_kind = checkFile(file, seconds), me = await uid(), id = crypto.randomUUID();
+      const f = check(newWork, fields), media_kind = file ? checkFile(file, seconds) : 'text', me = await uid(), id = crypto.randomUUID();
       const sent: string[] = [];
       try {
-        const media_path = await upload('works', `${me}/${id}.${EXTENSION[file.type] ?? 'bin'}`, file);
-        sent.push(media_path);
+        if (!file && !f.body) throw new KalaError('invalid', 'Write something first.');
+        const media_path = file && await upload('works', `${me}/${id}.${EXTENSION[file.type] ?? 'bin'}`, file);
+        if (media_path) sent.push(media_path);
         const thumb_path = thumb && await upload('works', `${me}/${id}-thumb.jpg`, thumb);
         if (thumb_path) sent.push(thumb_path);
         done(await db.from('works').insert({
           id, title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, media_kind, width, height,
           no_ai_training: f.noAiTraining, ownership_confirmed: f.ownershipConfirmed, media_path, thumb_path,
+          body: file ? '' : f.body, theatre_id: f.theatreId, members_only: f.membersOnly ?? false, challenge_id: f.challengeId, interprets_id: f.interpretsId,
         }));
       } catch (e) {
         if (sent.length) await db.storage.from('works').remove(sent); // Leave no half-saved work behind.
@@ -183,16 +189,41 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     },
     async updateWork(id, fields) {
       const f = check(workFields, fields);
-      done(await db.from('works').update({ title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, no_ai_training: f.noAiTraining }).eq('id', id));
+      done(await db.from('works').update({ title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, no_ai_training: f.noAiTraining, body: f.body, members_only: f.membersOnly }).eq('id', id));
     },
     async deleteWork(id) {
-      const gone = done(await db.from('works').delete().eq('id', id).eq('owner_id', await uid()).select('media_path, thumb_path')) as { media_path: string; thumb_path: string | null }[] | null;
-      const files = gone?.flatMap((w) => [w.media_path, ...(w.thumb_path ? [w.thumb_path] : [])]) ?? [];
+      const gone = done(await db.from('works').delete().eq('id', id).eq('owner_id', await uid()).select('media_path, thumb_path')) as { media_path: string | null; thumb_path: string | null }[] | null;
+      const files = gone?.flatMap((w) => [w.media_path, w.thumb_path].filter((p) => p !== null)) ?? [];
       if (files.length) await db.storage.from('works').remove(files);
     },
+    unlinkInterpretation: (work) => call('unlink_interpretation', { work }),
     setLiked: (id, on) => mark('likes', 'user_id', 'work_id', id, on),
     async addComment(work_id, body, parentId) { done(await db.from('comments').insert({ work_id, body: check(commentBody, body), parent_id: parentId ?? null })); },
     async deleteComment(id) { done(await db.from('comments').delete().eq('id', id)); },
+
+    challenges: () => get('challenges'),
+    challenge: (id) => get('challenge_page', { challenge: id }),
+    async createChallenge(input, theatreId) {
+      const id = crypto.randomUUID();
+      done(await db.from('challenges').insert({ id, theatre_id: theatreId ?? null, ...challengeRow(input) }));
+      return id;
+    },
+    async updateChallenge(id, input) { done(await db.from('challenges').update(challengeRow(input)).eq('id', id)); },
+    async deleteChallenge(id) { done(await db.from('challenges').delete().eq('id', id)); },
+    theatres: () => get('theatres'),
+    theatre: (id) => get('theatre_page', { theatre: id }),
+    async createTheatre(input) {
+      const id = crypto.randomUUID();
+      nameTaken((await db.from('theatres').insert({ id, ...theatreRow(input) })).error);
+      return id;
+    },
+    async updateTheatre(id, input) { nameTaken((await db.from('theatres').update(theatreRow(input)).eq('id', id)).error); },
+    async deleteTheatre(id) { done(await db.from('theatres').delete().eq('id', id)); },
+    joinTheatre: (theatre, code) => call('join_theatre', { theatre, code: code ?? '' }),
+    leaveTheatre: (theatre) => call('leave_theatre', { theatre }),
+    setTheatreRole: (theatre, person, new_role) => call('set_theatre_role', { theatre, person, new_role }),
+    setPicked: (work, pick) => call('set_picked', { work, pick }),
+    setFounding: (person, founding) => call('set_founding', { person, founding }),
 
     myCollections: (workId) => get('my_collections', { work: workId ?? null }),
     collection: (id) => get('collection_page', { collection: id }),

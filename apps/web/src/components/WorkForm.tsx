@@ -3,20 +3,27 @@ import { DISCIPLINES, type Discipline } from '@kala/types';
 import type { WorkFields } from '@kala/schemas';
 import { Check, Field } from './ui';
 
-export type WorkDraft = { title: string; description: string; discipline: Discipline | ''; tags: string; noAiTraining: boolean };
-export const toFields = (d: WorkDraft): WorkFields => ({ ...d, discipline: d.discipline as Discipline, tags: d.tags.split(',').map((t) => t.trim()).filter((t) => t.replace('#', '')) });
+export type WorkDraft = { title: string; description: string; discipline: Discipline | ''; tags: string; noAiTraining: boolean; body: string };
+export const toFields = ({ body, ...d }: WorkDraft, written: boolean): WorkFields =>
+  ({ ...d, discipline: d.discipline as Discipline, tags: d.tags.split(',').map((t) => t.trim()).filter((t) => t.replace('#', '')), ...(written ? { body } : {}) });
 
 export function useWorkDraft(initial: WorkDraft) {
   const [draft, setDraft] = useState(initial);
   return { draft, set: (p: Partial<WorkDraft>) => setDraft((d) => ({ ...d, ...p })) };
 }
+type Inputs = { draft: WorkDraft; set: (p: Partial<WorkDraft>) => void };
 
-export function WorkInputs({ draft, set }: { draft: WorkDraft; set: (p: Partial<WorkDraft>) => void }) {
+export const WordsInput = ({ draft, set }: Inputs) => (
+  <Field label="Your words">{(id) => <textarea id={id} className="field !text-xl !leading-relaxed" rows={11} maxLength={10000} placeholder="A poem, a story, a scene, a few lines" value={draft.body} onChange={(e) => set({ body: e.target.value })} />}</Field>
+);
+
+/** `only` limits the art forms, for a challenge that asks for certain ones. */
+export function WorkInputs({ draft, set, only }: Inputs & { only?: Discipline[] }) {
   return (
     <>
       <Field label="Title">{(id) => <input id={id} className="field" maxLength={120} value={draft.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
       <Field label="The story behind it (optional)">{(id) => <textarea id={id} className="field" rows={3} maxLength={2000} value={draft.description} onChange={(e) => set({ description: e.target.value })} />}</Field>
-      <Field label="Art form">{(id) => <select id={id} className="field" value={draft.discipline} onChange={(e) => set({ discipline: e.target.value as Discipline })}><option value="" disabled>Choose one</option>{DISCIPLINES.map((d) => <option key={d}>{d}</option>)}</select>}</Field>
+      <Field label="Art form">{(id) => <select id={id} className="field" value={draft.discipline} onChange={(e) => set({ discipline: e.target.value as Discipline })}><option value="" disabled>Choose one</option>{(only ?? DISCIPLINES).map((d) => <option key={d}>{d}</option>)}</select>}</Field>
       <Field label="Tags" hint="Separate with commas, up to 10. Tags are how people with the same taste find you.">{(id) => <input id={id} className="field" value={draft.tags} onChange={(e) => set({ tags: e.target.value })} placeholder="monsoon, street photography" />}</Field>
       <Check checked={draft.noAiTraining} onChange={(noAiTraining) => set({ noAiTraining })}>Mark this work “No AI training”</Check>
     </>

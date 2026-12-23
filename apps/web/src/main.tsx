@@ -11,7 +11,9 @@ import { Landing, SignIn } from './pages/Landing';
 import { Onboarding } from './pages/Onboarding';
 import { Home } from './pages/Home';
 import { Discover } from './pages/Discover';
-import { Upload } from './pages/Upload';
+import { EnterChallenge, Interpret, Upload } from './pages/Upload';
+import { TheatrePage, Theatres } from './pages/Theatres';
+import { ChallengePage, Challenges } from './pages/Challenges';
 import { WorkPage } from './pages/WorkPage';
 import { CollectionPage, Collections } from './pages/Collections';
 import { ProfilePage } from './pages/ProfilePage';
@@ -50,11 +52,19 @@ const routes = [{
     { path: '/welcome', element: <Onboarding /> },
     { path: '/w/:id', element: <WorkPage /> },
     { path: '/c/:id', element: <CollectionPage /> },
+    { path: '/challenges', element: <Challenges /> },
+    { path: '/challenges/:id', element: <ChallengePage /> },
+    { path: '/theatres', element: <Theatres /> },
+    { path: '/theatres/:id', element: <TheatrePage /> },
+    { path: '/theatres/:id/join/:code', element: <TheatrePage /> },
     { path: '/u/:username', element: <ProfilePage /> },
     { path: '/legal/:page', element: <Legal /> },
     { element: <Members />, children: [
       { path: '/discover', element: <Discover /> },
       { path: '/upload', element: <Upload /> },
+      { path: '/upload/theatre/:id', element: <Upload /> },
+      { path: '/upload/challenge/:id', element: <EnterChallenge /> },
+      { path: '/upload/interpret/:id', element: <Interpret /> },
       { path: '/collections', element: <Collections /> },
       { path: '/connections', element: <Connections /> },
       { path: '/notifications', element: <Notifications /> },

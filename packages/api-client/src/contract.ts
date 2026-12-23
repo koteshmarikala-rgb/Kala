@@ -1,13 +1,14 @@
 import type {
-  ArtistCard, CollectionCard, CollectionDetail, ConnectionView, HomeSections, NotificationKind,
-  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, WorkCard, WorkDetail,
+  ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, HomeSections, NotificationKind,
+  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, TheatreCard, TheatreDetail, TheatreRole, WorkCard, WorkDetail,
 } from '@kala/types';
 import type {
-  CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, ReportFields, WorkFields,
+  ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, ReportFields, TheatreFields, WorkFields,
 } from '@kala/schemas';
 
+/** Send either a file or, for a written piece, `body`. */
 export interface NewWork extends NewWorkFields {
-  file: Blob;
+  file: Blob | null;
   /** Compressed preview for grids. Null for audio and for video without a poster. */
   thumb: Blob | null;
   width: number;
@@ -54,6 +55,33 @@ export interface KalaApi {
   addComment(workId: string, body: string, parentId?: string): Promise<void>;
   deleteComment(id: string): Promise<void>;
 
+  /** Separates someone's interpretation from the caller's own work. It stays up on its own. */
+  unlinkInterpretation(workId: string): Promise<void>;
+
+  /** Open ones first. Visitors can see these too. */
+  challenges(): Promise<ChallengeCard[]>;
+  challenge(id: string): Promise<ChallengeDetail>;
+  /** Without a theatre it's for everyone on KALA, and only moderators can add it. Directors add their theatre's. */
+  createChallenge(f: ChallengeFields, theatreId?: string): Promise<string>;
+  updateChallenge(id: string, f: ChallengeFields): Promise<void>;
+  /** The works made for it stay on KALA. */
+  deleteChallenge(id: string): Promise<void>;
+  setPicked(workId: string, picked: boolean): Promise<void>;
+
+  /** The caller's own first. Visitors can see these too. */
+  theatres(): Promise<TheatreCard[]>;
+  theatre(id: string): Promise<TheatreDetail>;
+  /** Any member can open one, and becomes its first director. */
+  createTheatre(f: TheatreFields): Promise<string>;
+  /** For its directors and KALA moderators. Closing it to outsiders makes the work already in it members-only. */
+  updateTheatre(id: string, f: TheatreFields): Promise<void>;
+  /** Its challenges go with it. Works stay on KALA; members-only ones are then visible to their owner alone. */
+  deleteTheatre(id: string): Promise<void>;
+  joinTheatre(id: string, inviteCode?: string): Promise<void>;
+  leaveTheatre(id: string): Promise<void>;
+  /** "removed" also stops someone from joining again. */
+  setTheatreRole(id: string, personId: string, role: TheatreRole | 'removed'): Promise<void>;
+
   myCollections(workId?: string): Promise<CollectionCard[]>;
   collection(id: string): Promise<CollectionDetail>;
   createCollection(f: CollectionFields, firstWorkId?: string): Promise<string>;
@@ -79,5 +107,6 @@ export interface KalaApi {
   report(type: ReportTarget, id: string, f: ReportFields): Promise<void>;
   reports(): Promise<ReportView[]>;
   resolveReport(id: string, action: 'dismiss' | 'hide'): Promise<void>;
+  setFounding(personId: string, founding: boolean): Promise<void>;
   setFeatured(collectionId: string, featured: boolean): Promise<void>;
 }

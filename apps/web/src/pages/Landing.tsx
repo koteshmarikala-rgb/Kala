@@ -2,22 +2,25 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, demo, signInProblem, useAct, useSession } from '../lib/api';
-import { CollectionTile, Cover } from '../components/cards';
+import { ChallengePanel, CollectionTile, Cover } from '../components/cards';
 import { Button, ButtonLink, Field, Page, Title } from '../components/ui';
 
 export function Landing() {
   const { data } = useQuery({ queryKey: ['featured'], queryFn: () => api.featured() });
+  const { data: challenges } = useQuery({ queryKey: ['challenges', undefined], queryFn: () => api.challenges() });
   const { act } = useAct();
+  const open = challenges?.filter((c) => c.state === 'open' && !c.theatre) ?? [];
   const hung = data?.works ?? [];
   return (
     <>
       <section className="overflow-hidden bg-green text-white">
         <div className="mx-auto grid max-w-[1200px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr]">
           <div className="pt-12 lg:py-24">
-            <h1 className="text-[44px] leading-[1.02] font-semibold sm:text-[60px]">Make room for your kind of art.</h1>
-            <p className="mt-5 max-w-lg text-xl text-green-soft">Discover artists. Collect inspiration. Build meaningful creative connections.</p>
+            <h1 className="text-[44px] leading-[1.02] font-semibold sm:text-[60px]">A theatre for creativity.</h1>
+            <p className="mt-5 max-w-lg text-xl text-green-soft">A shared space where everyone can take the stage or enjoy the show.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink to="/signin" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">Join KALA</ButtonLink>
+              <ButtonLink to="/theatres" look="bare" className="border border-white/50 !text-white hover:!bg-white/10">See the theatres</ButtonLink>
               {demo && <Button look="bare" className="border border-white/50 !text-white hover:!bg-white/10" onClick={() => act(() => demo!.actAs('ananya'), 'You are now Ananya, a sample photographer.')}>Look around as Ananya</Button>}
             </div>
           </div>
@@ -27,9 +30,12 @@ export function Landing() {
         </div>
       </section>
       <section className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6">
-        <h2 className="max-w-2xl text-3xl font-semibold sm:text-4xl">People here meet through what they collect</h2>
-        <p className="mt-3 max-w-2xl text-lg text-muted">Gather works into a collection and put your favourite first. KALA introduces you to people whose taste overlaps with yours, whatever they make.</p>
-        <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">{data?.collections.map((c) => <CollectionTile key={c.id} c={c} />)}</div>
+        {open.length > 0 && <div className="mb-16 space-y-6">{open.map((c) => <ChallengePanel key={c.id} c={c} />)}</div>}
+        <h2 className="max-w-2xl text-3xl font-semibold sm:text-4xl">Every person has a place. Every creation has an audience.</h2>
+        <div className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+          {[['Take the stage', 'Share a photo, a song, a film or a few lines, with everyone or just with your theatre.'], ['Join the performance', 'Take on a challenge, or answer someone’s work with your own. Both stay linked and credited.'], ['Be the audience', 'Come to look and listen. You belong here without ever posting a thing.'], ['Build your collection', 'Keep what inspires you, in your own order, and meet people whose taste overlaps with yours.']].map(([t, b]) => <div key={t}><h3 className="text-2xl font-semibold">{t}</h3><p className="mt-2 text-lg text-muted">{b}</p></div>)}
+        </div>
+        <div className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">{data?.collections.map((c) => <CollectionTile key={c.id} c={c} />)}</div>
       </section>
       <section className="bg-terracotta">
         <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-14 sm:px-6 md:grid-cols-3">

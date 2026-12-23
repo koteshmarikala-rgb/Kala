@@ -7,7 +7,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { ArrowUp, GripVertical, Link2, Lock, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
 import type { CollectionDetail, WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
-import { api, isSingleFile, plural, useAct, useSession } from '../lib/api';
+import { api, plural, useAct, useSession, useShare } from '../lib/api';
 import { CollectionTile, Cover } from '../components/cards';
 import { CollectionForm } from '../components/dialogs';
 import { Avatar, Button, ButtonLink, Confirm, Dialog, Empty, IconButton, Load, Page, Title } from '../components/ui';
@@ -33,7 +33,7 @@ export function CollectionPage() {
 }
 
 function Detail({ c, mine, admin, visitor }: { c: CollectionDetail; mine: boolean; admin: boolean; visitor: boolean }) {
-  const { act, say } = useAct(), navigate = useNavigate();
+  const { act } = useAct(), navigate = useNavigate(), share = useShare();
   const [order, setOrder] = useState(c.works), [open, setOpen] = useState<'edit' | 'delete' | null>(null);
   useEffect(() => setOrder(c.works), [c.works]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -42,10 +42,6 @@ function Detail({ c, mine, admin, visitor }: { c: CollectionDetail; mine: boolea
     const next = arrayMove(order, from, to);
     setOrder(next); // Show the new order at once; go back if saving fails.
     if (!(await act(async () => { await api.reorderCollection(c.id, next.map((w) => w.id)); return true; }))) setOrder(order);
-  };
-  const share = async () => {
-    if (isSingleFile) return say('Share links will work once KALA has its own web address.');
-    try { await navigator.clipboard.writeText(`${window.location.origin}/c/${c.id}`); track('share_collection', { method: 'copy' }); say('Link copied.'); } catch { say(`Copy this link: ${window.location.origin}/c/${c.id}`); }
   };
   return (
     <>
@@ -57,7 +53,7 @@ function Detail({ c, mine, admin, visitor }: { c: CollectionDetail; mine: boolea
           <Link to={`/u/${c.owner.username}`} className="flex items-center gap-2.5 font-medium"><Avatar person={c.owner} size={36} />{c.owner.displayName}</Link>
           <span className="flex items-center gap-1.5 text-muted">{!c.isPublic && <Lock size={16} />}{plural(c.count, 'work')}{!c.isPublic && ', private'}{c.featured && ', featured by KALA'}</span>
           <span className="flex flex-wrap items-center gap-1">
-            {c.isPublic && <Button look="quiet" onClick={share}><Link2 size={18} />Copy link</Button>}
+            {c.isPublic && <Button look="quiet" onClick={() => share('collection', `/c/${c.id}`, c.title)}><Link2 size={18} />Share</Button>}
             {mine && <><IconButton label="Edit collection" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Delete collection" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>}
             {admin && c.isPublic && <Button look="soft" onClick={() => act(() => api.setFeatured(c.id, !c.featured), c.featured ? 'No longer featured.' : 'Now featured.')}><Star size={18} />{c.featured ? 'Stop featuring' : 'Feature'}</Button>}
           </span>
@@ -81,7 +77,7 @@ function Row({ w, i, mine, up, remove }: { w: WorkCard; i: number; mine: boolean
   return (
     <li ref={s.setNodeRef} style={{ transform: CSS.Transform.toString(s.transform), transition: s.transition }} className={`flex items-center gap-3 rounded-2xl bg-surface p-3 sm:gap-5 sm:p-4 ${s.isDragging ? 'relative z-10 shadow-2xl' : 'border border-line'}`}>
       <span className={`w-8 shrink-0 text-center font-semibold tabular-nums sm:w-14 ${i === 0 ? 'text-4xl text-terracotta sm:text-6xl' : 'text-2xl sm:text-4xl'}`}>{i + 1}</span>
-      <Link to={`/w/${w.id}`} className={`block shrink-0 overflow-hidden rounded-[4px] ${i === 0 ? 'size-28 sm:size-56' : 'size-20 sm:size-32'} [&>*]:h-full [&>*]:object-cover`}><Cover work={w} className="!text-[0px]" /></Link>
+      <Link to={`/w/${w.id}`} className={`block shrink-0 overflow-hidden rounded-[4px] ${i === 0 ? 'size-28 sm:size-56' : 'size-20 sm:size-32'} [&>*]:h-full [&>*]:object-cover`}><Cover work={w} mini /></Link>
       <div className="min-w-0 flex-1"><h2 className={`line-clamp-2 font-semibold ${i === 0 ? 'text-xl sm:text-3xl' : 'text-lg sm:text-xl'}`}><Link to={`/w/${w.id}`}>{w.title}</Link></h2><Link to={`/u/${w.owner.username}`} className="text-muted hover:text-ink">{w.owner.displayName}</Link>
         {mine && <div className="-ml-3 flex"><IconButton label={`Move ${w.title} up`} disabled={i === 0} onClick={up}><ArrowUp size={19} /></IconButton><IconButton label={`Remove ${w.title}`} onClick={remove}><X size={19} /></IconButton></div>}
       </div>

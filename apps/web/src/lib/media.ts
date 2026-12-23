@@ -1,7 +1,7 @@
-import { KalaError, type MediaKind } from '@kala/types';
+import { KalaError, type FileKind } from '@kala/types';
 import { checkFile } from '@kala/business-logic';
 
-export interface Prepared { file: Blob; kind: MediaKind; thumb: Blob | null; width: number; height: number; seconds?: number; previewUrl: string }
+export interface Prepared { file: Blob; kind: FileKind; thumb: Blob | null; width: number; height: number; seconds?: number; previewUrl: string }
 
 const toJpeg = (source: CanvasImageSource, w: number, h: number, max: number) => new Promise<Blob>((ok, no) => {
   const k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');

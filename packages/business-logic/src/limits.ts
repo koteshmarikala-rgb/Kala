@@ -1,4 +1,4 @@
-import { KalaError, type MediaKind, type ReportReason, type Severity } from '@kala/types';
+import { KalaError, type FileKind, type ReportReason, type Severity } from '@kala/types';
 
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
@@ -19,7 +19,7 @@ export const LIMITS = {
   newArtistDays: 7,
 } as const;
 
-export function mediaKindOf(mime: string): MediaKind | null {
+export function mediaKindOf(mime: string): FileKind | null {
   if (/^image\/(jpeg|png|webp|gif)$/.test(mime)) return 'image';
   if (/^audio\/(mpeg|mp3|wav|x-wav|ogg|mp4|x-m4a|aac)$/.test(mime)) return 'audio';
   if (/^video\/(mp4|webm|quicktime)$/.test(mime)) return 'video';
@@ -27,7 +27,7 @@ export function mediaKindOf(mime: string): MediaKind | null {
 }
 
 /** Throws when a file can't be published. `seconds` is only needed for video. */
-export function checkFile(file: { type: string; size: number }, seconds = 0): MediaKind {
+export function checkFile(file: { type: string; size: number }, seconds = 0): FileKind {
   const kind = mediaKindOf(file.type);
   if (!kind) throw new KalaError('invalid', 'KALA accepts JPG, PNG, WebP or GIF images, MP3, WAV or M4A audio, and MP4 or WebM video.');
   const max = { image: LIMITS.imageBytes, audio: LIMITS.audioBytes, video: LIMITS.videoBytes }[kind];

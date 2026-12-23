@@ -1,11 +1,11 @@
 import {
-  KalaError, type ArtistCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
-  type Profile, type WorkCard,
+  KalaError, type ArtistCard, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
+  type Profile, type TheatreCard, type WorkCard,
 } from '@kala/types';
 import {
   DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, scoreArtist, scoreWork, type Taste,
 } from '@kala/business-logic';
-import { TERMS_VERSION, check, collectionFields, commentBody, connectionRequest, newWork, onboarding, profileUpdate, reportFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, newWork, onboarding, profileUpdate, reportFields, theatreFields, username, workFields } from '@kala/schemas';
 import type { KalaApi, Search } from '../contract';
 import type { ConnectionRow, Data, ProfileRow, Store, WorkRow } from './store';
 import { seed } from './seed';
@@ -52,9 +52,15 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
   const canSee = (id: string) => !d.me || !blockedPair(d.me, id);
   const person = (id: string) => d.profiles.find((p) => p.id === id);
   const seenPerson = (id: string) => { const p = person(id); if (!p || !p.onboarded || !canSee(id)) throw gone(); return p; };
-  const workVisible = (w: WorkRow) => canSee(w.ownerId) && (!w.hidden || w.ownerId === d.me || !!meRow()?.isAdmin);
-  const works = () => d.works.filter((w) => canSee(w.ownerId) && !w.hidden);
+  const roleIn = (theatre: string | null, who = d.me) => { const r = d.members.find((m) => m.b === theatre && m.a === who)?.role; return r === 'removed' ? null : r ?? null; };
+  /** Moderators run KALA's own challenges, and can step in at any theatre. */
+  const directs = (theatre: string | null) => !!meRow()?.isAdmin || roleIn(theatre) === 'director';
+  const canWatch = (id: string | null) => { const t = d.theatres.find((x) => x.id === id); return !id || directs(id) || (!!t && !t.hidden && (t.visibility === 'public' || !!roleIn(id))); };
+  const forMe = (w: WorkRow) => w.ownerId === d.me || !!meRow()?.isAdmin || (canSee(w.ownerId) && (w.membersOnly ? !!roleIn(w.theatreId) : canWatch(w.theatreId)));
+  const workVisible = (w: WorkRow) => forMe(w) && (!w.hidden || w.ownerId === d.me || !!meRow()?.isAdmin);
+  const works = () => d.works.filter((w) => forMe(w) && !w.hidden);
   const seenWork = (id: string) => { const w = d.works.find((x) => x.id === id); if (!w || !workVisible(w)) throw gone(); return w; };
+  const seenChallenge = (id: string) => { const c = d.challenges.find((x) => x.id === id); if (!c || (!directs(c.theatreId) && (age(c.startsAt) < 0 || !canWatch(c.theatreId)))) throw new KalaError('not_available', 'This challenge isn’t available.'); return c; };
   const ownWork = (id: string) => { const w = seenWork(id); if (w.ownerId !== need().id) throw new KalaError('not_allowed', 'Only the artist can change this work.'); return w; };
   const seenCollection = (id: string) => {
     const c = d.collections.find((x) => x.id === id);
@@ -79,10 +85,12 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     ({ ...p, city: p.showCity || p.id === d.me ? p.city : '', avatarUrl: url(avatar) });
   const toWork = (w: WorkRow, reason?: string): WorkCard => {
     const { media: _m, thumb, ...rest } = w;
+    const challenge = d.challenges.find((c) => c.id === w.challengeId), original = works().find((o) => o.id === w.interpretsId);
     const likes = d.likes.filter((l) => l.b === w.id && canSee(l.a));
     const mine = new Set(d.collections.filter((c) => c.ownerId === d.me).map((c) => c.id));
     return {
-      ...rest, owner: toProfile(person(w.ownerId)!), thumbUrl: url(thumb), likeCount: likes.length,
+      ...rest, body: w.body.slice(0, 400), theatre: theatreRef(w.theatreId), challenge: challenge ? { id: challenge.id, title: challenge.title } : null,
+      interprets: original ? { id: original.id, title: original.title, by: person(original.ownerId)!.displayName } : null, owner: toProfile(person(w.ownerId)!), thumbUrl: url(thumb), likeCount: likes.length,
       liked: likes.some((l) => l.a === d.me), collected: d.items.some((i) => i.workId === w.id && mine.has(i.collectionId)), reason,
     };
   };
@@ -91,6 +99,27 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     const inside = worksIn(c.id);
     return { ...c, owner: toProfile(person(c.ownerId)!), count: inside.length, covers: inside.map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3), ...extra };
   };
+  const seenTheatre = (id: string) => { const t = d.theatres.find((x) => x.id === id); if (!t || (t.hidden && !directs(id))) throw new KalaError('not_available', 'This theatre isn’t available.'); return t; };
+  const runs = (theatre: string | null) => { need(); if (!directs(theatre)) throw new KalaError('not_allowed', theatre ? 'Only a director can do that.' : 'Only KALA moderators can do that.'); };
+  const theatreRef = (id: string | null) => d.theatres.filter((t) => t.id === id && (!t.hidden || directs(id))).map((t) => ({ id: t.id, name: t.name }))[0] ?? null;
+  const toTheatre = (t: Data['theatres'][number]): TheatreCard => {
+    const role = roleIn(t.id);
+    return {
+      ...t, role, canManage: directs(t.id), canWatch: canWatch(t.id), memberCount: d.members.filter((m) => m.b === t.id && m.role !== 'removed').length, inviteCode: role || meRow()?.isAdmin ? t.inviteCode : null,
+      covers: works().filter((w) => w.theatreId === t.id).sort((a, b) => Number(b.picked) - Number(a.picked) || by<WorkRow>((w) => w.createdAt)(a, b)).map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3),
+    };
+  };
+  const sameName = (name: string, id?: string) => { if (d.theatres.some((t) => t.id !== id && t.name.toLowerCase() === name.toLowerCase())) throw new KalaError('invalid', 'There’s already a theatre with that name.'); };
+  const entriesOf = (c: Challenge) => works().filter((w) => w.challengeId === c.id).sort((a, b) => Number(b.picked) - Number(a.picked) || by<WorkRow>((w) => w.createdAt)(a, b));
+  const toChallenge = (c: Challenge): ChallengeCard => {
+    const entries = entriesOf(c);
+    return {
+      ...c, state: age(c.startsAt) < 0 ? 'planned' : age(c.endsAt) < 0 ? 'open' : 'ended', entryCount: entries.length, entered: d.works.some((w) => w.challengeId === c.id && w.ownerId === d.me),
+      theatre: theatreRef(c.theatreId), canEnter: !c.theatreId || c.openToAll || !!roleIn(c.theatreId), canManage: directs(c.theatreId),
+      covers: entries.map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3),
+    };
+  };
+  const startedChallenges = () => d.challenges.filter((c) => age(c.startsAt) >= 0 && canWatch(c.theatreId)).map(toChallenge).sort((a, b) => a.endsAt.localeCompare(b.endsAt));
   const openCollections = () => d.collections.filter((c) => c.isPublic && canSee(c.ownerId));
 
   const expired = (c: ConnectionRow) => c.status === 'pending' && age(c.createdAt) > LIMITS.requestExpiryDays * DAY;
@@ -110,7 +139,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     const collected = new Map<string, number>();
     for (const c of d.collections) if (c.ownerId === p.id && (c.isPublic || p.id === d.me))
       itemsOf(c.id).forEach((i, rank) => collected.set(i.workId, Math.min(rank, collected.get(i.workId) ?? 99)));
-    const engaged = new Set([...collected.keys(), ...d.likes.filter((l) => l.a === p.id).map((l) => l.b), ...d.comments.filter((c) => c.authorId === p.id).map((c) => c.workId)]);
+    const engaged = new Set([...collected.keys(), ...d.likes.filter((l) => l.a === p.id).map((l) => l.b), ...d.comments.filter((c) => c.authorId === p.id).map((c) => c.workId),
+      ...d.works.flatMap((w) => (w.ownerId === p.id && w.interpretsId ? [w.interpretsId] : []))]);
     const engagedTags = new Set<string>(), tags = new Set<string>();
     for (const w of d.works) {
       if (engaged.has(w.id)) w.tags.forEach((t) => { engagedTags.add(t); tags.add(t); });
@@ -190,12 +220,14 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       urls.delete(ref); delete d.files[ref.slice(5)];
     }
     d.works = d.works.filter((x) => x.id !== id);
+    for (const x of d.works) if (x.interpretsId === id) x.interpretsId = null;
     d.items = d.items.filter((i) => i.workId !== id);
     d.likes = d.likes.filter((l) => l.b !== id);
     d.comments = d.comments.filter((c) => c.workId !== id);
     d.notifications = d.notifications.filter((n) => n.workId !== id);
     d.reports = d.reports.filter((r) => r.targetId !== id);
   };
+  const removeChallenges = (ids: Set<string>) => { d.challenges = d.challenges.filter((c) => !ids.has(c.id)); for (const w of d.works) if (w.challengeId && ids.has(w.challengeId)) w.challengeId = null; };
   const toggle = <T extends { a: string; b: string; at: string }>(rows: T[], b: string, on: boolean): T[] => {
     const a = need().id, rest = rows.filter((r) => !(r.a === a && r.b === b));
     return on ? [...rest, { a, b, at: iso() } as T] : rest;
@@ -252,6 +284,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         exportedAt: iso(), profile,
         works: d.works.filter((w) => w.ownerId === p.id).map(({ media: _m, thumb: _t, ...w }) => w),
         collections: d.collections.filter((c) => c.ownerId === p.id).map((c) => ({ ...c, works: itemsOf(c.id).map((i) => d.works.find((w) => w.id === i.workId)?.title) })),
+        theatres: d.theatres.filter((t) => roleIn(t.id)).map((t) => t.name),
         comments: d.comments.filter((c) => c.authorId === p.id),
       }, null, 2);
     }),
@@ -267,7 +300,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         me: null,
         collections: d.collections.filter((c) => !mine.has(c.id)), items: d.items.filter((i) => !mine.has(i.collectionId)),
         comments: d.comments.filter((c) => !comments.has(c.id) && !(c.parentId && comments.has(c.parentId))),
-        likes: without(d.likes), follows: without(d.follows), blocks: without(d.blocks), dismissed: without(d.dismissed),
+        likes: without(d.likes), members: d.members.filter((m) => m.a !== id), follows: without(d.follows), blocks: without(d.blocks), dismissed: without(d.dismissed),
         connections: d.connections.filter((c) => c.from !== id && c.to !== id),
         notifications: d.notifications.filter((n) => n.userId !== id && n.actorId !== id),
         reports: d.reports.filter((r) => r.reporterId !== id && r.ownerId !== id),
@@ -276,7 +309,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     }),
 
     featured: read(() => ({
-      works: works().filter((w) => w.thumb && w.media.startsWith('art:')).map((w) => toWork(w)),
+      works: works().filter((w) => w.thumb && w.media?.startsWith('art:')).map((w) => toWork(w)),
       collections: openCollections().filter((c) => c.featured).map((c) => toCollection(c)),
     })),
     home: read(() => {
@@ -287,6 +320,13 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const early = (w: WorkRow) => age(w.createdAt) < LIMITS.newArtistDays * DAY
         && d.works.filter((x) => x.ownerId === w.ownerId && x.createdAt < w.createdAt).length < LIMITS.newArtistWorks;
       return {
+        challenges: startedChallenges().filter((c) => c.state === 'open' && (!c.theatreId || !!roleIn(c.theatreId))),
+        theatres: d.theatres.filter((t) => roleIn(t.id) && !t.hidden).map(toTheatre),
+        fromTheatres: all.filter((w) => roleIn(w.theatreId)).sort(by((w) => w.createdAt)).slice(0, 9).map((w) => toWork(w)),
+        interpretations: all.filter((w) => w.interpretsId).sort(by((w) => w.createdAt)).flatMap((w) => {
+          const original = works().find((o) => o.id === w.interpretsId);
+          return original ? [{ original: toWork(original), answer: toWork(w) }] : [];
+        }).slice(0, 4),
         forYou: recommendedWorks().slice(0, 9),
         artists: taste ? recommendedArtists().slice(0, 6) : [],
         following: all.filter((w) => mine.has(w.ownerId)).sort(by((w) => w.createdAt)).slice(0, 6).map((w) => toWork(w)),
@@ -323,7 +363,9 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const view = (c: (typeof visible)[number]): CommentView => ({ ...c, author: toProfile(person(c.authorId)!), replies: visible.filter((r) => r.parentId === c.id).map(view) });
       const comments = visible.filter((c) => !c.parentId).map(view);
       return {
-        ...toWork(w), mediaUrl: url(w.media)!, comments, commentCount: comments.reduce((n, c) => n + 1 + c.replies.length, 0),
+        ...toWork(w), body: w.body, mediaUrl: url(w.media), comments,
+        original: works().filter((x) => x.id === w.interpretsId).map((x) => toWork(x))[0] ?? null,
+        interpretations: works().filter((x) => x.interpretsId === id).sort(by((x) => x.createdAt)).map((x) => toWork(x)), commentCount: comments.reduce((n, c) => n + 1 + c.replies.length, 0),
         inCollections: openCollections().filter((c) => d.items.some((i) => i.collectionId === c.id && i.workId === id)).map((c) => toCollection(c)).slice(0, 4),
         moreByOwner: works().filter((x) => x.ownerId === w.ownerId && x.id !== id).sort(by((x) => x.createdAt)).slice(0, 4).map((x) => toWork(x)),
       };
@@ -331,13 +373,35 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     createWork: write(({ file, thumb, width, height, seconds, ...fields }) => {
       const p = need();
       limit(d.works.filter((w) => w.ownerId === p.id && age(w.createdAt) < DAY).length, LIMITS.uploadsPerDay, 'uploads today');
-      const f = check(newWork, fields), mediaKind = checkFile(file, seconds);
+      const f = check(newWork, fields), mediaKind = file ? checkFile(file, seconds) : 'text';
+      if (!file && !f.body) throw new KalaError('invalid', 'Write something first.');
+      if (f.challengeId) {
+        const c = seenChallenge(f.challengeId);
+        if (c.theatreId && !c.openToAll && !roleIn(c.theatreId)) throw new KalaError('not_allowed', 'This challenge is for members of its theatre. Join first.');
+        if (age(c.endsAt) >= 0) throw new KalaError('not_allowed', 'This challenge has ended.');
+        if (c.disciplines.length && !c.disciplines.includes(f.discipline)) throw new KalaError('invalid', `This challenge is for ${c.disciplines.join(', ').toLowerCase()}.`);
+      }
+      if (!f.challengeId && f.theatreId && !roleIn(f.theatreId)) throw new KalaError('not_allowed', 'Join this theatre to share work there.');
+      const theatreId = f.challengeId ? seenChallenge(f.challengeId).theatreId : f.theatreId; // An entry is shown where its challenge is.
+      const membersOnly = !!theatreId && (!!f.membersOnly || d.theatres.find((t) => t.id === theatreId)?.visibility === 'members');
+      const original = f.interpretsId ? works().find((w) => w.id === f.interpretsId) : undefined;
+      if (f.interpretsId && !original) throw new KalaError('not_available', 'The work you’re interpreting isn’t available.');
+      if (original?.ownerId === p.id) throw new KalaError('not_allowed', 'Interpretations are for other people’s work.');
       const id = uid();
-      d.works.push({ id, ownerId: p.id, ...f, mediaKind, width, height, hidden: false, createdAt: iso(), media: putFile(file), thumb: thumb && putFile(thumb) });
+      d.works.push({ id, ownerId: p.id, ...f, theatreId, membersOnly, body: file ? '' : f.body!, mediaKind, width, height, hidden: false, picked: false, createdAt: iso(), media: file && putFile(file), thumb: thumb && putFile(thumb) });
+      if (original) notify(original.ownerId, 'interpretation', { workId: id, text: original.title });
       return id;
     }),
-    updateWork: write((id: string, f) => { Object.assign(ownWork(id), check(workFields, f)); }),
+    updateWork: write((id: string, f) => {
+      const w = Object.assign(ownWork(id), check(workFields, f));
+      if (d.theatres.find((t) => t.id === w.theatreId)?.visibility === 'members') w.membersOnly = true;
+    }),
     deleteWork: write((id: string) => removeWork(ownWork(id).id)),
+    unlinkInterpretation: write((id: string) => {
+      const w = seenWork(id);
+      if (d.works.find((o) => o.id === w.interpretsId)?.ownerId !== need().id) throw new KalaError('not_allowed', 'Only the person who made the original can do that.');
+      w.interpretsId = null;
+    }),
     setLiked: write((id: string, on: boolean) => {
       need();
       const w = seenWork(id);
@@ -359,6 +423,76 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       if (c.authorId !== p.id && d.works.find((w) => w.id === c.workId)?.ownerId !== p.id) throw new KalaError('not_allowed', 'You can only delete your own comments, or comments on your work.');
       d.comments = d.comments.filter((x) => x.id !== id && x.parentId !== id);
     }),
+
+    challenges: read(() => {
+      const all = d.challenges.filter((c) => directs(c.theatreId) || (age(c.startsAt) >= 0 && canWatch(c.theatreId))).map(toChallenge);
+      const far = (c: Challenge) => Math.abs(age(c.endsAt));
+      return all.sort((a, b) => Number(a.state === 'ended') - Number(b.state === 'ended') || far(a) - far(b));
+    }),
+    challenge: read((id: string) => { const c = seenChallenge(id); return { ...toChallenge(c), works: entriesOf(c).map((w) => toWork(w)) }; }),
+    createChallenge: write((f, theatreId?: string) => { runs(theatreId ?? null); const id = uid(); d.challenges.push({ id, theatreId: theatreId ?? null, ...check(challengeFields, f) }); return id; }),
+    updateChallenge: write((id: string, f) => { const c = seenChallenge(id); runs(c.theatreId); Object.assign(c, check(challengeFields, f)); }),
+    deleteChallenge: write((id: string) => { runs(seenChallenge(id).theatreId); removeChallenges(new Set([id])); }),
+    theatres: read(() => d.theatres.filter((t) => !t.hidden || directs(t.id)).map(toTheatre).sort((a, b) => Number(!!b.role) - Number(!!a.role) || b.memberCount - a.memberCount || a.name.localeCompare(b.name))),
+    theatre: read((id: string) => {
+      const t = seenTheatre(id);
+      return {
+        ...toTheatre(t), works: works().filter((w) => w.theatreId === id).sort(by((w) => w.createdAt)).map((w) => toWork(w)),
+        challenges: d.challenges.filter((c) => c.theatreId === id && (directs(id) || (age(c.startsAt) >= 0 && canWatch(id)))).map(toChallenge).sort(by((c) => c.endsAt)),
+        people: !d.me || !canWatch(id) ? [] : d.members.filter((m) => m.b === id && canSee(m.a)).sort((a, b) => a.role.localeCompare(b.role) || a.at.localeCompare(b.at))
+          .flatMap((m) => (m.role === 'removed' ? [] : [{ person: toProfile(person(m.a)!), role: m.role }])),
+      };
+    }),
+    createTheatre: write((f) => {
+      const p = need(), id = uid(), t = check(theatreFields, f);
+      sameName(t.name);
+      d.theatres.push({ id, inviteCode: id.slice(0, 8), hidden: false, ...t });
+      d.members.push({ a: p.id, b: id, role: 'director', at: iso() });
+      return id;
+    }),
+    updateTheatre: write((id: string, f) => {
+      const t = seenTheatre(id), next = check(theatreFields, f);
+      runs(id);
+      sameName(next.name, id);
+      if (next.visibility === 'members') for (const w of d.works) if (w.theatreId === id) w.membersOnly = true;
+      Object.assign(t, next);
+    }),
+    deleteTheatre: write((id: string) => {
+      runs(seenTheatre(id).id);
+      removeChallenges(new Set(d.challenges.filter((c) => c.theatreId === id).map((c) => c.id)));
+      for (const w of d.works) if (w.theatreId === id) w.theatreId = null;
+      d.theatres = d.theatres.filter((t) => t.id !== id);
+      d.members = d.members.filter((m) => m.b !== id);
+      d.reports = d.reports.filter((r) => r.targetId !== id);
+    }),
+    joinTheatre: write((id: string, code?: string) => {
+      const p = need(), t = seenTheatre(id), row = d.members.find((m) => m.a === p.id && m.b === id);
+      if (row?.role === 'removed') throw new KalaError('not_allowed', 'A director removed you from this theatre, so you can’t join it.');
+      if (t.needsInvite && code !== t.inviteCode && !p.isAdmin) throw new KalaError('not_allowed', 'You need an invite link from a member to join.');
+      if (!row) d.members.push({ a: p.id, b: id, role: 'member', at: iso() });
+    }),
+    leaveTheatre: write((id: string) => {
+      const me = need().id, others = d.members.filter((m) => m.b === id && m.a !== me && m.role !== 'removed');
+      if (roleIn(id) === 'director' && others.length && !others.some((m) => m.role === 'director')) throw new KalaError('not_allowed', 'You’re the only director. Make someone else a director first.');
+      d.members = d.members.filter((m) => !(m.a === me && m.b === id && m.role !== 'removed'));
+    }),
+    setTheatreRole: write((id: string, who: string, role) => {
+      runs(id);
+      if (who === d.me) throw new KalaError('not_allowed', 'Another director has to do that for you.');
+      const row = d.members.find((m) => m.a === who && m.b === id);
+      if (!row) throw new KalaError('not_available', 'They aren’t a member any more.');
+      row.role = role;
+    }),
+    setPicked: write((id: string, on: boolean) => {
+      const w = seenWork(id);
+      runs(w.theatreId);
+      if (!w.theatreId && !w.challengeId) throw new KalaError('not_allowed', 'Only works in a theatre or a challenge can be picked.');
+      if (w.picked === on) return;
+      w.picked = on;
+      if (on) notify(w.ownerId, 'picked', { system: true, workId: id, text: d.theatres.find((t) => t.id === w.theatreId)?.name ?? 'KALA' });
+      else d.notifications = d.notifications.filter((n) => !(n.kind === 'picked' && n.workId === id));
+    }),
+    setFounding: write((id: string, on: boolean) => { needAdmin(); seenPerson(id).isFounding = on; }),
 
     myCollections: read((workId?: string) => d.collections.filter((c) => c.ownerId === need().id).sort(by((c) => c.createdAt))
       .map((c) => toCollection(c, workId ? { containsWork: d.items.some((i) => i.collectionId === c.id && i.workId === workId) } : {}))),
@@ -394,6 +528,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         ...toArtist(p, myTaste()), isMe,
         followingCount: d.follows.filter((f) => f.a === p.id && canSee(f.b)).length, connectionCount: theirs.length,
         mutuals: isMe ? [] : theirs.filter((id) => mine.has(id)).map((id) => toProfile(person(id)!)),
+        theatres: d.theatres.filter((t) => roleIn(t.id, p.id) && !t.hidden && canWatch(t.id)).map((t) => ({ id: t.id, name: t.name })),
         works: d.works.filter((w) => w.ownerId === p.id && workVisible(w)).sort(by((w) => w.createdAt)).map((w) => toWork(w)),
         collections: d.collections.filter((c) => c.ownerId === p.id && (isMe || c.isPublic)).map((c) => toCollection(c)),
       };
@@ -472,7 +607,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     report: write((targetType, targetId: string, input) => {
       const p = need(), f = check(reportFields, input);
       limit(d.reports.filter((r) => r.reporterId === p.id && age(r.createdAt) < DAY).length, LIMITS.reportsPerDay, 'reports today');
-      const ownerId = targetType === 'work' ? seenWork(targetId).ownerId : targetType === 'profile' ? seenPerson(targetId).id : d.comments.find((c) => c.id === targetId)?.authorId;
+      const ownerId = targetType === 'work' ? seenWork(targetId).ownerId : targetType === 'profile' ? seenPerson(targetId).id : targetType === 'theatre' ? d.members.find((m) => m.b === seenTheatre(targetId).id && m.role === 'director')?.a : d.comments.find((c) => c.id === targetId)?.authorId;
       if (!ownerId) throw gone();
       if (ownerId === p.id) throw new KalaError('not_allowed', 'You can’t report yourself.');
       d.reports.push({ id: uid(), reporterId: p.id, targetType, targetId, ownerId, ...f, createdAt: iso(), status: 'open', resolvedBy: null, resolvedAt: null });
@@ -484,7 +619,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         return {
           id: r.id, targetType: r.targetType, targetId: r.targetId, reason: r.reason, note: r.note, createdAt: r.createdAt, severity: rule.severity,
           overdue: age(r.createdAt) > rule.targetHours * HOUR, reporter: toProfile(person(r.reporterId)!), owner: toProfile(owner), work: w && toWork(w),
-          excerpt: w?.title ?? d.comments.find((c) => c.id === r.targetId)?.body ?? owner.bio,
+          excerpt: w?.title ?? d.theatres.find((t) => t.id === r.targetId)?.name ?? d.comments.find((c) => c.id === r.targetId)?.body ?? owner.bio,
         };
       }).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.createdAt.localeCompare(b.createdAt));
     }),
@@ -495,9 +630,11 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const comment = d.comments.find((c) => c.id === r.targetId);
       if (action === 'hide') {
         const w = d.works.find((x) => x.id === r.targetId);
+        const theatre = d.theatres.find((t) => t.id === r.targetId);
         if (w) w.hidden = true;
+        if (theatre) theatre.hidden = true;
         d.comments = d.comments.filter((c) => c.id !== r.targetId && c.parentId !== r.targetId);
-        notify(r.ownerId, 'content_hidden', { system: true, workId: w?.id ?? comment?.workId, text: w ? `“${w.title}” was hidden after a report. You can appeal to the grievance officer.` : 'Your comment was removed after a report. You can appeal to the grievance officer.' });
+        notify(r.ownerId, 'content_hidden', { system: true, workId: w?.id ?? comment?.workId, text: w ? `“${w.title}” was hidden after a report. You can appeal to the grievance officer.` : theatre ? `Your theatre “${theatre.name}” was hidden after a report. You can appeal to the grievance officer.` : 'Your comment was removed after a report. You can appeal to the grievance officer.' });
       }
       // One decision settles every open report about the same thing.
       for (const x of d.reports.filter((x) => x.targetId === r.targetId && x.status === 'open')) {

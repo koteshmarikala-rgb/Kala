@@ -1,14 +1,17 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { AudioLines, Heart, Layers, Lock, Play } from 'lucide-react';
-import type { ArtistCard, CollectionCard, WorkCard } from '@kala/types';
+import { AudioLines, Heart, Layers, Lock, Play, Star, TextQuote } from 'lucide-react';
+import type { ArtistCard, ChallengeCard, CollectionCard, InterpretationPair, WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
-import { api, plural, useAct, useGate } from '../lib/api';
-import { Avatar, Button, Founding, IconButton } from './ui';
+import { api, plural, timing, useAct, useGate } from '../lib/api';
+import { Avatar, Button, ButtonLink, Founding, IconButton } from './ui';
 import { CollectSheet, ConnectDialog } from './dialogs';
 
-export function Cover({ work, className = '' }: { work: WorkCard; className?: string }) {
+/** `mini` is for places too small for words. */
+export function Cover({ work, className = '', mini }: { work: WorkCard; className?: string; mini?: boolean }) {
   if (work.thumbUrl) return <img src={work.thumbUrl} alt={work.title} width={work.width} height={work.height} loading="lazy" className={`block h-auto w-full ${className}`} />;
+  if (mini) return <span role="img" aria-label={work.title} className={`flex aspect-square w-full items-center justify-center ${work.mediaKind === 'text' ? 'bg-marigold' : 'bg-green text-white'} ${className}`}>{work.mediaKind === 'text' ? <TextQuote size={30} /> : <AudioLines size={30} />}</span>;
+  if (work.mediaKind === 'text') return <span className={`block w-full overflow-hidden bg-surface p-5 ${className}`}><span className="line-clamp-[9] text-lg leading-snug whitespace-pre-line">{work.body}</span></span>;
   return (
     <span role="img" aria-label={work.title} className={`flex aspect-square w-full flex-col justify-between bg-green p-5 text-white ${className}`}>
       <AudioLines size={34} /><span className="line-clamp-3 text-2xl leading-tight font-semibold">{work.title}</span>
@@ -26,18 +29,20 @@ export function LikeButton({ work }: { work: WorkCard }) {
   );
 }
 
-export function WorkTile({ work }: { work: WorkCard }) {
+export const Picked = ({ work }: { work: WorkCard }) => <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-marigold px-2.5 py-0.5 text-sm font-medium whitespace-nowrap"><Star size={14} className="shrink-0" /><span className="truncate">Picked by {work.theatre?.name ?? 'KALA'}</span></span>;
+
+export function WorkTile({ work, below }: { work: WorkCard; below?: (w: WorkCard) => ReactNode }) {
   const gate = useGate();
   const [collecting, setCollecting] = useState(false);
   return (
     <article className="mb-8 break-inside-avoid">
       <Link to={`/w/${work.id}`} className="hang relative block overflow-hidden rounded-[4px] transition-transform duration-200 hover:-translate-y-1">
         <Cover work={work} />
-        {work.mediaKind !== 'image' && work.thumbUrl && <span className="absolute right-2.5 bottom-2.5 flex size-9 items-center justify-center rounded-full bg-ink/80 text-white">{work.mediaKind === 'audio' ? <AudioLines size={18} /> : <Play size={17} />}</span>}
+        {(work.mediaKind === 'audio' || work.mediaKind === 'video') && work.thumbUrl && <span className="absolute right-2.5 bottom-2.5 flex size-9 items-center justify-center rounded-full bg-ink/80 text-white">{work.mediaKind === 'audio' ? <AudioLines size={18} /> : <Play size={17} />}</span>}
       </Link>
       <div className="mt-3 flex items-start gap-1">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold tracking-normal"><Link to={`/w/${work.id}`}>{work.title}</Link></h3>
+          <h3 className="truncate font-semibold tracking-normal"><Link to={`/w/${work.id}`}>{work.title}</Link>{work.membersOnly && <Lock size={14} aria-label="Members only" className="ml-1.5 inline text-muted" />}</h3>
           <Link to={`/u/${work.owner.username}`} className="block truncate text-muted hover:text-ink">{work.owner.displayName}</Link>
         </div>
         <div className="-mt-1.5 -mr-2 flex shrink-0">
@@ -45,7 +50,10 @@ export function WorkTile({ work }: { work: WorkCard }) {
           <IconButton label={`Add ${work.title} to a collection`} onClick={() => gate(() => setCollecting(true))}><Layers size={20} className={work.collected ? 'fill-green-soft text-green' : ''} /></IconButton>
         </div>
       </div>
+      {work.picked && <p className="mt-1"><Picked work={work} /></p>}
+      {work.interprets && <p className="mt-0.5 text-[15px] text-muted">Interprets <Link to={`/w/${work.interprets.id}`} className="text-ink underline decoration-line underline-offset-2 hover:decoration-ink">{work.interprets.title}</Link></p>}
       {work.reason && <p className="mt-0.5 text-[15px] text-green">{work.reason}</p>}
+      {below?.(work)}
       {collecting && <CollectSheet work={work} onClose={() => setCollecting(false)} />}
     </article>
   );
@@ -58,8 +66,8 @@ function useSteady<T extends { id: string }>(items: T[]): T[] {
   return [...items].sort((a, b) => seen.current.get(a.id)! - seen.current.get(b.id)!);
 }
 
-export const Wall = ({ works, wide }: { works: WorkCard[]; wide?: boolean }) => (
-  <div className={`columns-2 gap-4 sm:gap-6 md:columns-3 ${wide ? 'lg:columns-4' : ''}`}>{useSteady(works).map((w) => <WorkTile key={w.id} work={w} />)}</div>
+export const Wall = ({ works, wide, below }: { works: WorkCard[]; wide?: boolean; below?: (w: WorkCard) => ReactNode }) => (
+  <div className={`columns-2 gap-4 sm:gap-6 md:columns-3 ${wide ? 'lg:columns-4' : ''}`}>{useSteady(works).map((w) => <WorkTile key={w.id} work={w} below={below} />)}</div>
 );
 export const People = ({ people }: { people: ArtistCard[] }) => (
   <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{useSteady(people).map((a, i) => <ArtistTile key={a.id} person={a} position={i} />)}</div>
@@ -114,3 +122,44 @@ export function CollectionTile({ c, showOwner = true, position = 0 }: { c: Colle
     </article>
   );
 }
+
+/** The current challenge, large. `inside` leaves out the name of the theatre it's in. */
+export function ChallengePanel({ c, inside }: { c: ChallengeCard; inside?: boolean }) {
+  return (
+    <article className="grid overflow-hidden rounded-2xl bg-terracotta md:grid-cols-[1.2fr_1fr]">
+      <div className="flex flex-col items-start p-6 sm:p-9">
+        <p className="font-medium">{c.theatre && !inside ? <><Link to={`/theatres/${c.theatre.id}`} className="underline underline-offset-4">{c.theatre.name}</Link> challenge</> : 'Challenge'}, {timing(c)}</p>
+        <h2 className="mt-2 text-[32px] leading-[1.05] font-semibold break-words sm:text-[44px]"><Link to={`/challenges/${c.id}`}>{c.title}</Link></h2>
+        {c.brief && <p className="mt-3 line-clamp-4 max-w-xl text-lg">{c.brief}</p>}
+        <div className="mt-6 flex flex-wrap gap-2">
+          {c.canEnter && <ButtonLink to={`/upload/challenge/${c.id}`} className="!bg-ink !text-canvas hover:!bg-black">{c.entered ? 'Add another' : 'Take part'}</ButtonLink>}
+          <ButtonLink to={`/challenges/${c.id}`} look="quiet" className="!border-transparent">{c.entryCount ? `See ${plural(c.entryCount, 'answer')}` : 'Read more'}</ButtonLink>
+        </div>
+      </div>
+      {c.covers.length > 0 && <Link to={`/challenges/${c.id}`} tabIndex={-1} aria-hidden className="grid h-48 auto-cols-fr grid-flow-col gap-1 md:h-full md:min-h-80">
+        {c.covers.map((u, i) => <span key={i} className="relative block"><img src={u} alt="" className="absolute inset-0 size-full object-cover" /></span>)}
+      </Link>}
+    </article>
+  );
+}
+
+/** A work beside the one that answers it. */
+export function PairTile({ pair: { original, answer } }: { pair: InterpretationPair }) {
+  const half = (w: WorkCard) => <Link to={`/w/${w.id}`} className="block h-60 min-w-0 overflow-hidden sm:h-72 [&>*]:h-full [&>*]:object-cover"><Cover work={w} /></Link>;
+  return (
+    <article>
+      <div className="hang grid grid-cols-2 gap-1 overflow-hidden rounded-[4px]">{half(original)}{half(answer)}</div>
+      <h3 className="mt-3 text-lg leading-snug font-semibold">{original.discipline === answer.discipline ? original.discipline : `${original.discipline}, answered with ${answer.discipline.toLowerCase()}`}</h3>
+      <p className="text-muted"><Link to={`/u/${answer.owner.username}`} className="text-ink hover:underline">{answer.owner.displayName}</Link> interpreted <Link to={`/w/${original.id}`} className="text-ink hover:underline">“{original.title}”</Link> by {original.owner.displayName}</p>
+    </article>
+  );
+}
+
+export const ChallengeRows = ({ cs, inside }: { cs: ChallengeCard[]; inside?: boolean }) => (
+  <ul className="divide-y divide-line border-y border-line">{cs.map((c) => (
+    <li key={c.id}><Link to={`/challenges/${c.id}`} className="flex items-center gap-4 py-4 hover:bg-surface sm:px-3">
+      <span className="min-w-0 flex-1"><span className="block text-xl font-semibold">{c.title}</span><span className="text-muted">{timing(c)}{c.theatre && !inside && `, ${c.theatre.name}`}{c.state === 'ended' && `, ${plural(c.entryCount, 'entry', 'entries')}`}</span></span>
+      <span className="flex shrink-0 gap-1.5">{c.covers.map((u, i) => <img key={i} src={u} alt="" loading="lazy" className={`size-16 rounded-[4px] object-cover ${i ? 'hidden sm:block' : ''}`} />)}</span>
+    </Link></li>))}
+  </ul>
+);

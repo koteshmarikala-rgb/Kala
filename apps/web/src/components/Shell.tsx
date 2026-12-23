@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Compass, House, Layers, Plus, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
+import { Bell, Compass, House, Layers, Plus, ShieldCheck, Theater, UsersRound } from 'lucide-react';
 import type { DemoApi } from '@kala/api-client';
 import { api, demo, useAct, useSession } from '../lib/api';
 import { Avatar, Button, ButtonLink, Dialog } from './ui';
@@ -30,7 +30,7 @@ function DemoBar({ demo }: { demo: DemoApi }) {
   );
 }
 
-const TABS = [['/', 'Home', House], ['/discover', 'Discover', Compass], ['/upload', 'Create', Plus], ['/collections', 'Collections', Layers]] as const;
+const TABS = [['/', 'Home', House], ['/discover', 'Discover', Compass], ['/upload', 'Create', Plus], ['/theatres', 'Theatres', Theater], ['/collections', 'Collections', Layers]] as const;
 
 export function Shell({ embedded }: { embedded?: boolean }) {
   const { data: me } = useSession();
@@ -52,9 +52,9 @@ export function Shell({ embedded }: { embedded?: boolean }) {
               {me.isAdmin && <NavLink to="/admin" aria-label={`Moderation, ${badges?.reports ?? 0} open reports`} title="Moderation" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><ShieldCheck size={22} /><Badge n={badges?.reports} /></NavLink>}
               <NavLink to="/connections" aria-label={`Connections, ${badges?.requests ?? 0} requests`} title="Connections" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><UsersRound size={22} /><Badge n={badges?.requests} /></NavLink>
               <NavLink to="/notifications" aria-label={`Notifications, ${badges?.notifications ?? 0} new`} title="Notifications" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><Bell size={22} /><Badge n={badges?.notifications} /></NavLink>
-              <Link to={mine} aria-label="Your profile" className="ml-1 hidden md:block"><Avatar person={me} size={38} /></Link>
+              <Link to={mine} aria-label="Your profile" className="ml-1 shrink-0"><Avatar person={me} size={36} /></Link>
             </>
-          ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <ButtonLink to="/signin">Join or sign in</ButtonLink>}
+          ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <><Link to="/theatres" className="flex min-h-11 items-center px-2 font-medium sm:px-4">Theatres</Link><ButtonLink to="/signin">Join or sign in</ButtonLink></>}
         </div>
       </header>
       <main id="main"><Outlet /></main>
@@ -63,8 +63,8 @@ export function Shell({ embedded }: { embedded?: boolean }) {
       </footer>
       {member && (
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
-          {[...TABS, [mine, 'Profile', UserRound] as const].map(([to, label, Icon]) => (
-            <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[13px] ${isActive ? 'font-semibold text-green' : 'text-muted'}`}>
+          {TABS.map(([to, label, Icon]) => (
+            <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[13px] tracking-tight ${isActive ? 'font-semibold text-green' : 'text-muted'}`}>
               {label === 'Create' ? <span className="flex h-7 w-11 items-center justify-center rounded-full bg-green text-white"><Icon size={20} /></span> : <Icon size={23} />}{label}
             </NavLink>
           ))}

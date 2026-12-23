@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CONNECTION_REASONS, DISCIPLINES, KalaError, REPORT_REASONS, ROLES, type ReportReason, type Role } from '@kala/types';
+import { CONNECTION_REASONS, DISCIPLINES, KalaError, REPORT_REASONS, ROLES, THEATRE_KINDS, type ReportReason, type Role, type TheatreKind } from '@kala/types';
 
 export const TERMS_VERSION = '2026-12-draft';
 
@@ -34,13 +34,40 @@ export const workFields = z.object({
   discipline: z.enum(DISCIPLINES, { error: 'Choose an art form.' }),
   tags: z.array(tag).max(10, 'Use up to 10 tags.').transform((t) => [...new Set(t)]),
   noAiTraining: z.boolean(),
+  /** Only for work shared in a theatre. */
+  membersOnly: z.boolean().optional(),
+  /** Only for written pieces. */
+  body: z.string().max(10000, 'Keep written pieces under 10,000 characters.').refine((t) => t.trim(), 'Write something first.').optional(),
 });
 export type WorkFields = z.input<typeof workFields>;
 
 export const newWork = workFields.extend({
   ownershipConfirmed: z.literal(true, { error: 'Confirm that this is your own work.' }),
+  theatreId: z.string().nullish().transform((v) => v ?? null),
+  challengeId: z.string().nullish().transform((v) => v ?? null),
+  interpretsId: z.string().nullish().transform((v) => v ?? null),
 });
 export type NewWorkFields = z.input<typeof newWork>;
+
+export const challengeFields = z.object({
+  title: z.string().trim().min(1, 'Name the challenge.').max(80, 'Keep the name under 80 characters.'),
+  brief: z.string().trim().max(1000, 'Keep the prompt under 1,000 characters.'),
+  disciplines: z.array(z.enum(DISCIPLINES)),
+  startsAt: z.iso.datetime('Choose a first day.'),
+  endsAt: z.iso.datetime('Choose a last day.'),
+  openToAll: z.boolean(),
+}).refine((c) => c.endsAt > c.startsAt, 'The last day can’t be before the first.');
+export type ChallengeFields = z.input<typeof challengeFields>;
+
+export const theatreFields = z.object({
+  name: z.string().trim().min(1, 'Name the theatre.').max(80, 'Keep the name under 80 characters.'),
+  kind: z.enum(Object.keys(THEATRE_KINDS) as [TheatreKind, ...TheatreKind[]]),
+  about: z.string().trim().max(1000, 'Keep the description under 1,000 characters.'),
+  city: z.string().trim().max(60, 'That city name is too long.'),
+  visibility: z.enum(['public', 'members']),
+  needsInvite: z.boolean(),
+});
+export type TheatreFields = z.input<typeof theatreFields>;
 
 export const collectionFields = z.object({
   title: z.string().trim().min(1, 'Name your collection.').max(80, 'Keep the name under 80 characters.'),

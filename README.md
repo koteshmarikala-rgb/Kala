@@ -1,6 +1,6 @@
 # KALA
 
-A social network for artists and art lovers, built around ranked collections. People connect through what they collect.
+A theatre for creativity, where everyone can take the stage or enjoy the show. People gather in **theatres** (a university, a company, a city, a group), share work on their stages, take on **challenges**, answer each other's work with **interpretations**, and rank what they love in **collections**.
 
 This repository holds the shared code for KALA on web, Android and iOS. The web app runs in two ways: as a **demo** with sample people, kept in your own browser, or connected to a **Supabase** database with real accounts.
 
@@ -57,7 +57,9 @@ Matching is computed in the database for Supabase, and in `packages/business-log
 
 - Sign-in with Google
 - Android and iOS apps (`apps/mobile`)
-- KALA Daily, Challenges, Circles, Feedback and Collaboration (release R2)
+- Shared projects, events and exhibitions in theatres (phases 3 to 5 of the theatre plan)
+- Counting visits, so that return rates can be measured
+- KALA Daily and Feedback
 - Email and push notifications, account suspension and appeals
 - A log of which recommendations were shown, for tuning
 - In ranking: reserved places for emerging artists and cross-discipline matches
