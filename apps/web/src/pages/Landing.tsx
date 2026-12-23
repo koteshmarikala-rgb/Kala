@@ -13,11 +13,11 @@ export function Landing() {
   const hung = data?.works ?? [];
   return (
     <>
-      <section className="overflow-hidden bg-green text-white">
+      <section className="stage-light overflow-hidden bg-green text-white">
         <div className="mx-auto grid max-w-[1200px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr]">
           <div className="pt-12 lg:py-24">
-            <h1 className="text-[44px] leading-[1.02] font-semibold sm:text-[60px]">A theatre for creativity.</h1>
-            <p className="mt-5 max-w-lg text-xl text-green-soft">A shared space where everyone can take the stage or enjoy the show.</p>
+            <h1 className="max-w-[11ch] text-[clamp(2.55rem,11vw,3.5rem)] leading-[1.02] font-semibold tracking-[-0.055em] sm:text-[60px]">A theatre for creativity.</h1>
+            <p className="mt-5 max-w-lg text-xl leading-[1.55] text-green-soft">A shared stage for universities, creative communities and collectives. Create, interpret, collaborate — or simply enjoy the show.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink to="/signin" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">Join KALA</ButtonLink>
               <ButtonLink to="/theatres" look="bare" className="border border-white/50 !text-white hover:!bg-white/10">See the theatres</ButtonLink>

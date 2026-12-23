@@ -41,13 +41,13 @@ export function Shell({ embedded }: { embedded?: boolean }) {
     <div className={`min-h-dvh ${member ? 'pb-20 md:pb-0' : ''}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-3">Skip to content</a>
       {demo && <DemoBar demo={demo} />}
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas">
+      <header className="sticky top-0 z-30 border-b border-ink/9 bg-canvas/92 shadow-[0_4px_18px_rgb(32_32_31/0.035)] backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-2 px-4 sm:px-6">
-          <Link to="/" aria-label="KALA home" className={`mr-auto flex min-h-11 items-center text-[27px] font-bold tracking-tight text-green ${member ? 'md:mr-6' : ''}`}>KALA</Link>
+          <Link to="/" aria-label="KALA home" className={`mr-auto flex min-h-11 items-center text-[27px] font-bold tracking-[-0.055em] text-green ${member ? 'md:mr-6' : ''}`}>KALA</Link>
           {member ? (
             <>
               <nav aria-label="Main" className="mr-auto hidden items-center gap-1 md:flex">
-                {TABS.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-11 items-center rounded-full px-4 font-medium ${isActive ? 'bg-green-soft text-green-deep' : 'hover:bg-ink/5'}`}>{label}</NavLink>)}
+                {TABS.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-11 items-center rounded-full px-4 font-medium transition duration-200 hover:-translate-y-px ${isActive ? 'bg-green-soft text-green-deep' : 'hover:bg-ink/5'}`}>{label}</NavLink>)}
               </nav>
               {me.isAdmin && <NavLink to="/admin" aria-label={`Moderation, ${badges?.reports ?? 0} open reports`} title="Moderation" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><ShieldCheck size={22} /><Badge n={badges?.reports} /></NavLink>}
               <NavLink to="/connections" aria-label={`Connections, ${badges?.requests ?? 0} requests`} title="Connections" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><UsersRound size={22} /><Badge n={badges?.requests} /></NavLink>
@@ -62,7 +62,7 @@ export function Shell({ embedded }: { embedded?: boolean }) {
         <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5">{[['guidelines', 'Community Guidelines'], ['terms', 'Terms'], ['privacy', 'Privacy'], ['ai', 'AI and your work'], ['grievance', 'Raise a concern']].map(([p, l]) => <Link key={p} to={`/legal/${p}`} className="flex min-h-11 items-center hover:text-ink">{l}</Link>)}</nav>
       </footer>
       {member && (
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(32_32_31/0.07)] md:hidden">
           {TABS.map(([to, label, Icon]) => (
             <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[13px] tracking-tight ${isActive ? 'font-semibold text-green' : 'text-muted'}`}>
               {label === 'Create' ? <span className="flex h-7 w-11 items-center justify-center rounded-full bg-green text-white"><Icon size={20} /></span> : <Icon size={23} />}{label}

@@ -4,9 +4,11 @@
 
 :root { color-scheme: light; }
 html { scroll-padding-top: 80px; }
-body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body { text-rendering: optimizeLegibility; margin: 0; background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 button:not(:disabled), [role='button'], summary { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--color-green); outline-offset: 2px; }
+a, button, [role='button'] { -webkit-tap-highlight-color: transparent; }
+::selection { background: #dce8df; color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-green); outline-offset: 3px; box-shadow: 0 0 0 4px rgb(49 91 76 / 0.16); }
 @layer base {
   h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
   p { text-wrap: pretty; }
@@ -20,6 +22,11 @@ dialog::backdrop { background: rgb(32 32 31 / 0.5); }
   &:focus { outline: 2px solid var(--color-green); outline-offset: -1px; }
 }
 @utility hang { box-shadow: 0 1px 1px rgb(40 34 24 / 0.1), 0 10px 22px -10px rgb(40 34 24 / 0.32); }
+/* Anything on the wall that opens something lifts a little under the pointer. */
+a.hang, article.hang { transition: transform 0.22s ease, box-shadow 0.22s ease; }
+@media (hover: hover) { a.hang:hover, article.hang:hover { box-shadow: 0 1px 1px rgb(40 34 24 / 0.1), 0 18px 42px rgb(32 32 31 / 0.2); } }
+/* The landing page's stage: KALA green with a warm light from the upper right. */
+@utility stage-light { background-image: radial-gradient(ellipse at 82% 18%, rgb(232 196 106 / 0.18), transparent 34%), linear-gradient(125deg, var(--color-green-deep), var(--color-green) 58%, #3b6857); }
 
 @media (max-width: 639px) {
   dialog.sheet { margin: auto 0 0; max-width: 100%; width: 100%; border-radius: 18px 18px 0 0; }

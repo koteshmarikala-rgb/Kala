@@ -13,7 +13,7 @@ const LOOK = {
   bare: 'text-ink hover:bg-ink/5',
 };
 type Look = keyof typeof LOOK;
-const base = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 font-medium whitespace-nowrap transition-colors disabled:opacity-50';
+const base = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 font-medium whitespace-nowrap transition duration-200 enabled:active:scale-[0.985] [a]:active:scale-[0.985] disabled:opacity-50';
 
 export const Button = ({ look = 'primary', className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: Look }) =>
   <button type="button" {...p} className={`${base} ${LOOK[look]} ${className}`} />;
@@ -66,7 +66,7 @@ export const Check = ({ checked, onChange, children }: { checked: boolean; onCha
   <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-green" /><span>{children}</span></label>
 );
 export const Chip = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) => (
-  <button type="button" aria-pressed={on} onClick={onClick} className={`min-h-11 rounded-full border px-4 transition-colors ${on ? 'border-green bg-green text-white' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}>{children}</button>
+  <button type="button" aria-pressed={on} onClick={onClick} className={`min-h-11 rounded-full border px-4 transition duration-200 active:scale-[0.985] ${on ? 'border-green bg-green text-white' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}>{children}</button>
 );
 
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
