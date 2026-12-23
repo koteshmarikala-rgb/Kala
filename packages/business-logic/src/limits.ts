@@ -12,6 +12,7 @@ export const LIMITS = {
   connectionRequestsPerDay: 20,
   uploadsPerDay: 30,
   commentsPerHour: 60,
+  messagesPerHour: 120,
   reportsPerDay: 30,
   requestExpiryDays: 30,
   retryAfterDeclineDays: 90,

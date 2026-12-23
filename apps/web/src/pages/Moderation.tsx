@@ -25,7 +25,7 @@ export function Moderation() {
           </div>
           <p className="mt-3 text-muted">{r.reporter.displayName} reported this{r.note && `: “${r.note}”`}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            {r.targetType !== 'profile' && <Button look="danger" onClick={() => act(() => api.resolveReport(r.id, 'hide'), 'Hidden. Both people are told.')}>{r.targetType === 'work' ? 'Hide work' : r.targetType === 'theatre' ? 'Hide theatre' : 'Remove comment'}</Button>}
+            {r.targetType !== 'profile' && <Button look="danger" onClick={() => act(() => api.resolveReport(r.id, 'hide'), 'Hidden. Both people are told.')}>{r.targetType === 'work' ? 'Hide work' : r.targetType === 'theatre' ? 'Hide theatre' : r.targetType === 'message' ? 'Remove message' : 'Remove comment'}</Button>}
             <Button look="quiet" onClick={() => act(() => api.resolveReport(r.id, 'dismiss'), 'Closed. The reporter is told.')}>Keep it up</Button>
           </div>
         </li>))}</ul> : <Empty title="All clear">There are no open reports.</Empty>}</Load>

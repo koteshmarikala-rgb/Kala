@@ -1,6 +1,6 @@
 # KALA
 
-A theatre for creativity, where everyone can take the stage or enjoy the show. People gather in **theatres** (a university, a company, a city, a group), share work on their stages, take on **challenges**, answer each other's work with **interpretations**, and rank what they love in **collections**.
+A theatre for creativity, where everyone can take the stage or enjoy the show. People gather in **theatres** (a university, a company, a city, a group), share work on their stages, take on **challenges**, answer each other's work with **interpretations**, and rank what they love in **collections**. Connected people can write to each other in **Messages**, and shared videos play in **Watch**.
 
 This repository holds the shared code for KALA on web, Android and iOS. The web app runs in two ways: as a **demo** with sample people, kept in your own browser, or connected to a **Supabase** database with real accounts.
 
@@ -52,6 +52,8 @@ Use **Switch person** at the top of the demo to act as any sample person, includ
 Screens only use `KalaApi` (`packages/api-client/src/contract.ts`). Without the two settings above, `apps/web/src/lib/api.tsx` chooses the demo. In the demo, privacy rules run in the browser. In Supabase, row-level security in the database enforces them.
 
 Matching is computed in the database for Supabase, and in `packages/business-logic` for the demo. Change both together.
+
+Messages can only be read through the functions in `supabase/migrations/20261223000005_messages_watch.sql`, never straight from the table. An open conversation checks for new messages every 5 seconds.
 
 ## Not built yet
 

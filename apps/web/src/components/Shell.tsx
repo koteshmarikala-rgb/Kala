@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, ScrollRestoration, useNavigate } from 'react-router';
+import { useState, type CSSProperties } from 'react';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Compass, House, Layers, Plus, ShieldCheck, Theater, UsersRound } from 'lucide-react';
+import { Bell, Compass, House, Layers, MessageCircle, Play, Plus, ShieldCheck, Theater, UsersRound } from 'lucide-react';
 import type { DemoApi } from '@kala/api-client';
-import { api, demo, useAct, useSession } from '../lib/api';
+import { api, demo, plural, useAct, useSession } from '../lib/api';
 import { Avatar, Button, ButtonLink, Dialog } from './ui';
 
-const Badge = ({ n }: { n?: number }) => (n ? <span className="absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[13px] font-semibold text-white">{n > 9 ? '9+' : n}</span> : null);
+const Badge = ({ n, className = '' }: { n?: number; className?: string }) => (n ? <span className={`absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[13px] font-semibold text-white ${className}`}>{n > 9 ? '9+' : n}</span> : null);
 
 function DemoBar({ demo }: { demo: DemoApi }) {
   const { data: me } = useSession(), { act } = useAct(), navigate = useNavigate();
@@ -34,11 +34,13 @@ const TABS = [['/', 'Home', House], ['/discover', 'Discover', Compass], ['/uploa
 
 export function Shell({ embedded }: { embedded?: boolean }) {
   const { data: me } = useSession();
-  const { data: badges } = useQuery({ queryKey: ['badges'], queryFn: () => api.badges() });
+  const { data: badges } = useQuery({ queryKey: ['badges'], queryFn: () => api.badges(), refetchInterval: me?.onboarded ? 30_000 : false });
+  const writing = useLocation().pathname.startsWith('/messages'); // Messages fill the screen, so there's no footer.
+  const messages = badges?.messages ?? 0, requests = badges?.requests ?? 0;
   const member = !!me?.onboarded;
   const mine = `/u/${me?.username}`;
   return (
-    <div className={`min-h-dvh ${member ? 'pb-20 md:pb-0' : ''}`}>
+    <div style={{ '--demo-bar': demo ? '44px' : '0px' } as CSSProperties} className={`min-h-dvh ${!member ? '' : writing ? 'pb-16 md:pb-0' : 'pb-20 md:pb-0'}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-3">Skip to content</a>
       {demo && <DemoBar demo={demo} />}
       <header className="sticky top-0 z-30 border-b border-ink/9 bg-canvas/92 shadow-[0_4px_18px_rgb(32_32_31/0.035)] backdrop-blur-lg">
@@ -47,20 +49,24 @@ export function Shell({ embedded }: { embedded?: boolean }) {
           {member ? (
             <>
               <nav aria-label="Main" className="mr-auto hidden items-center gap-1 md:flex">
-                {TABS.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-11 items-center rounded-full px-4 font-medium transition duration-200 hover:-translate-y-px ${isActive ? 'bg-green-soft text-green-deep' : 'hover:bg-ink/5'}`}>{label}</NavLink>)}
+                {TABS.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-11 items-center rounded-full px-3 lg:px-4 font-medium transition duration-200 hover:-translate-y-px ${isActive ? 'bg-green-soft text-green-deep' : 'hover:bg-ink/5'}`}>{label}</NavLink>)}
+                <NavLink to="/watch" className={({ isActive }) => `hidden min-h-11 items-center rounded-full px-4 font-medium transition duration-200 hover:-translate-y-px lg:flex ${isActive ? 'bg-green-soft text-green-deep' : 'hover:bg-ink/5'}`}>Watch</NavLink>
               </nav>
+              <NavLink to="/watch" aria-label="Watch" title="Watch" className="flex size-11 items-center justify-center rounded-full hover:bg-ink/5 lg:hidden"><Play size={22} /></NavLink>
               {me.isAdmin && <NavLink to="/admin" aria-label={`Moderation, ${badges?.reports ?? 0} open reports`} title="Moderation" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><ShieldCheck size={22} /><Badge n={badges?.reports} /></NavLink>}
-              <NavLink to="/connections" aria-label={`Connections, ${badges?.requests ?? 0} requests`} title="Connections" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><UsersRound size={22} /><Badge n={badges?.requests} /></NavLink>
+              {/* On smaller screens, connection requests are counted here and shown at the top of the inbox. */}
+              <NavLink to="/messages" aria-label={`Messages, ${plural(messages, 'conversation')} with something new`} title="Messages" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><MessageCircle size={22} /><Badge n={messages} className="max-lg:hidden" /><Badge n={messages + requests} className="lg:hidden" /></NavLink>
+              <NavLink to="/connections" aria-label={`Connections, ${requests} requests`} title="Connections" className="relative hidden lg:flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><UsersRound size={22} /><Badge n={requests} /></NavLink>
               <NavLink to="/notifications" aria-label={`Notifications, ${badges?.notifications ?? 0} new`} title="Notifications" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><Bell size={22} /><Badge n={badges?.notifications} /></NavLink>
               <Link to={mine} aria-label="Your profile" className="ml-1 shrink-0"><Avatar person={me} size={36} /></Link>
             </>
-          ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <><Link to="/theatres" className="flex min-h-11 items-center px-2 font-medium sm:px-4">Theatres</Link><ButtonLink to="/signin">Join or sign in</ButtonLink></>}
+          ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <><Link to="/watch" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Watch</Link><Link to="/theatres" className="flex min-h-11 items-center px-2 font-medium sm:px-4">Theatres</Link><ButtonLink to="/signin">Join or sign in</ButtonLink></>}
         </div>
       </header>
       <main id="main"><Outlet /></main>
-      <footer className="border-t border-line px-4 py-8 text-center text-[15px] text-muted">
+      {!writing && <footer className="border-t border-line px-4 py-8 text-center text-[15px] text-muted">
         <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5">{[['guidelines', 'Community Guidelines'], ['terms', 'Terms'], ['privacy', 'Privacy'], ['ai', 'AI and your work'], ['grievance', 'Raise a concern']].map(([p, l]) => <Link key={p} to={`/legal/${p}`} className="flex min-h-11 items-center hover:text-ink">{l}</Link>)}</nav>
-      </footer>
+      </footer>}
       {member && (
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(32_32_31/0.07)] md:hidden">
           {TABS.map(([to, label, Icon]) => (

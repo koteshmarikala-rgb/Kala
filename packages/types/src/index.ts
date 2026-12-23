@@ -36,7 +36,7 @@ export const REPORT_REASONS = {
   other: 'Something else',
 } as const;
 export type ReportReason = keyof typeof REPORT_REASONS;
-export type ReportTarget = 'work' | 'comment' | 'profile' | 'theatre';
+export type ReportTarget = 'work' | 'comment' | 'profile' | 'theatre' | 'message';
 export type Severity = 'critical' | 'high' | 'medium' | 'low';
 
 export const NOTIFICATION_KINDS = {
@@ -167,6 +167,26 @@ export interface ConnectionView {
   note: string;
   createdAt: string;
 }
+
+export interface Message { id: string; mine: boolean; body: string; createdAt: string }
+export interface ConversationCard {
+  person: Profile;
+  /** Null when they're connected and nobody has written yet. */
+  last: Message | null;
+  unread: number;
+  /** False once the connection has ended. What was written stays readable. */
+  canSend: boolean;
+}
+export interface Conversation {
+  person: Profile;
+  canSend: boolean;
+  /** Oldest first. */
+  messages: Message[];
+  hasMore: boolean;
+}
+
+/** A video someone shared, ready to play. */
+export interface VideoCard extends WorkCard { mediaUrl: string }
 
 export interface ArtistCard extends Profile {
   followerCount: number;

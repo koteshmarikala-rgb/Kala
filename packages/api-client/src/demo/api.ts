@@ -1,16 +1,17 @@
 import {
   KalaError, type ArtistCard, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
-  type Profile, type TheatreCard, type WorkCard,
+  type Message, type Profile, type TheatreCard, type WorkCard,
 } from '@kala/types';
 import {
   DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, scoreArtist, scoreWork, type Taste,
 } from '@kala/business-logic';
-import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, newWork, onboarding, profileUpdate, reportFields, theatreFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, theatreFields, username, workFields } from '@kala/schemas';
 import type { KalaApi, Search } from '../contract';
-import type { ConnectionRow, Data, ProfileRow, Store, WorkRow } from './store';
+import type { ConnectionRow, Data, MessageRow, ProfileRow, Store, WorkRow } from './store';
 import { seed } from './seed';
 import { drawArt } from './art';
 import { toneUrl } from './audio';
+import type { CLIPS } from './clips';
 
 export interface DemoApi extends KalaApi {
   /** Demo only: act as any sample person, to try both sides of a conversation. */
@@ -19,12 +20,17 @@ export interface DemoApi extends KalaApi {
   reset(): Promise<void>;
 }
 
+/** Safari plays MP4 best, and some builds of Chromium only play WebM. */
+const clipUrl = (c: (typeof CLIPS)[string]) => (globalThis.document?.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"') ? c.mp4 : c.webm);
+
 const gone = () => new KalaError('not_available', 'This content isn’t available.');
 const by = <T>(f: (x: T) => string | number) => (a: T, b: T) => (f(a) < f(b) ? 1 : f(a) > f(b) ? -1 : 0);
 
 export function createDemoApi(store: Store, now: () => number = Date.now): DemoApi {
   let d!: Data;
-  const ready = store.load().then((saved) => { d = saved ?? seed(now()); });
+  let clips: typeof CLIPS;
+  // The sample videos are loaded separately, so the live app never downloads them.
+  const ready = Promise.all([store.load(), import('./clips')]).then(([saved, m]) => { d = saved ?? seed(now()); clips = m.CLIPS; });
   const urls = new Map<string, string>();
 
   const iso = () => new Date(now()).toISOString();
@@ -77,7 +83,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     if (hit) return hit;
     const [kind, name] = ref.split(':') as [string, string];
     const file = d.files[name];
-    const made = kind === 'art' ? drawArt(name) : kind === 'tone' ? toneUrl(name) : file ? URL.createObjectURL(file) : null;
+    const made = kind === 'art' ? drawArt(name) : kind === 'tone' ? toneUrl(name) : kind === 'clip' ? clipUrl(clips[name]!) : kind === 'poster' ? clips[name]!.poster : file ? URL.createObjectURL(file) : null;
     if (made) urls.set(ref, made);
     return made;
   };
@@ -132,6 +138,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     return !c ? 'none' : c.status === 'accepted' ? 'connected' : c.from === d.me ? 'outgoing' : 'incoming';
   };
   const connectedTo = (id: string) => d.connections.filter((c) => c.status === 'accepted' && (c.from === id || c.to === id)).map((c) => (c.from === id ? c.to : c.from)).filter(canSee);
+  const between = (x: string, y: string) => d.messages.filter((m) => (m.from === x && m.to === y) || (m.from === y && m.to === x)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const toMessage = (m: MessageRow): Message => ({ id: m.id, mine: m.from === d.me, body: m.body, createdAt: m.createdAt });
   const follows = (x: string | null, y: string) => d.follows.some((f) => f.a === x && f.b === y);
 
   // ---- ranking ----
@@ -286,6 +294,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         collections: d.collections.filter((c) => c.ownerId === p.id).map((c) => ({ ...c, works: itemsOf(c.id).map((i) => d.works.find((w) => w.id === i.workId)?.title) })),
         theatres: d.theatres.filter((t) => roleIn(t.id)).map((t) => t.name),
         comments: d.comments.filter((c) => c.authorId === p.id),
+        messagesSent: d.messages.filter((m) => m.from === p.id).map((m) => ({ to: person(m.to)?.username, body: m.body, sentAt: m.createdAt })),
       }, null, 2);
     }),
     deleteAccount: write(() => {
@@ -302,6 +311,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         comments: d.comments.filter((c) => !comments.has(c.id) && !(c.parentId && comments.has(c.parentId))),
         likes: without(d.likes), members: d.members.filter((m) => m.a !== id), follows: without(d.follows), blocks: without(d.blocks), dismissed: without(d.dismissed),
         connections: d.connections.filter((c) => c.from !== id && c.to !== id),
+        messages: d.messages.filter((m) => m.from !== id && m.to !== id),
         notifications: d.notifications.filter((n) => n.userId !== id && n.actorId !== id),
         reports: d.reports.filter((r) => r.reporterId !== id && r.ownerId !== id),
         profiles: d.profiles.filter((p) => p.id !== id),
@@ -357,6 +367,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     }),
     notInterested: write((id: string) => { notSelf(id); d.dismissed = toggle(d.dismissed, id, true); }),
 
+    videos: read(() => works().filter((w) => w.mediaKind === 'video').sort(by((w) => w.createdAt)).map((w) => ({ ...toWork(w), mediaUrl: url(w.media)! }))),
     work: read((id: string) => {
       const w = seenWork(id);
       const visible = d.comments.filter((c) => c.workId === id && canSee(c.authorId)).sort(by((c) => -Date.parse(c.createdAt)));
@@ -586,10 +597,33 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     }),
     blocked: read(() => d.blocks.filter((b) => b.a === need().id).map((b) => toProfile(person(b.b)!))),
 
+    conversations: read(() => {
+      const me = need().id, connected = connectedTo(me);
+      const people = new Set([...connected, ...d.messages.flatMap((m) => (m.from === me ? [m.to] : m.to === me ? [m.from] : []))]);
+      return [...people].filter(canSee).map((id) => {
+        const all = between(me, id), last = all.at(-1);
+        return { person: toProfile(person(id)!), last: last ? toMessage(last) : null, unread: all.filter((m) => m.to === me && !m.read).length, canSend: connected.includes(id) };
+      }).sort((a, b) => (b.last?.createdAt ?? '').localeCompare(a.last?.createdAt ?? '') || a.person.displayName.localeCompare(b.person.displayName));
+    }),
+    conversation: read((name: string, most: number) => {
+      const me = need().id, them = d.profiles.find((p) => p.username === name && p.onboarded && p.id !== me && canSee(p.id));
+      if (!them) throw new KalaError('not_available', 'This conversation isn’t available.');
+      const all = between(me, them.id);
+      return { person: toProfile(them), canSend: connectedTo(me).includes(them.id), messages: all.slice(-most).map(toMessage), hasMore: all.length > most };
+    }),
+    sendMessage: write((to: string, body: string) => {
+      const me = need().id, text = check(messageBody, body);
+      if (!connectedTo(me).includes(to)) throw new KalaError('not_allowed', 'You can only message people you’re connected with.');
+      limit(d.messages.filter((m) => m.from === me && age(m.createdAt) < HOUR).length, LIMITS.messagesPerHour, 'messages this hour');
+      d.messages.push({ id: uid(), from: me, to, body: text, createdAt: iso(), read: false });
+    }),
+    markConversationRead: write((id: string) => { const me = need().id; for (const m of d.messages) if (m.to === me && m.from === id) m.read = true; }),
+
     badges: read(() => {
       const p = meRow();
-      if (!p) return { notifications: 0, requests: 0, reports: 0 };
+      if (!p) return { messages: 0, notifications: 0, requests: 0, reports: 0 };
       return {
+        messages: new Set(d.messages.filter((m) => m.to === p.id && !m.read && canSee(m.from)).map((m) => m.from)).size,
         notifications: groupNotifications(d.notifications.filter((n) => n.userId === p.id && !n.read)).length,
         requests: d.connections.filter((c) => c.to === p.id && c.status === 'pending' && !expired(c)).length,
         reports: p.isAdmin ? d.reports.filter((r) => r.status === 'open').length : 0,
@@ -607,7 +641,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     report: write((targetType, targetId: string, input) => {
       const p = need(), f = check(reportFields, input);
       limit(d.reports.filter((r) => r.reporterId === p.id && age(r.createdAt) < DAY).length, LIMITS.reportsPerDay, 'reports today');
-      const ownerId = targetType === 'work' ? seenWork(targetId).ownerId : targetType === 'profile' ? seenPerson(targetId).id : targetType === 'theatre' ? d.members.find((m) => m.b === seenTheatre(targetId).id && m.role === 'director')?.a : d.comments.find((c) => c.id === targetId)?.authorId;
+      const ownerId = targetType === 'work' ? seenWork(targetId).ownerId : targetType === 'profile' ? seenPerson(targetId).id : targetType === 'theatre' ? d.members.find((m) => m.b === seenTheatre(targetId).id && m.role === 'director')?.a : targetType === 'message' ? d.messages.find((m) => m.id === targetId && m.to === p.id)?.from : d.comments.find((c) => c.id === targetId)?.authorId;
+      if (targetType === 'message' && ownerId) seenPerson(ownerId);
       if (!ownerId) throw gone();
       if (ownerId === p.id) throw new KalaError('not_allowed', 'You can’t report yourself.');
       d.reports.push({ id: uid(), reporterId: p.id, targetType, targetId, ownerId, ...f, createdAt: iso(), status: 'open', resolvedBy: null, resolvedAt: null });
@@ -619,7 +654,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         return {
           id: r.id, targetType: r.targetType, targetId: r.targetId, reason: r.reason, note: r.note, createdAt: r.createdAt, severity: rule.severity,
           overdue: age(r.createdAt) > rule.targetHours * HOUR, reporter: toProfile(person(r.reporterId)!), owner: toProfile(owner), work: w && toWork(w),
-          excerpt: w?.title ?? d.theatres.find((t) => t.id === r.targetId)?.name ?? d.comments.find((c) => c.id === r.targetId)?.body ?? owner.bio,
+          excerpt: w?.title ?? d.theatres.find((t) => t.id === r.targetId)?.name ?? d.comments.find((c) => c.id === r.targetId)?.body ?? d.messages.find((m) => m.id === r.targetId)?.body ?? owner.bio,
         };
       }).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.createdAt.localeCompare(b.createdAt));
     }),
@@ -634,7 +669,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         if (w) w.hidden = true;
         if (theatre) theatre.hidden = true;
         d.comments = d.comments.filter((c) => c.id !== r.targetId && c.parentId !== r.targetId);
-        notify(r.ownerId, 'content_hidden', { system: true, workId: w?.id ?? comment?.workId, text: w ? `“${w.title}” was hidden after a report. You can appeal to the grievance officer.` : theatre ? `Your theatre “${theatre.name}” was hidden after a report. You can appeal to the grievance officer.` : 'Your comment was removed after a report. You can appeal to the grievance officer.' });
+        d.messages = d.messages.filter((m) => m.id !== r.targetId);
+        notify(r.ownerId, 'content_hidden', { system: true, workId: w?.id ?? comment?.workId, text: w ? `“${w.title}” was hidden after a report. You can appeal to the grievance officer.` : theatre ? `Your theatre “${theatre.name}” was hidden after a report. You can appeal to the grievance officer.` : r.targetType === 'message' ? 'A message you sent was removed after a report. You can appeal to the grievance officer.' : 'Your comment was removed after a report. You can appeal to the grievance officer.' });
       }
       // One decision settles every open report about the same thing.
       for (const x of d.reports.filter((x) => x.targetId === r.targetId && x.status === 'open')) {

@@ -78,6 +78,8 @@ export type CollectionFields = z.input<typeof collectionFields>;
 
 export const commentBody = z.string().trim().min(1, 'Write something first.').max(1000, 'Keep comments under 1,000 characters.');
 
+export const messageBody = z.string().trim().min(1, 'Write something first.').max(2000, 'Keep messages under 2,000 characters.');
+
 export const connectionRequest = z.object({
   reason: z.enum(CONNECTION_REASONS),
   note: z.string().trim().max(300, 'Keep your note under 300 characters.'),

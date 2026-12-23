@@ -1,6 +1,6 @@
 import type {
-  ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, HomeSections, NotificationKind,
-  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, TheatreCard, TheatreDetail, TheatreRole, WorkCard, WorkDetail,
+  ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, HomeSections, NotificationKind,
+  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, TheatreCard, TheatreDetail, TheatreRole, VideoCard, WorkCard, WorkDetail,
 } from '@kala/types';
 import type {
   ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, ReportFields, TheatreFields, WorkFields,
@@ -46,6 +46,9 @@ export interface KalaApi {
   discoverWorks(s: Search): Promise<WorkCard[]>;
   discoverCollections(s: Search): Promise<CollectionCard[]>;
   notInterested(personId: string): Promise<void>;
+
+  /** Newest first. Visitors can see these too. */
+  videos(): Promise<VideoCard[]>;
 
   work(id: string): Promise<WorkDetail>;
   createWork(input: NewWork): Promise<string>;
@@ -100,7 +103,16 @@ export interface KalaApi {
   setBlocked(personId: string, blocked: boolean): Promise<void>;
   blocked(): Promise<Profile[]>;
 
-  badges(): Promise<{ notifications: number; requests: number; reports: number }>;
+  /** Everyone the caller has written with, latest first, then connections they haven't written to yet. */
+  conversations(): Promise<ConversationCard[]>;
+  /** The newest `most` messages with one person. */
+  conversation(username: string, most: number): Promise<Conversation>;
+  /** Only connected people can write to each other. */
+  sendMessage(personId: string, body: string): Promise<void>;
+  markConversationRead(personId: string): Promise<void>;
+
+  /** `messages` counts conversations with something new. */
+  badges(): Promise<{ messages: number; notifications: number; requests: number; reports: number }>;
   notifications(): Promise<NotificationView[]>;
   markNotificationsRead(): Promise<void>;
 

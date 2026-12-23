@@ -19,7 +19,7 @@ const PEOPLE: P[] = [
   ['studio', 'Banyan Studio', 'organisation', 'Hyderabad', ['Painting and drawing', 'Photography'], ['Landscape', 'Nature', 'Watercolour', 'Portraits', 'Everyday life'], 'A shared studio with weekend open hours.'],
 ];
 
-type W = [art: string, owner: string, title: string, discipline: Discipline, tags: string[], days: number, about: string, more?: { tone?: string; body?: string; challenge?: string; theatre?: string; membersOnly?: boolean; picked?: boolean; interprets?: string }];
+type W = [art: string, owner: string, title: string, discipline: Discipline, tags: string[], days: number, about: string, more?: { tone?: string; body?: string; challenge?: string; theatre?: string; membersOnly?: boolean; clip?: [width: number, height: number]; picked?: boolean; interprets?: string }];
 const WORKS: W[] = [
   ['dusk', 'imran', 'The hour the lamps come on', 'Painting and drawing', ['old city', 'architecture', 'oil painting'], 3, 'From a friend’s terrace. The sky was brighter than this. I kept turning it down.', { challenge: 'hyderabad' }],
   ['monsoon', 'ananya', 'First rain, second umbrella', 'Photography', ['street photography', 'monsoon', 'everyday life'], 2, 'Nobody in this lane was in a hurry except the water.', { challenge: 'hyderabad' }],
@@ -45,6 +45,9 @@ const WORKS: W[] = [
   ['windows', 'imran', 'Twelve windows, nobody home', 'Painting and drawing', ['architecture', 'old city', 'colour'], 26, 'Some of these are real. I’m not saying which.'],
   ['night', 'vikram', 'Last bus home', 'Music', ['ambient', 'storytelling'], 1, 'No cover for this one yet. If you draw, write to me.', { tone: 'night', interprets: 'dusk' }],
   ['lane', 'ravi', 'Before the shutters go up', 'Literature and poetry', ['old city', 'telugu poetry', 'everyday life'], 1.5, '', { challenge: 'hyderabad', body: 'ఇంకా తెరవని దుకాణం ముందు\nఒక పిల్లి, ఒక ఉదయం.\n\nIn front of the shop that isn’t open yet,\none cat, one morning.\n\nThe tea is ahead of both of them.' }],
+  ['kite-film', 'ravi', 'A very long string', 'Film and animation', ['animation', 'short film', 'storytelling'], 0.8, 'The kite film, finished. The string was longer than the budget.', { clip: [640, 360], theatre: 'musi' }],
+  ['chai-loop', 'sara', 'Almost boiling', 'Illustration', ['animation', 'everyday life'], 2.2, 'Ten seconds I have watched every morning of my life.', { clip: [640, 360] }],
+  ['strings', 'vikram', 'Four strings, one breath', 'Music', ['carnatic', 'ambient'], 6.5, 'What the veena does after you stop playing it.', { clip: [360, 640] }],
 ];
 
 const COLLECTIONS: [id: string, owner: string, title: string, about: string, works: string[], isPublic?: boolean, featured?: boolean][] = [
@@ -77,7 +80,20 @@ const CONNECTIONS: [string, string, ConnectionReason, string, 'pending' | 'accep
   ['vikram', 'kavya', 'I want to collaborate', 'Shall we try the slow piece together?', 'accepted', 14],
   ['arjun', 'imran', 'I like your work', '', 'accepted', 12],
   ['imran', 'ananya', 'I want to collaborate', 'I like your street work. Would you collaborate on a city series? You shoot, I paint, we show them side by side.', 'pending', 1],
+  ['ravi', 'ananya', 'I want to collaborate', '', 'accepted', 9],
+  ['ananya', 'kavya', 'I like your work', '', 'accepted', 6],
   ['sara', 'ananya', 'I would like feedback', 'I’m drawing arches this month and yours are better than mine.', 'pending', 2],
+];
+const MESSAGES: [from: string, to: string, hours: number, text: string][] = [
+  ['ravi', 'ananya', 52, 'Your rain photograph turned into a poem. I hope that’s all right.'],
+  ['ananya', 'ravi', 50, 'More than all right. I read it on the same lane where I took the picture.'],
+  ['ravi', 'ananya', 26, 'Then let’s do one on purpose. You choose the street, I’ll bring four lines.'],
+  ['ravi', 'ananya', 1.5, 'Saturday, 6 am, near the clock tower? The tea stall opens at 5.30.'],
+  ['arjun', 'ananya', 74, 'I moved “Five arches” to the top of my list. Just so you know.'],
+  ['ananya', 'arjun', 73, 'Above the bus photo? Bold.'],
+  ['arjun', 'ananya', 20, 'I stand by it. Are you putting more from that morning up?'],
+  ['vikram', 'kavya', 30, 'Slow version is ready. It breathes more now.'],
+  ['kavya', 'vikram', 28, 'Perfect. I’ll try the opening with it tomorrow.'],
 ];
 
 export function seed(now: number): Data {
@@ -87,11 +103,11 @@ export function seed(now: number): Data {
     isFounding: false, isAdmin: false, onboarded: true, termsAcceptedAt: ago(30 * DAY), termsVersion: TERMS_VERSION, mutedNotifications: [], createdAt: ago(30 * DAY), ...more,
   });
   const works: Data['works'] = WORKS.map(([art, ownerId, title, discipline, tags, days, description, more = {}]) => {
-    const { tone, body = '', challenge = null, theatre = null, membersOnly = false, picked = false, interprets = null } = more;
+    const { tone, clip, body = '', challenge = null, theatre = null, membersOnly = false, picked = false, interprets = null } = more;
     const a = ART[art];
     return {
-      id: art, ownerId, title, description, discipline, tags, mediaKind: body ? 'text' : tone ? 'audio' : 'image', body, challengeId: challenge, theatreId: theatre, membersOnly, picked, interpretsId: interprets, width: a?.w ?? 800, height: a?.h ?? 800, noAiTraining: true,
-      ownershipConfirmed: true, hidden: false, createdAt: ago(days * DAY - 3 * HOUR), media: body ? null : tone ? `tone:${tone}` : `art:${art}`, thumb: a ? `art:${art}` : null,
+      id: art, ownerId, title, description, discipline, tags, mediaKind: body ? 'text' : clip ? 'video' : tone ? 'audio' : 'image', body, challengeId: challenge, theatreId: theatre, membersOnly, picked, interpretsId: interprets, width: clip?.[0] ?? a?.w ?? 800, height: clip?.[1] ?? a?.h ?? 800, noAiTraining: true,
+      ownershipConfirmed: true, hidden: false, createdAt: ago(days * DAY - 3 * HOUR), media: body ? null : clip ? `clip:${art}` : tone ? `tone:${tone}` : `art:${art}`, thumb: clip ? `poster:${art}` : a ? `art:${art}` : null,
     };
   });
   const owner = (id: string) => works.find((w) => w.id === id)!.ownerId;
@@ -123,6 +139,7 @@ export function seed(now: number): Data {
     blocks: [], dismissed: [],
     comments: COMMENTS.map(([id, workId, authorId, hours, body, parentId = null]) => ({ id, workId, authorId, body, parentId, createdAt: ago(hours * HOUR) })),
     connections: CONNECTIONS.map(([from, to, reason, text, status, days], i) => ({ id: `k${i}`, from, to, reason, note: text, status, createdAt: ago(days * DAY), respondedAt: status === 'accepted' ? ago(days * DAY - HOUR) : null })),
+    messages: MESSAGES.map(([from, to, hours, body], i) => ({ id: `s${i}`, from, to, body, createdAt: ago(hours * HOUR), read: hours > 20 })),
     notifications: [
       note(1, 'comment', 'ravi', 9, 'monsoon', COMMENTS[2]![4]),
       note(2, 'connection_request', 'imran', 24, null, CONNECTIONS[3]![3]),

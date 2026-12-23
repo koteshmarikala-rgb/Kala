@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { KalaError, type ErrorCode, type Profile } from '@kala/types';
 import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, type RawNotification } from '@kala/business-logic';
-import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, newWork, onboarding, profileUpdate, reportFields, theatreFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, theatreFields, username, workFields } from '@kala/schemas';
 import type { ChallengeFields, TheatreFields } from '@kala/schemas';
 import type { ArtistCard, HomeSections, NotificationView, ReportView, WorkCard } from '@kala/types';
 import type { KalaApi, Search } from '../contract';
@@ -166,6 +166,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     discoverCollections: (s) => collections(s),
     notInterested: (id) => mark('not_interested', 'user_id', 'person_id', id, true),
 
+    videos: () => get('videos'),
     work: (id) => get('work_page', { work: id }),
     async createWork({ file, thumb, width, height, seconds, ...fields }) {
       const f = check(newWork, fields), media_kind = file ? checkFile(file, seconds) : 'text', me = await uid(), id = crypto.randomUUID();
@@ -253,6 +254,11 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     connections: () => get('my_connections'),
     setBlocked: (id, on) => mark('blocks', 'blocker_id', 'blocked_id', id, on),
     blocked: () => get('my_blocked'),
+
+    conversations: () => get('conversations'),
+    conversation: (name, most) => get('conversation', { name, most }),
+    async sendMessage(person, body) { await call('send_message', { person, message: check(messageBody, body) }); },
+    markConversationRead: (person) => call('mark_conversation_read', { person }),
 
     badges: () => call('badges'),
     async notifications() {

@@ -73,7 +73,7 @@ export function ConnectDialog({ person, source, onClose }: { person: Profile; so
   );
 }
 
-export function ReportDialog({ type, id, what, onClose }: { type: ReportTarget; id: string; what: string; onClose: () => void }) {
+export function ReportDialog({ type, id, what, hint, onClose }: { type: ReportTarget; id: string; what: string; hint?: string; onClose: () => void }) {
   const { act } = useAct();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
@@ -85,7 +85,7 @@ export function ReportDialog({ type, id, what, onClose }: { type: ReportTarget; 
         const ok = await act(async () => { await api.report(type, id, { reason, note }); return true; }, 'Thank you. A person will review this.');
         if (ok) { track('report_submit', { reason, target_type: type }); onClose(); }
       }}>
-        <p className="text-muted">Reports are private. The person you report isn’t told who sent it.</p>
+        <p className="text-muted">Reports are private. The person you report isn’t told who sent it.{hint && ` ${hint}`}</p>
         <fieldset><legend className="sr-only">Reason</legend>
           {Object.entries(REPORT_REASONS).map(([k, label]) => <label key={k} className="flex min-h-11 cursor-pointer items-center gap-3"><input type="radio" name="report" checked={reason === k} onChange={() => setReason(k as ReportReason)} className="size-5 accent-green" />{label}</label>)}
         </fieldset>

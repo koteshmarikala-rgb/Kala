@@ -37,7 +37,7 @@ it('blocks both ways and removes the connection', async () => {
   await as('ananya');
   await api.setBlocked('arjun', true);
   expect(await code(api.profile('arjun'))).toBe('not_available');
-  expect((await api.connections()).connected).toHaveLength(0);
+  expect((await api.connections()).connected.map((c) => c.person.id)).not.toContain('arjun');
   await as('arjun');
   expect(await code(api.work('monsoon'))).toBe('not_available');
   expect(await api.discoverWorks({ q: 'ananya' })).toHaveLength(0);
@@ -119,4 +119,30 @@ it('hides a city that someone chose not to show', async () => {
   await as('arjun');
   expect((await api.profile('kavya')).city).toBe('');
   expect(await api.discoverArtists({ q: 'kavya', city: 'Hyderabad' })).toHaveLength(0);
+});
+
+it('keeps messages between the two people, who must be connected', async () => {
+  await as('ananya');
+  expect((await api.badges()).messages).toBe(2);
+  expect((await api.conversations()).map((c) => [c.person.id, c.unread])).toEqual([['ravi', 1], ['arjun', 1], ['kavya', 0]]);
+  await api.markConversationRead('ravi');
+  await api.sendMessage('ravi', ' Yes. I’ll bring biscuits. ');
+  expect((await api.conversation('ravi', 2)).messages.map((m) => [m.mine, m.body.slice(0, 8)])).toEqual([[false, 'Saturday'], [true, 'Yes. I’l']]);
+  expect(await code(api.sendMessage('imran', 'Hello'))).toBe('not_allowed');
+  await as('imran');
+  expect((await api.conversation('ravi', 60)).messages).toEqual([]);
+  await as('ravi');
+  expect((await api.badges()).messages).toBe(1);
+  await api.setBlocked('ananya', true);
+  expect(await code(api.conversation('ananya', 60))).toBe('not_available');
+  expect((await api.conversations()).map((c) => c.person.id)).not.toContain('ananya');
+});
+
+it('shows members-only videos to members alone', async () => {
+  expect((await api.videos()).map((v) => v.id)).toEqual(['kite-film', 'chai-loop', 'strings']);
+  await as('kavya');
+  await api.updateTheatre('musi', { name: 'Musi University', kind: 'university', about: '', city: '', visibility: 'members', needsInvite: false });
+  expect((await api.videos()).map((v) => v.id)).toContain('kite-film');
+  await as('sara');
+  expect((await api.videos()).map((v) => v.id)).toEqual(['chai-loop', 'strings']);
 });

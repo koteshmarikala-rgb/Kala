@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
+import { MessageCircle } from 'lucide-react';
 import { ROLES, type ProfileDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, plural, useAct, useGate, useSession } from '../lib/api';
@@ -41,6 +42,7 @@ function Detail({ p }: { p: ProfileDetail }) {
               {p.connection === 'none' && <Button look="quiet" onClick={() => gate(() => setOpen('connect'))}>Connect</Button>}
               {p.connection === 'incoming' && <ButtonLink look="soft" to="/connections">Answer their request</ButtonLink>}
               {p.connection === 'outgoing' && <span className="px-3 text-muted">Request sent</span>}
+              {p.connection === 'connected' && <ButtonLink look="quiet" to={`/messages/${p.username}`}><MessageCircle size={18} />Message</ButtonLink>}
               {p.connection === 'connected' && <span className="rounded-full bg-green-soft px-4 py-2 font-medium text-green-deep">Connected</span>}
               <Button look="bare" onClick={() => gate(() => setOpen('report'))}>Report</Button><Button look="bare" onClick={() => gate(() => setOpen('block'))}>Block</Button>
               {me?.isAdmin && <Button look="soft" onClick={() => act(() => api.setFounding(p.id, !p.isFounding), p.isFounding ? 'No longer a founding creator.' : 'Now a founding creator.')}>{p.isFounding ? 'Remove founding creator' : 'Make founding creator'}</Button>}</>}

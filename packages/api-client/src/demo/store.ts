@@ -2,7 +2,7 @@ import type { Challenge, Collection, Comment, ConnectionReason, Profile, ReportR
 import type { RawNotification } from '@kala/business-logic';
 
 export type ProfileRow = Omit<Profile, 'avatarUrl'> & { email: string; avatar: string | null };
-/** `media` and `thumb` are "art:<name>" or "tone:<name>" for samples, and "file:<id>" for uploads. Written pieces have neither. */
+/** `media` and `thumb` are "art:<name>" or "tone:<name>" for samples, "clip:<name>" and "poster:<name>" for sample videos, and "file:<id>" for uploads. Written pieces have neither. */
 export type WorkRow = Work & { media: string | null; thumb: string | null };
 export interface Pair { a: string; b: string; at: string }
 export interface ConnectionRow {
@@ -11,6 +11,7 @@ export interface ConnectionRow {
   /** The sender withdrew a request that had, unknown to them, been declined. */
   withdrawn?: boolean;
 }
+export interface MessageRow { id: string; from: string; to: string; body: string; createdAt: string; read: boolean }
 export interface ReportRow {
   id: string; reporterId: string; targetType: ReportTarget; targetId: string; ownerId: string;
   reason: ReportReason; note: string; createdAt: string; status: 'open' | 'dismissed' | 'actioned';
@@ -33,6 +34,7 @@ export interface Data {
   dismissed: Pair[];
   comments: Comment[];
   connections: ConnectionRow[];
+  messages: MessageRow[];
   notifications: RawNotification[];
   reports: ReportRow[];
   files: Record<string, Blob>;
@@ -46,7 +48,7 @@ export const memoryStore = (): Store => {
 };
 
 /** Keeps demo data in this browser. If storage is refused, the demo still works until reload. */
-export function browserStore(name = 'kala-demo-v2'): Store {
+export function browserStore(name = 'kala-demo-v3'): Store {
   const open = () => new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('data');

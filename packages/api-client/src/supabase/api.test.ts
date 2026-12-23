@@ -310,6 +310,76 @@ describe.skipIf(!url)('Supabase', () => {
     });
   });
 
+  describe('messages', () => {
+    const befriend = async (a: Person, b: Person) => { await a.api.requestConnection(b.id, ask); await b.api.requestConnection(a.id, ask); };
+    let fay: Person, gus: Person, hal: Person;
+    beforeAll(async () => { [fay, gus, hal] = await Promise.all([join('fay'), join('gus'), join('hal')]); await befriend(fay, gus); }, 30000);
+
+    it('stay between two connected people', async () => {
+      expect(await code(hal.api.sendMessage(fay.id, 'Hi'))).toBe('not_allowed');
+      expect((await fay.api.conversations()).map((c) => [c.person.id, c.last, c.canSend])).toEqual([[gus.id, null, true]]);
+      await fay.api.sendMessage(gus.id, ' One '); await gus.api.sendMessage(fay.id, 'Two'); await fay.api.sendMessage(gus.id, 'Three');
+      expect((await gus.api.badges()).messages).toBe(1);
+      const c = await gus.api.conversation(fay.name, 2);
+      expect([c.hasMore, c.messages.map((m) => [m.mine, m.body])]).toEqual([true, [[true, 'Two'], [false, 'Three']]]);
+      expect((await gus.api.conversations())[0]).toMatchObject({ unread: 2, last: { body: 'Three', mine: false } });
+      await gus.api.markConversationRead(fay.id);
+      expect((await gus.api.badges()).messages).toBe(0);
+      expect((await fay.api.badges()).messages).toBe(1);
+      expect(await code(fay.api.sendMessage(gus.id, '  '))).toBe('invalid');
+      // Nobody else can read them: not another member, a moderator or a visitor, and not straight from the table.
+      expect((await hal.api.conversation(fay.name, 60)).messages).toEqual([]);
+      expect((await mod.api.conversation(fay.name, 60)).messages).toEqual([]);
+      for (const db of [fay.db, hal.db, mod.db, visitorDb]) expect((await db.from('messages').select()).error).toBeTruthy();
+      expect((await hal.db.from('messages').insert({ sender_id: fay.id, recipient_id: gus.id, body: 'Forged' })).error).toBeTruthy();
+      expect(await code(visitor.conversations())).toBe('not_allowed');
+      expect(await code(visitor.conversation(fay.name, 60))).toBe('not_allowed');
+      expect(JSON.parse(await fay.api.exportData()).messagesSent.map((m: { body: string }) => m.body)).toEqual(['One', 'Three']);
+    });
+
+    it('can be reported by whoever received them, and moderators see just that one', async () => {
+      await gus.api.sendMessage(fay.id, 'Something unkind');
+      const bad = (await fay.api.conversation(gus.name, 60)).messages.at(-1)!;
+      expect(await code(hal.api.report('message', bad.id, { reason: 'harassment', note: '' }))).toBe('not_available');
+      expect(await code(gus.api.report('message', bad.id, { reason: 'harassment', note: '' }))).toBe('not_available');
+      await fay.api.report('message', bad.id, { reason: 'harassment', note: '' });
+      const r = (await mod.api.reports()).find((x) => x.targetId === bad.id)!;
+      expect([r.excerpt, r.owner.id, r.targetType]).toEqual(['Something unkind', gus.id, 'message']);
+      await mod.api.resolveReport(r.id, 'hide');
+      expect((await gus.api.conversation(fay.name, 60)).messages.map((m) => m.body)).toEqual(['One', 'Two', 'Three']);
+      expect((await gus.api.notifications())[0]).toMatchObject({ kind: 'content_hidden', text: expect.stringContaining('A message you sent') });
+      expect((await fay.api.notifications())[0]!.kind).toBe('report_outcome');
+    });
+
+    it('stop when the connection ends, and disappear for both when someone blocks', async () => {
+      await gus.api.sendMessage(fay.id, 'Unread');
+      await fay.api.removeConnection((await fay.api.connections()).connected[0]!.id);
+      expect(await code(fay.api.sendMessage(gus.id, 'Still there?'))).toBe('not_allowed');
+      const c = await fay.api.conversation(gus.name, 60);
+      expect([c.canSend, c.messages.length]).toEqual([false, 4]);
+      await gus.api.setBlocked(fay.id, true);
+      for (const [a, b] of [[fay, gus], [gus, fay]] as const) {
+        expect(await a.api.conversations()).toEqual([]);
+        expect(await code(a.api.conversation(b.name, 60))).toBe('not_available');
+      }
+      expect((await fay.api.badges()).messages).toBe(0);
+      expect(await code(fay.api.sendMessage(gus.id, 'Hello?'))).toBe('not_allowed');
+    });
+  });
+
+  it('plays shared videos to the people allowed to see them', async () => {
+    const mp4 = new Blob([new Uint8Array(16)], { type: 'video/mp4' });
+    const film = (p: Person, theatreId?: string) => p.api.createWork({ title: 'Film', description: '', discipline: 'Dance', tags: [], noAiTraining: true, ownershipConfirmed: true, file: mp4, thumb: null, width: 16, height: 9, seconds: 5, theatreId });
+    const t = await ana.api.createTheatre({ name: `Screening ${stamp}`, kind: 'arts', about: '', city: '', visibility: 'members', needsInvite: false });
+    const [open_, inside] = [await film(ana), await film(ana, t)], ids = async (who: KalaApi) => (await who.videos()).map((v) => v.id);
+    expect(await open((await visitor.videos()).find((v) => v.id === open_)!.mediaUrl)).toBe(200);
+    expect(await ids(ana.api)).toEqual(expect.arrayContaining([open_, inside]));
+    for (const who of [visitor, ben.api]) expect(await ids(who)).not.toContain(inside);
+    await ana.api.setBlocked(ben.id, true);
+    expect(await ids(ben.api)).not.toContain(open_);
+    await ana.api.setBlocked(ben.id, false);
+  });
+
   it('deletes an account with its files', async () => {
     const eve = await join('eve'), w = await share(eve, 'Gone soon');
     await eve.api.setAvatar(jpg);

@@ -15,6 +15,8 @@ export interface Events {
   follow: { source: 'discover' | 'profile' | 'work' | 'onboarding' };
   like: Record<string, never>;
   comment: { is_reply: boolean };
+  message_send: Record<string, never>;
+  video_play: { discipline: string };
   recommendation_click: { kind: 'artist' | 'collection'; position: number };
   report_submit: { reason: string; target_type: string };
   connection_request_sent: { source: string; has_intro: boolean };

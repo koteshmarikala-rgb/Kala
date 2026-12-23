@@ -18,6 +18,8 @@ import { WorkPage } from './pages/WorkPage';
 import { CollectionPage, Collections } from './pages/Collections';
 import { ProfilePage } from './pages/ProfilePage';
 import { Connections, Notifications } from './pages/Activity';
+import { Messages } from './pages/Messages';
+import { Watch } from './pages/Watch';
 import { Settings } from './pages/Settings';
 import { Moderation } from './pages/Moderation';
 import { Legal } from './pages/Legal';
@@ -57,6 +59,7 @@ const routes = [{
     { path: '/theatres', element: <Theatres /> },
     { path: '/theatres/:id', element: <TheatrePage /> },
     { path: '/theatres/:id/join/:code', element: <TheatrePage /> },
+    { path: '/watch', element: <Watch /> },
     { path: '/u/:username', element: <ProfilePage /> },
     { path: '/legal/:page', element: <Legal /> },
     { element: <Members />, children: [
@@ -67,6 +70,8 @@ const routes = [{
       { path: '/upload/interpret/:id', element: <Interpret /> },
       { path: '/collections', element: <Collections /> },
       { path: '/connections', element: <Connections /> },
+      { path: '/messages', element: <Messages /> },
+      { path: '/messages/:username', element: <Messages /> },
       { path: '/notifications', element: <Notifications /> },
       { path: '/settings', element: <Settings /> },
       { path: '/admin', element: <Moderation /> },
