@@ -1,13 +1,19 @@
-import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
-import { browserStore, createDemoApi, type DemoApi, type KalaApi } from '@kala/api-client';
+import { browserStore, createDemoApi, createSupabaseApi, type DemoApi, type KalaApi } from '@kala/api-client';
 import { KalaError } from '@kala/types';
 
-/** Demo tools (switching person, reset) exist only on the demo backend. */
-export const demo: DemoApi = createDemoApi(browserStore());
-export const api: KalaApi = demo;
 export const isSingleFile = import.meta.env.MODE === 'singlefile';
+
+// An emailed link that no longer works comes back with the reason in the address. Read it before Supabase clears it.
+const problem = new URLSearchParams(isSingleFile ? '' : window.location.hash.slice(1)).get('error_code');
+export const signInProblem = !problem ? null : problem === 'otp_expired' ? 'That link has expired or was already used. Send yourself a new one.' : 'That sign-in link didn’t work. Send yourself a new one.';
+
+const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key } = import.meta.env;
+/** Demo tools (switching person, reset). Null when the app is connected to Supabase. */
+export const demo: DemoApi | null = url && key && !isSingleFile ? null : createDemoApi(browserStore());
+export const api: KalaApi = demo ?? createSupabaseApi(url!, key!, { siteUrl: window.location.origin });
 
 export const messageOf = (e: unknown) => (e instanceof KalaError ? e.message : 'Something went wrong. Please try again.');
 
@@ -17,6 +23,7 @@ const ActContext = createContext<{ act: Act; say: (m: string) => void }>(null!);
 export function ActProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
+  useEffect(() => api.onSessionChange(() => { client.invalidateQueries(); }), [client]);
   const say = useCallback((text: string) => {
     const key = Date.now();
     setToast({ text, key });

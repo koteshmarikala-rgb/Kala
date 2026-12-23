@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navigate, Outlet, createBrowserRouter, createMemoryRouter, useLocation } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { KalaError } from '@kala/types';
-import { ActProvider, isSingleFile, useSession } from './lib/api';
+import { ActProvider, isSingleFile, signInProblem, useSession } from './lib/api';
 import { Shell } from './components/Shell';
 import { ButtonLink, Empty, Page } from './components/ui';
 import { Landing, SignIn } from './pages/Landing';
@@ -30,6 +30,7 @@ function Members() {
 function Start() {
   const { data: me, isPending } = useSession();
   if (isPending) return null;
+  if (!me && signInProblem) return <SignIn />;
   return !me ? <Landing /> : me.onboarded ? <Home /> : <Navigate to="/welcome" replace />;
 }
 /** The memory router used by the single-file demo has no scroll restoration of its own. */

@@ -19,13 +19,16 @@ export interface Search { q?: string; discipline?: string; city?: string }
 
 /**
  * Everything a KALA client can ask of the backend. Web and mobile code depend on this
- * and nothing else. The demo implementation keeps data in the browser; the Supabase
- * implementation will replace it without changes to any screen.
+ * and nothing else. There are two implementations: Supabase, and a demo
+ * that keeps its data in the browser.
  * The caller's identity always comes from the session, never from an argument.
  */
 export interface KalaApi {
   session(): Promise<Profile | null>;
-  signIn(email: string): Promise<Profile>;
+  /** The live app emails a link that opens `returnTo`. The demo signs in straight away. */
+  signIn(email: string, returnTo: string): Promise<'signed_in' | 'check_email'>;
+  /** Calls back when someone signs in or out, for example in another tab. Returns a way to stop. */
+  onSessionChange(changed: () => void): () => void;
   signOut(): Promise<void>;
   usernameAvailable(name: string): Promise<boolean>;
   completeOnboarding(input: OnboardingInput): Promise<Profile>;

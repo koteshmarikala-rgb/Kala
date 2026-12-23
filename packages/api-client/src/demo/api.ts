@@ -224,8 +224,9 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         d.profiles.push(p);
       }
       d.me = p.id;
-      return toProfile(p);
+      return 'signed_in' as const;
     }),
+    onSessionChange: () => () => {},
     signOut: write(() => { d.me = null; }),
     usernameAvailable: read((name: string) => username.safeParse(name).success && !d.profiles.some((p) => p.username === name && p.id !== d.me)),
     completeOnboarding: write((input) => {

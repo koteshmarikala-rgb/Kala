@@ -2,7 +2,7 @@
 
 A social network for artists and art lovers, built around ranked collections. People connect through what they collect.
 
-This repository holds the shared code for KALA on web, Android and iOS. The web app works today as a **demo**: sample people and artworks, with everything you do kept in your own browser. There is no server or real sign-in yet.
+This repository holds the shared code for KALA on web, Android and iOS. The web app runs in two ways: as a **demo** with sample people, kept in your own browser, or connected to a **Supabase** database with real accounts.
 
 ## Run it
 
@@ -17,6 +17,23 @@ pnpm build        # the web app, in apps/web/dist
 pnpm build:demo   # the whole demo as one HTML file, in apps/web/dist-demo
 ```
 
+## Connect it to Supabase
+
+1. In a new, empty Supabase project, run every file in `supabase/migrations`, in order, once.
+2. Under Authentication, URL Configuration, set the Site URL to the app's address and add `<address>/**` to the Redirect URLs.
+3. Copy `apps/web/.env.example` to `apps/web/.env.local` and fill in the project URL and the **publishable** key. Never use the secret or service_role key.
+
+To make someone a moderator, run `insert into public.admins (user_id) select id from public.profiles where username = 'their_username';` in the SQL Editor.
+
+Database changes always go in a new migration file. To test them you need Docker:
+
+```
+npx supabase start
+pnpm test:database   # privacy rules, against the local copy
+```
+
+## The demo
+
 Use **Switch person** at the top of the demo to act as any sample person, including the moderator (KALA team).
 
 ## Layout
@@ -27,17 +44,21 @@ Use **Switch person** at the top of the demo to act as any sample person, includ
 | `packages/types` | Data types, art forms, interests, report reasons |
 | `packages/schemas` | Validation shared by every client |
 | `packages/business-logic` | Limits, matching and feed ranking, notification grouping |
-| `packages/api-client` | `KalaApi`, the one interface screens talk to, and its demo implementation |
+| `packages/api-client` | `KalaApi`, the one interface screens talk to, with its Supabase and demo implementations |
+| `supabase` | Database tables, privacy rules and matching, as migrations |
 | `packages/design-tokens` | KALA's colours and typeface |
 | `packages/analytics` | The list of event names |
 
-Screens only use `KalaApi` (`packages/api-client/src/contract.ts`). Connecting Supabase means writing a second implementation of it and choosing that one in `apps/web/src/lib/api.tsx`. In the demo, privacy rules run in the browser. In the real app they must be enforced by row-level security in the database.
+Screens only use `KalaApi` (`packages/api-client/src/contract.ts`). Without the two settings above, `apps/web/src/lib/api.tsx` chooses the demo. In the demo, privacy rules run in the browser. In Supabase, row-level security in the database enforces them.
+
+Matching is computed in the database for Supabase, and in `packages/business-logic` for the demo. Change both together.
 
 ## Not built yet
 
-- Supabase database, sign-in by email link or Google, and file storage
+- Sign-in with Google
 - Android and iOS apps (`apps/mobile`)
 - KALA Daily, Challenges, Circles, Feedback and Collaboration (release R2)
 - Email and push notifications, account suspension and appeals
+- A log of which recommendations were shown, for tuning
 - In ranking: reserved places for emerging artists and cross-discipline matches
 - Final legal text: the pages under `/legal` are drafts for a lawyer to review

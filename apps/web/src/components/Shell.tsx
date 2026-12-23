@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, Compass, House, Layers, Plus, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
+import type { DemoApi } from '@kala/api-client';
 import { api, demo, useAct, useSession } from '../lib/api';
 import { Avatar, Button, ButtonLink, Dialog } from './ui';
 
 const Badge = ({ n }: { n?: number }) => (n ? <span className="absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[13px] font-semibold text-white">{n > 9 ? '9+' : n}</span> : null);
 
-function DemoBar() {
+function DemoBar({ demo }: { demo: DemoApi }) {
   const { data: me } = useSession(), { act } = useAct(), navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const { data: people } = useQuery({ queryKey: ['people'], queryFn: () => demo.people() });
@@ -39,7 +40,7 @@ export function Shell({ embedded }: { embedded?: boolean }) {
   return (
     <div className={`min-h-dvh ${member ? 'pb-20 md:pb-0' : ''}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-3">Skip to content</a>
-      <DemoBar />
+      {demo && <DemoBar demo={demo} />}
       <header className="sticky top-0 z-30 border-b border-line bg-canvas">
         <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-2 px-4 sm:px-6">
           <Link to="/" aria-label="KALA home" className={`mr-auto flex min-h-11 items-center text-[27px] font-bold tracking-tight text-green ${member ? 'md:mr-6' : ''}`}>KALA</Link>

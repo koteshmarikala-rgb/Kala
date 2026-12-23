@@ -68,7 +68,8 @@ it('keeps a decline private, and allows asking again only after 90 days', async 
 it('limits connection requests to 20 a day', async () => {
   const ids: string[] = [];
   for (let i = 0; i < 21; i++) {
-    ids.push((await api.signIn(`p${i}@example.com`)).id);
+    await api.signIn(`p${i}@example.com`, '/');
+    ids.push((await api.session())!.id);
     await api.completeOnboarding({ role: 'artist', displayName: `P${i}`, username: `person_${i}`, bio: '', city: '', showCity: false, disciplines: ['Music'], interests: ['a', 'b', 'c', 'd', 'e'], adult: true, terms: true });
   }
   await as('meher');

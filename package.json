@@ -7,9 +7,11 @@
     "build": "turbo run build",
     "build:demo": "pnpm --filter @kala/web build:demo",
     "typecheck": "turbo run typecheck",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:database": "sh supabase/test.sh"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "supabase": "^3.8.0",
     "turbo": "^2.11.17",
     "typescript": "^7.1.2",

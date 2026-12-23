@@ -1,0 +1,246 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { KalaError, type ErrorCode, type Profile } from '@kala/types';
+import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, type RawNotification } from '@kala/business-logic';
+import { TERMS_VERSION, check, collectionFields, commentBody, connectionRequest, newWork, onboarding, profileUpdate, reportFields, username, workFields } from '@kala/schemas';
+import type { ArtistCard, NotificationView, ReportView, WorkCard } from '@kala/types';
+import type { KalaApi, Search } from '../contract';
+
+const LINK_SECONDS = 3600;
+const EXTENSION: Record<string, string> = {
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav',
+  'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
+};
+interface Failure { message: string; code?: string; hint?: string | null; status?: number }
+
+/** Turns a database error into one people can read. KALA's own rules carry a "kala:" hint. */
+function readable(e: Failure): Error {
+  if (e.hint?.startsWith('kala:')) return new KalaError(e.hint.slice(5) as ErrorCode, e.message);
+  if (e.code === '42501') return new KalaError('not_allowed', 'You can’t do that. If you were signed out, sign in and try again.');
+  if (e.code === 'PGRST301' || e.code === 'PGRST303') return new KalaError('signed_out', 'Your sign-in has expired. Sign in again.');
+  if (e.code === '23503' || e.code === '22P02') return new KalaError('not_available', 'This content isn’t available.');
+  if (e.code === '23514') return new KalaError('invalid', 'Please check what you entered.');
+  return Object.assign(new Error(e.message), { cause: e });
+}
+
+export interface SupabaseOptions {
+  /** Where the emailed link brings people back to, such as https://kala.example. */
+  siteUrl: string;
+  client?: SupabaseClient;
+}
+
+export function createSupabaseApi(url: string, publishableKey: string, options: SupabaseOptions): KalaApi {
+  const db = options.client ?? createClient(url, publishableKey);
+  const links = new Map<string, { url: string; until: number }>();
+
+  const done = <T>(r: { data: T; error: Failure | null }): T => { if (r.error) throw readable(r.error); return r.data; };
+  const uid = async () => {
+    const id = (await db.auth.getSession()).data.session?.user.id;
+    if (!id) throw new KalaError('signed_out', 'Sign in to do that.');
+    return id;
+  };
+
+  /** Swaps every "works:<path>" and "avatars:<path>" in an answer for a link that expires. */
+  async function open<T>(answer: T): Promise<T> {
+    const wanted = new Map<string, Set<string>>();
+    const visit = (v: unknown, swap: boolean): unknown => {
+      if (typeof v === 'string') {
+        const m = /^(works|avatars):([0-9a-f-]{36}\/.+)$/.exec(v);
+        if (!m) return v;
+        if (swap) return links.get(v)?.url ?? null;
+        if ((links.get(v)?.until ?? 0) < Date.now()) wanted.set(m[1]!, (wanted.get(m[1]!) ?? new Set()).add(m[2]!));
+        return v;
+      }
+      if (Array.isArray(v)) { const xs = v.map((x) => visit(x, swap)); return swap ? xs.filter((x) => x !== null) : xs; }
+      if (v && typeof v === 'object') {
+        const out: Record<string, unknown> = {};
+        // Only these fields hold files, so text that looks like a path is left alone.
+        for (const [k, x] of Object.entries(v)) out[k] = typeof x === 'object' || ['thumbUrl', 'mediaUrl', 'avatarUrl'].includes(k) ? visit(x, swap) : x;
+        return out;
+      }
+      return v;
+    };
+    visit(answer, false);
+    await Promise.all([...wanted].map(async ([bucket, paths]) => {
+      const signed = done(await db.storage.from(bucket).createSignedUrls([...paths], LINK_SECONDS));
+      for (const s of signed ?? []) if (s.path && s.signedUrl) links.set(`${bucket}:${s.path}`, { url: s.signedUrl, until: Date.now() + (LINK_SECONDS - 600) * 1000 });
+    }));
+    return visit(answer, true) as T;
+  }
+  const call = async <T>(fn: string, args: object = {}) => done(await db.rpc(fn, args)) as T;
+  const get = async <T>(fn: string, args: object = {}) => open(await call<T>(fn, args));
+
+  const filters = (s: Search) => ({ q: s.q ?? '', in_discipline: s.discipline ?? '', in_city: s.city ?? '' });
+  const artists = async (s: Search, most = 60) => diversify(await get<ArtistCard[]>('discover_artists', { ...filters(s), most }), (a) => a.disciplines[0]);
+  const works = async (s: Search, most = 120) => diversify(await get<WorkCard[]>('discover_works', { ...filters(s), most }), (w) => w.discipline);
+  const collections = (s: Search, most = 60) => get<Awaited<ReturnType<KalaApi['discoverCollections']>>>('discover_collections', { ...filters(s), most });
+  /** Adds or removes one of the caller's own rows. Adding twice is fine. */
+  const mark = async (table: string, me: string, column: string, id: string, on: boolean) => {
+    if (on) {
+      const { error } = await db.from(table).insert({ [column]: id } as never);
+      if (error && error.code !== '23505') throw readable(error);
+    } else done(await db.from(table).delete().eq(me, await uid()).eq(column, id));
+  };
+  const upload = async (bucket: string, path: string, file: Blob) => {
+    const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type, cacheControl: '3600' });
+    if (error) throw new KalaError('invalid', /size|large/i.test(error.message) ? 'That file is too large.' : 'The upload didn’t finish. Check your connection and try again.');
+    return path;
+  };
+  const removeFolder = async (bucket: string, me: string) => {
+    for (;;) {
+      const files = done(await db.storage.from(bucket).list(me, { limit: 100 })) ?? [];
+      if (!files.length) return;
+      const gone = done(await db.storage.from(bucket).remove(files.map((f) => `${me}/${f.name}`)));
+      if (!gone?.length) throw new Error('Files could not be deleted.');
+    }
+  };
+
+  return {
+    async session() {
+      const { data } = await db.auth.getSession();
+      if (!data.session) return null;
+      const me = await get<Profile | null>('me');
+      if (!me) await db.auth.signOut({ scope: 'local' }); // The account was deleted elsewhere.
+      return me;
+    },
+    async signIn(email, returnTo) {
+      const address = email.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(address)) throw new KalaError('invalid', 'Enter a full email address.');
+      const { error } = await db.auth.signInWithOtp({ email: address, options: { emailRedirectTo: options.siteUrl + returnTo } });
+      if (error?.status === 429) throw new KalaError('rate_limited', 'Too many sign-in emails for now. Wait a few minutes and try again.');
+      if (error) throw error.status === 400 || error.status === 422 ? new KalaError('invalid', 'We couldn’t send a link to that address. Check it and try again.') : error;
+      return 'check_email';
+    },
+    onSessionChange(changed) {
+      const { data } = db.auth.onAuthStateChange((event) => { if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') changed(); });
+      return () => data.subscription.unsubscribe();
+    },
+    async signOut() { links.clear(); await db.auth.signOut({ scope: 'local' }); },
+    usernameAvailable: async (name) => username.safeParse(name).success && call<boolean>('username_available', { name }),
+    async completeOnboarding(input) {
+      const f = check(onboarding, input);
+      return get<Profile>('complete_onboarding', {
+        new_username: f.username, new_display_name: f.displayName, new_role: f.role, new_bio: f.bio, new_city: f.city, new_show_city: f.showCity,
+        new_disciplines: f.disciplines, new_interests: f.interests, adult: f.adult, accepted_terms: TERMS_VERSION,
+      });
+    },
+    async updateProfile(patch) {
+      const f = check(profileUpdate, patch);
+      const row = { display_name: f.displayName, bio: f.bio, city: f.city, show_city: f.showCity, link: f.link, disciplines: f.disciplines, interests: f.interests };
+      done(await db.from('profiles').update(row).eq('id', await uid()));
+    },
+    async setAvatar(image) {
+      if (image && checkFile(image) !== 'image') throw new KalaError('invalid', 'Choose an image for your photo.');
+      const me = await uid();
+      const before = done(await db.from('profiles').select('avatar_path').eq('id', me).single())?.avatar_path as string | null;
+      const path = image && await upload('avatars', `${me}/${crypto.randomUUID()}.jpg`, image);
+      done(await db.from('profiles').update({ avatar_path: path }).eq('id', me));
+      if (before) await db.storage.from('avatars').remove([before]);
+    },
+    async setNotificationMuted(kind, muted) {
+      const me = (await call<Profile | null>('me'))!;
+      done(await db.from('profiles').update({ muted_notifications: [...me.mutedNotifications.filter((k) => k !== kind), ...(muted ? [kind] : [])] }).eq('id', me.id));
+    },
+    exportData: async () => JSON.stringify(await call('export_my_data'), null, 2),
+    async deleteAccount() {
+      const me = await uid();
+      await removeFolder('works', me);
+      await removeFolder('avatars', me);
+      await call('delete_my_account');
+      links.clear();
+      await db.auth.signOut({ scope: 'local' });
+    },
+
+    featured: () => get('featured'),
+    async home() {
+      const [forYou, people, cs, rest] = await Promise.all([works({}, 60), artists({}, 6), collections({}, 4),
+        get<{ following: WorkCard[]; newArtists: WorkCard[]; trending: WorkCard[] }>('home_sections')]);
+      return { forYou: forYou.slice(0, 9), artists: people, collections: cs, ...rest };
+    },
+    cities: () => call('cities'),
+    discoverArtists: (s) => artists(s),
+    discoverWorks: (s) => works(s),
+    discoverCollections: (s) => collections(s),
+    notInterested: (id) => mark('not_interested', 'user_id', 'person_id', id, true),
+
+    work: (id) => get('work_page', { work: id }),
+    async createWork({ file, thumb, width, height, seconds, ...fields }) {
+      const f = check(newWork, fields), media_kind = checkFile(file, seconds), me = await uid(), id = crypto.randomUUID();
+      const sent: string[] = [];
+      try {
+        const media_path = await upload('works', `${me}/${id}.${EXTENSION[file.type] ?? 'bin'}`, file);
+        sent.push(media_path);
+        const thumb_path = thumb && await upload('works', `${me}/${id}-thumb.jpg`, thumb);
+        if (thumb_path) sent.push(thumb_path);
+        done(await db.from('works').insert({
+          id, title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, media_kind, width, height,
+          no_ai_training: f.noAiTraining, ownership_confirmed: f.ownershipConfirmed, media_path, thumb_path,
+        }));
+      } catch (e) {
+        if (sent.length) await db.storage.from('works').remove(sent); // Leave no half-saved work behind.
+        throw e;
+      }
+      return id;
+    },
+    async updateWork(id, fields) {
+      const f = check(workFields, fields);
+      done(await db.from('works').update({ title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, no_ai_training: f.noAiTraining }).eq('id', id));
+    },
+    async deleteWork(id) {
+      const gone = done(await db.from('works').delete().eq('id', id).eq('owner_id', await uid()).select('media_path, thumb_path')) as { media_path: string; thumb_path: string | null }[] | null;
+      const files = gone?.flatMap((w) => [w.media_path, ...(w.thumb_path ? [w.thumb_path] : [])]) ?? [];
+      if (files.length) await db.storage.from('works').remove(files);
+    },
+    setLiked: (id, on) => mark('likes', 'user_id', 'work_id', id, on),
+    async addComment(work_id, body, parentId) { done(await db.from('comments').insert({ work_id, body: check(commentBody, body), parent_id: parentId ?? null })); },
+    async deleteComment(id) { done(await db.from('comments').delete().eq('id', id)); },
+
+    myCollections: (workId) => get('my_collections', { work: workId ?? null }),
+    collection: (id) => get('collection_page', { collection: id }),
+    async createCollection(fields, firstWorkId) {
+      const f = check(collectionFields, fields), id = crypto.randomUUID();
+      done(await db.from('collections').insert({ id, title: f.title, description: f.description, is_public: f.isPublic }));
+      if (firstWorkId) done(await db.from('collection_items').insert({ collection_id: id, work_id: firstWorkId }));
+      return id;
+    },
+    async updateCollection(id, fields) {
+      const f = check(collectionFields, fields);
+      done(await db.from('collections').update({ title: f.title, description: f.description, is_public: f.isPublic }).eq('id', id));
+    },
+    async deleteCollection(id) { done(await db.from('collections').delete().eq('id', id)); },
+    async setInCollection(collection_id, work_id, included) {
+      if (!included) return void done(await db.from('collection_items').delete().eq('collection_id', collection_id).eq('work_id', work_id));
+      const { error } = await db.from('collection_items').insert({ collection_id, work_id });
+      if (error && error.code !== '23505') throw readable(error);
+    },
+    reorderCollection: (collection, ids) => call('reorder_collection', { collection, works: ids }),
+
+    profile: (name) => get('profile_page', { name }),
+    setFollowing: (id, on) => mark('follows', 'follower_id', 'followed_id', id, on),
+    requestConnection(person, r) { const f = check(connectionRequest, r); return call('request_connection', { person, why: f.reason, message: f.note }); },
+    respondConnection: (request, accept) => call('respond_connection', { request, accept }),
+    removeConnection: (request) => call('remove_connection', { request }),
+    connections: () => get('my_connections'),
+    setBlocked: (id, on) => mark('blocks', 'blocker_id', 'blocked_id', id, on),
+    blocked: () => get('my_blocked'),
+
+    badges: () => call('badges'),
+    async notifications() {
+      const rows = await get<(RawNotification & { actor: Profile | null; work: WorkCard | null })[]>('my_notifications');
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      return groupNotifications(rows).map((g): NotificationView => {
+        const n = byId.get(g[0]!.id)!;
+        return { id: n.id, kind: n.kind, createdAt: n.createdAt, read: n.read, text: n.text ?? undefined, work: n.work ?? undefined, actors: g.flatMap((x) => byId.get(x.id)!.actor ?? []) };
+      });
+    },
+    markNotificationsRead: () => call('mark_notifications_read'),
+
+    report(kind, target, input) { const f = check(reportFields, input); return call('report', { kind, target, why: f.reason, message: f.note }); },
+    async reports() {
+      const rows = await get<Omit<ReportView, 'severity' | 'overdue'>[]>('open_reports');
+      return rows.map((r): ReportView => ({ ...r, work: r.work ?? undefined, severity: REPORT_RULES[r.reason].severity, overdue: Date.now() - Date.parse(r.createdAt) > REPORT_RULES[r.reason].targetHours * HOUR }))
+        .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.createdAt.localeCompare(b.createdAt));
+    },
+    resolveReport: (report, action) => call('resolve_report', { report, hide: action === 'hide' }),
+    setFeatured: (collection, feature) => call('set_featured', { collection, feature }),
+  };
+}

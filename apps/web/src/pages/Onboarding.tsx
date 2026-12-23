@@ -44,11 +44,15 @@ function Steps({ who, onDone }: { who: string; onDone: () => void }) {
   const ready = [!!f.role, f.disciplines.length > 0, f.interests.length >= 5, !!f.displayName.trim() && wellFormed && free === true, adult && terms][f.step];
   const finish = async () => {
     const { step: _s, who: _w, role, ...rest } = f;
-    const p = await act(() => api.completeOnboarding({ ...rest, role: role!, adult: true, terms: true }));
+    const p = await act(async () => {
+      const joined = await api.completeOnboarding({ ...rest, role: role!, adult: true, terms: true });
+      onDone(); // Before the session refreshes, or the page would leave for Home without the last step.
+      return joined;
+    });
     if (!p) return set({ step: 3 });
+    track('sign_up', { method: 'email' });
     track('onboarding_complete', { role: p.role, disciplines: p.disciplines.join(','), interests_count: p.interests.length });
     try { localStorage.removeItem(DRAFT); } catch { /* storage refused */ }
-    onDone();
   };
   const nameHint = !f.username ? 'Lowercase letters, numbers and underscores.' : !wellFormed ? 'Use 3 to 20 lowercase letters, numbers or underscores.' : free === undefined ? 'Checking…' : free ? `${f.username} is available.` : `${f.username} is taken.`;
 

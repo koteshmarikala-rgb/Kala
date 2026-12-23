@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { track } from '@kala/analytics';
-import { api, demo, useAct, useSession } from '../lib/api';
+import { api, demo, signInProblem, useAct, useSession } from '../lib/api';
 import { CollectionTile, Cover } from '../components/cards';
 import { Button, ButtonLink, Field, Page, Title } from '../components/ui';
 
@@ -19,7 +18,7 @@ export function Landing() {
             <p className="mt-5 max-w-lg text-xl text-green-soft">Discover artists. Collect inspiration. Build meaningful creative connections.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink to="/signin" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">Join KALA</ButtonLink>
-              <Button look="bare" className="border border-white/50 !text-white hover:!bg-white/10" onClick={() => act(() => demo.actAs('ananya'), 'You are now Ananya, a sample photographer.')}>Look around as Ananya</Button>
+              {demo && <Button look="bare" className="border border-white/50 !text-white hover:!bg-white/10" onClick={() => act(() => demo!.actAs('ananya'), 'You are now Ananya, a sample photographer.')}>Look around as Ananya</Button>}
             </div>
           </div>
           <div aria-hidden className="grid h-[380px] grid-cols-3 gap-3 overflow-hidden sm:gap-4 lg:-mr-16 lg:h-[620px]">
@@ -42,21 +41,32 @@ export function Landing() {
 }
 
 export function SignIn() {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(''), [sent, setSent] = useState(''), [busy, setBusy] = useState(false);
   const { act } = useAct(), { data: me } = useSession(), navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/';
+  if (me && !demo) return <Navigate to={me.onboarded ? from : '/welcome'} replace state={{ from }} />;
+  const send = async () => {
+    setBusy(true);
+    const result = await act(() => api.signIn(email, from));
+    setBusy(false);
+    if (result === 'check_email') setSent(email.trim());
+    if (result === 'signed_in') navigate((await api.session())?.onboarded ? from : '/welcome', { state: { from } });
+  };
+  if (sent) return (
+    <Page narrow>
+      <Title>Check your email</Title>
+      <p className="text-lg">We sent a sign-in link to <strong className="break-all">{sent}</strong>. Open it on this device. It works once and expires after an hour.</p>
+      <p className="mt-3 text-muted">Nothing after a few minutes? Look in your spam folder.</p>
+      <div className="mt-6 flex flex-wrap gap-2"><Button look="quiet" disabled={busy} onClick={send}>Send it again</Button><Button look="bare" onClick={() => setSent('')}>Use another address</Button></div>
+    </Page>
+  );
   return (
     <Page narrow>
-      <Title sub="No password needed. The live app will email you a sign-in link.">Join or sign in</Title>
-      <form className="space-y-4" onSubmit={async (e) => {
-        e.preventDefault();
-        const p = await act(() => api.signIn(email));
-        if (!p) return;
-        if (!p.onboarded) track('sign_up', { method: 'email' });
-        navigate(p.onboarded ? from : '/welcome', { state: { from } });
-      }}>
-        <Field label="Email" hint="In this demo nothing is sent and nothing leaves your browser. Any address works, even a made-up one.">{(id) => <input id={id} type="email" autoComplete="email" required className="field" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />}</Field>
-        <Button type="submit" className="w-full">Continue</Button>
+      <Title sub={demo ? 'No password needed. The live app will email you a sign-in link.' : 'No password needed. We’ll email you a link that signs you in.'}>Join or sign in</Title>
+      {signInProblem && <p role="alert" className="mb-5 rounded-xl bg-marigold px-5 py-3">{signInProblem}</p>}
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <Field label="Email" hint={demo && 'In this demo nothing is sent and nothing leaves your browser. Any address works, even a made-up one.'}>{(id) => <input id={id} type="email" autoComplete="email" required className="field" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />}</Field>
+        <Button type="submit" className="w-full" disabled={busy}>{demo ? 'Continue' : 'Email me a link'}</Button>
       </form>
       {me?.onboarded && <p className="mt-6 text-muted">You’re already signed in as {me.displayName}. <Link to="/" className="text-green underline">Go home</Link></p>}
     </Page>
