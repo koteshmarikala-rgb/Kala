@@ -1,0 +1,17 @@
+/* KALA brand foundations (engineering spec, section 11).
+   Hex values are the spec's approximations: confirm them in Figma.
+   Muted is darker than the spec's #77776F, which misses the required 4.5:1 contrast on Canvas. */
+@theme {
+  --font-sans: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  --color-canvas: #f7f5f0;
+  --color-surface: #ffffff;
+  --color-ink: #20201f;
+  --color-muted: #66665f;
+  --color-line: #e5e1d9;
+  --color-green: #315b4c;
+  --color-green-deep: #24463a;
+  --color-green-soft: #e4ece6;
+  --color-terracotta: #d87757;
+  --color-marigold: #e8c46a;
+  --color-danger: #a83a24;
+}

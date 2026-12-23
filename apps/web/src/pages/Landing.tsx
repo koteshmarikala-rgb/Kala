@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { track } from '@kala/analytics';
+import { api, demo, useAct, useSession } from '../lib/api';
+import { CollectionTile, Cover } from '../components/cards';
+import { Button, ButtonLink, Field, Page, Title } from '../components/ui';
+
+export function Landing() {
+  const { data } = useQuery({ queryKey: ['featured'], queryFn: () => api.featured() });
+  const { act } = useAct();
+  const hung = data?.works ?? [];
+  return (
+    <>
+      <section className="overflow-hidden bg-green text-white">
+        <div className="mx-auto grid max-w-[1200px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr]">
+          <div className="pt-12 lg:py-24">
+            <h1 className="text-[44px] leading-[1.02] font-semibold sm:text-[60px]">Make room for your kind of art.</h1>
+            <p className="mt-5 max-w-lg text-xl text-green-soft">Discover artists. Collect inspiration. Build meaningful creative connections.</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <ButtonLink to="/signin" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">Join KALA</ButtonLink>
+              <Button look="bare" className="border border-white/50 !text-white hover:!bg-white/10" onClick={() => act(() => demo.actAs('ananya'), 'You are now Ananya, a sample photographer.')}>Look around as Ananya</Button>
+            </div>
+          </div>
+          <div aria-hidden className="grid h-[380px] grid-cols-3 gap-3 overflow-hidden sm:gap-4 lg:-mr-16 lg:h-[620px]">
+            {[0, 1, 2].map((col) => <div key={col} className={`space-y-3 sm:space-y-4 ${col === 1 ? '-mt-14' : ''}`}>{hung.filter((_, i) => i % 3 === col).slice(0, 5).map((w) => <Link tabIndex={-1} key={w.id} to={`/w/${w.id}`} className="block overflow-hidden rounded-[4px]"><Cover work={w} /></Link>)}</div>)}
+          </div>
+        </div>
+      </section>
+      <section className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6">
+        <h2 className="max-w-2xl text-3xl font-semibold sm:text-4xl">People here meet through what they collect</h2>
+        <p className="mt-3 max-w-2xl text-lg text-muted">Gather works into a collection and put your favourite first. KALA introduces you to people whose taste overlaps with yours, whatever they make.</p>
+        <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">{data?.collections.map((c) => <CollectionTile key={c.id} c={c} />)}</div>
+      </section>
+      <section className="bg-terracotta">
+        <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-14 sm:px-6 md:grid-cols-3">
+          {[['Your work stays yours', 'KALA never trains AI on it and never sells your data. Delete it whenever you like.'], ['Taste, not follower counts', 'Popularity never decides who you’re shown. Shared interests and collections do.'], ['Real people moderate', 'Every report is read by a person who follows written rules.']].map(([t, b]) => <div key={t}><h2 className="text-2xl font-semibold">{t}</h2><p className="mt-2 text-lg">{b}</p></div>)}
+        </div>
+      </section>
+    </>
+  );
+}
+
+export function SignIn() {
+  const [email, setEmail] = useState('');
+  const { act } = useAct(), { data: me } = useSession(), navigate = useNavigate();
+  const from = (useLocation().state as { from?: string } | null)?.from ?? '/';
+  return (
+    <Page narrow>
+      <Title sub="No password needed. The live app will email you a sign-in link.">Join or sign in</Title>
+      <form className="space-y-4" onSubmit={async (e) => {
+        e.preventDefault();
+        const p = await act(() => api.signIn(email));
+        if (!p) return;
+        if (!p.onboarded) track('sign_up', { method: 'email' });
+        navigate(p.onboarded ? from : '/welcome', { state: { from } });
+      }}>
+        <Field label="Email" hint="In this demo nothing is sent and nothing leaves your browser. Any address works, even a made-up one.">{(id) => <input id={id} type="email" autoComplete="email" required className="field" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />}</Field>
+        <Button type="submit" className="w-full">Continue</Button>
+      </form>
+      {me?.onboarded && <p className="mt-6 text-muted">You’re already signed in as {me.displayName}. <Link to="/" className="text-green underline">Go home</Link></p>}
+    </Page>
+  );
+}

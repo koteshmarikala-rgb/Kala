@@ -1,0 +1,66 @@
+import type { Collection, Comment, ConnectionReason, Profile, ReportReason, ReportTarget, Work } from '@kala/types';
+import type { RawNotification } from '@kala/business-logic';
+
+export type ProfileRow = Omit<Profile, 'avatarUrl'> & { email: string; avatar: string | null };
+/** `media` and `thumb` are "art:<name>" or "tone:<name>" for samples, and "file:<id>" for uploads. */
+export type WorkRow = Work & { media: string; thumb: string | null };
+export interface Pair { a: string; b: string; at: string }
+export interface ConnectionRow {
+  id: string; from: string; to: string; reason: ConnectionReason; note: string;
+  status: 'pending' | 'accepted' | 'declined'; createdAt: string; respondedAt: string | null;
+  /** The sender withdrew a request that had, unknown to them, been declined. */
+  withdrawn?: boolean;
+}
+export interface ReportRow {
+  id: string; reporterId: string; targetType: ReportTarget; targetId: string; ownerId: string;
+  reason: ReportReason; note: string; createdAt: string; status: 'open' | 'dismissed' | 'actioned';
+  resolvedBy: string | null; resolvedAt: string | null;
+}
+
+export interface Data {
+  me: string | null;
+  profiles: ProfileRow[];
+  works: WorkRow[];
+  collections: Collection[];
+  items: { collectionId: string; workId: string; position: number; at: string }[];
+  likes: Pair[];
+  follows: Pair[];
+  blocks: Pair[];
+  dismissed: Pair[];
+  comments: Comment[];
+  connections: ConnectionRow[];
+  notifications: RawNotification[];
+  reports: ReportRow[];
+  files: Record<string, Blob>;
+}
+
+export interface Store { load(): Promise<Data | null>; save(d: Data): Promise<void> }
+
+export const memoryStore = (): Store => {
+  let kept: Data | null = null;
+  return { load: async () => kept, save: async (d) => { kept = d; } };
+};
+
+/** Keeps demo data in this browser. If storage is refused, the demo still works until reload. */
+export function browserStore(name = 'kala-demo-v1'): Store {
+  const open = () => new Promise<IDBDatabase>((ok, no) => {
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('data');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+  const run = async <T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => {
+    const db = await open();
+    try {
+      return await new Promise<T>((ok, no) => {
+        const tx = db.transaction('data', mode), req = f(tx.objectStore('data'));
+        tx.oncomplete = () => ok(req.result);
+        tx.onerror = tx.onabort = () => no(tx.error);
+      });
+    } finally { db.close(); }
+  };
+  return {
+    load: () => run('readonly', (s) => s.get('all')).then((d) => (d as Data) ?? null, () => null),
+    save: (d) => run('readwrite', (s) => s.put(d, 'all')).then(() => {}, () => console.warn('KALA demo: this browser would not save the change.')),
+  };
+}

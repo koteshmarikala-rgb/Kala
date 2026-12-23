@@ -1,0 +1,125 @@
+import type { ConnectionReason, Discipline, Role } from '@kala/types';
+import { DAY, HOUR } from '@kala/business-logic';
+import { TERMS_VERSION } from '@kala/schemas';
+import { ART } from './art';
+import type { Data } from './store';
+
+/** Sample people and works. Everyone here is invented. */
+type P = [id: string, name: string, role: Role, city: string, disciplines: Discipline[], interests: string[], bio: string, founding?: boolean];
+const PEOPLE: P[] = [
+  ['ananya', 'Ananya Rao', 'artist', 'Hyderabad', ['Photography', 'Digital art'], ['Street photography', 'Monochrome', 'Architecture', 'Old city', 'Monsoon', 'Portraits'], 'I photograph the old city early, before the shutters go up. Looking for painters who love the same streets.', true],
+  ['imran', 'Imran Sheikh', 'artist', 'Hyderabad', ['Painting and drawing'], ['Architecture', 'Old city', 'Monochrome', 'Portraits', 'Oil painting', 'Everyday life'], 'Painter. Mostly evenings, mostly rooftops.', true],
+  ['lakshmi', 'Lakshmi Devarakonda', 'artist', 'Warangal', ['Craft and design', 'Painting and drawing'], ['Rangoli', 'Cheriyal', 'Folk', 'Geometry', 'Colour', 'Textiles'], 'Learning Cheriyal from my aunt. Kolam on the doorstep every morning.', true],
+  ['vikram', 'Vikram Iyer', 'artist', 'Hyderabad', ['Music'], ['Carnatic', 'Ambient', 'Monsoon', 'Storytelling', 'Folk'], 'Veena, field recordings, and long silences in between.', true],
+  ['sara', 'Sara Fernandes', 'artist', 'Bengaluru', ['Illustration', 'Digital art'], ['Everyday life', 'Colour', 'Comics', 'Old city', 'Architecture', 'Typography'], 'Illustrator of small ordinary things. Open to cover art.'],
+  ['ravi', 'రవి తేజ', 'learner', 'Hyderabad', ['Literature and poetry', 'Film and animation'], ['Telugu poetry', 'Storytelling', 'Short film', 'Animation', 'Monsoon'], 'చిన్న కవితలు, చిన్న సినిమాలు. Short poems, shorter films.'],
+  ['meher', 'Meher Contractor', 'artist', 'Mumbai', ['Sculpture', 'Craft and design'], ['Ceramics', 'Colour', 'Nature', 'Everyday life', 'Abstract'], 'Stoneware from a shared kiln.'],
+  ['kavya', 'Kavya Nair', 'artist', 'Hyderabad', ['Dance'], ['Kuchipudi', 'Contemporary dance', 'Carnatic', 'Storytelling', 'Colour'], 'Kuchipudi dancer. I collect anything that looks like it’s about to move.'],
+  ['arjun', 'Arjun Mehta', 'enthusiast', 'Hyderabad', ['Photography', 'Painting and drawing'], ['Monochrome', 'Architecture', 'Street photography', 'Landscape', 'Old city'], 'I don’t make art. I keep very good lists of it.'],
+  ['studio', 'Banyan Studio', 'organisation', 'Hyderabad', ['Painting and drawing', 'Photography'], ['Landscape', 'Nature', 'Watercolour', 'Portraits', 'Everyday life'], 'A shared studio with weekend open hours.'],
+];
+
+type W = [art: string, owner: string, title: string, discipline: Discipline, tags: string[], days: number, about: string, tone?: string];
+const WORKS: W[] = [
+  ['dusk', 'imran', 'The hour the lamps come on', 'Painting and drawing', ['old city', 'architecture', 'oil painting'], 3, 'From a friend’s terrace. The sky was brighter than this. I kept turning it down.'],
+  ['monsoon', 'ananya', 'First rain, second umbrella', 'Photography', ['street photography', 'monsoon', 'everyday life'], 2, 'Nobody in this lane was in a hurry except the water.'],
+  ['kolam', 'lakshmi', 'Doorstep, Tuesday', 'Craft and design', ['rangoli', 'geometry', 'folk'], 5, 'Eighty-one dots or fewer. Drawn before 6, gone by 9.'],
+  ['arches', 'ananya', 'Five arches and one visitor', 'Photography', ['monochrome', 'architecture', 'old city'], 11, 'I waited forty minutes for someone to walk into the light.'],
+  ['veena', 'vikram', 'Slow dawn (veena sketch)', 'Music', ['carnatic', 'ambient'], 4, 'An unhurried phrase I return to most mornings.', 'dawn'],
+  ['mask', 'lakshmi', 'Uncle with opinions', 'Craft and design', ['cheriyal', 'folk', 'portraits'], 13, 'Tamarind paste, sawdust, natural colour. He looks like someone we all know.'],
+  ['chai', 'sara', 'Two chai, one plan', 'Illustration', ['everyday life', 'colour'], 6, 'The plan was never discussed.'],
+  ['rocks', 'studio', 'Balanced, Deccan', 'Photography', ['landscape', 'nature'], 9, 'Older than every city that has grown around them.'],
+  ['portrait', 'imran', 'Woman in a red dupatta', 'Painting and drawing', ['portraits', 'colour'], 20, 'Third attempt. She said the second one looked like her sister.'],
+  ['weave', 'sara', 'Loom study 4', 'Digital art', ['geometry', 'textiles', 'colour'], 15, 'Quarter circles pretending to be thread.'],
+  ['dancer', 'kavya', 'Aramandi', 'Dance', ['kuchipudi', 'storytelling'], 2, 'A still from practice, drawn over by a friend. Everything starts from this stance.'],
+  ['pots', 'meher', 'Three that survived the kiln', 'Sculpture', ['ceramics', 'everyday life'], 8, 'There were nine.'],
+  ['poem', 'ravi', 'Rain keeps no address', 'Literature and poetry', ['monsoon', 'typography', 'storytelling'], 1, 'వాన గురించి రాసినది. Written on a bus, finished on a balcony.'],
+  ['wires', 'ananya', 'Parliament', 'Photography', ['monochrome', 'street photography'], 17, 'They were discussing me.'],
+  ['tree', 'lakshmi', 'Tree with two peacocks', 'Craft and design', ['kalamkari', 'nature', 'folk'], 24, 'After an old hanging in my grandmother’s house.'],
+  ['tabla', 'vikram', 'Rain on a tin roof', 'Music', ['monsoon', 'folk', 'ambient'], 10, 'Played along with the actual roof, then without it.', 'rain'],
+  ['auto', 'sara', 'Meter not working', 'Illustration', ['everyday life', 'old city'], 19, 'It has never been working.'],
+  ['lotus', 'studio', 'Lotus tank, morning class', 'Painting and drawing', ['nature', 'watercolour'], 12, 'A demonstration piece from our Saturday session.'],
+  ['film', 'ravi', 'Kite, in three frames', 'Film and animation', ['animation', 'storytelling', 'short film'], 5, 'Storyboard for a one-minute film about a very long string.'],
+  ['kites', 'kavya', 'Sankranti from the terrace', 'Illustration', ['colour', 'everyday life'], 3, 'The two on the roof are my cousins. They lost.'],
+  ['banyan', 'studio', 'The one we’re named after', 'Photography', ['monochrome', 'nature', 'landscape'], 28, 'It was here first.'],
+  ['windows', 'imran', 'Twelve windows, nobody home', 'Painting and drawing', ['architecture', 'old city', 'colour'], 26, 'Some of these are real. I’m not saying which.'],
+  ['night', 'vikram', 'Last bus home', 'Music', ['ambient', 'storytelling'], 1, 'No cover for this one yet. If you draw, write to me.', 'night'],
+];
+
+const COLLECTIONS: [id: string, owner: string, title: string, about: string, works: string[], isPublic?: boolean, featured?: boolean][] = [
+  ['c-oldcity', 'arjun', 'Portraits of the old city', 'Ranked by how badly I want to be standing there.', ['dusk', 'arches', 'windows', 'monsoon', 'auto'], true, true],
+  ['c-mono', 'arjun', 'Without colour', 'If it still works in grey, it works.', ['arches', 'wires', 'banyan'], true, true],
+  ['c-rain', 'kavya', 'Things that sound like rain', 'Pictures, poems and actual sound.', ['poem', 'tabla', 'monsoon'], true, true],
+  ['c-folk', 'lakshmi', 'Folk forms, still alive', 'Not a museum.', ['mask', 'tree', 'kolam', 'dancer'], true, true],
+  ['c-ananya', 'ananya', 'Light through old walls', 'What I look at before going out to shoot.', ['dusk', 'windows', 'banyan'], true],
+  ['c-imran', 'imran', 'Paint this next', 'Photographs I would like to steal the light from.', ['arches', 'monsoon', 'rocks'], true],
+  ['c-sara', 'sara', 'Ordinary, excellent', '', ['pots', 'chai', 'kites', 'poem'], true],
+  ['c-private', 'ananya', 'Ideas for the monsoon series', 'Private notes to self.', ['poem', 'tabla'], false],
+];
+
+const LIKES: Record<string, string> = {
+  dusk: 'ananya arjun sara kavya', monsoon: 'imran arjun ravi vikram kavya', kolam: 'sara meher', arches: 'imran arjun studio', veena: 'kavya ravi', mask: 'kavya sara',
+  chai: 'ravi meher arjun', portrait: 'ananya', dancer: 'vikram lakshmi ananya', poem: 'kavya sara vikram', wires: 'arjun', kites: 'ravi lakshmi', film: 'sara', pots: 'sara studio', night: 'ananya', windows: 'ananya arjun',
+};
+const FOLLOWS = 'ananya>arjun ananya>vikram imran>ananya arjun>ananya arjun>imran kavya>vikram kavya>lakshmi sara>imran sara>meher ravi>ananya vikram>kavya lakshmi>kavya studio>ananya meher>sara';
+const COMMENTS: [id: string, work: string, by: string, hours: number, text: string, parent?: string][] = [
+  ['m1', 'monsoon', 'imran', 30, 'The yellow umbrella is doing all the work. I’d love to paint this.'],
+  ['m2', 'monsoon', 'ananya', 28, 'Please do. I have six more from the same lane.', 'm1'],
+  ['m3', 'monsoon', 'ravi', 9, 'ఈ వాన వాసన వస్తోంది. I can smell this rain.'],
+  ['m4', 'dusk', 'ananya', 40, 'You turned the sky down and the windows up. That’s why it feels like seven o’clock.'],
+  ['m5', 'poem', 'kavya', 12, 'I read this one out loud before practice.'],
+  ['m6', 'dancer', 'vikram', 20, 'I have a piece in this tempo, if you want to try it.'],
+  ['m7', 'chai', 'arjun', 60, 'The plan was discussed. It was a bad plan.'],
+];
+const CONNECTIONS: [string, string, ConnectionReason, string, 'pending' | 'accepted', number][] = [
+  ['ananya', 'arjun', 'I like your work', '', 'accepted', 20],
+  ['vikram', 'kavya', 'I want to collaborate', 'Shall we try the slow piece together?', 'accepted', 14],
+  ['arjun', 'imran', 'I like your work', '', 'accepted', 12],
+  ['imran', 'ananya', 'I want to collaborate', 'I like your street work. Would you collaborate on a city series? You shoot, I paint, we show them side by side.', 'pending', 1],
+  ['sara', 'ananya', 'I would like feedback', 'I’m drawing arches this month and yours are better than mine.', 'pending', 2],
+];
+
+export function seed(now: number): Data {
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  const profile = (id: string, displayName: string, more: Partial<Data['profiles'][number]>): Data['profiles'][number] => ({
+    id, email: `${id}@example.com`, username: id, displayName, role: 'artist', bio: '', city: '', showCity: true, link: '', disciplines: [], interests: [], avatar: null,
+    isFounding: false, isAdmin: false, onboarded: true, termsAcceptedAt: ago(30 * DAY), termsVersion: TERMS_VERSION, mutedNotifications: [], createdAt: ago(30 * DAY), ...more,
+  });
+  const works: Data['works'] = WORKS.map(([art, ownerId, title, discipline, tags, days, description, tone]) => {
+    const a = ART[art];
+    return {
+      id: art, ownerId, title, description, discipline, tags, mediaKind: tone ? 'audio' : 'image', width: a?.w ?? 800, height: a?.h ?? 800, noAiTraining: true,
+      ownershipConfirmed: true, hidden: false, createdAt: ago(days * DAY - 3 * HOUR), media: tone ? `tone:${tone}` : `art:${art}`, thumb: a ? `art:${art}` : null,
+    };
+  });
+  const owner = (id: string) => works.find((w) => w.id === id)!.ownerId;
+  const note = (n: number, kind: Data['notifications'][number]['kind'], actorId: string, hours: number, workId: string | null = null, text: string | null = null) =>
+    ({ id: `n${n}`, userId: 'ananya', kind, actorId, workId, text, createdAt: ago(hours * HOUR), read: hours > 40 });
+  return {
+    me: null,
+    profiles: [
+      ...PEOPLE.map(([id, name, role, city, disciplines, interests, bio, isFounding = false]) => profile(id, name, { role, city, disciplines, interests, bio, isFounding })),
+      profile('kala_team', 'KALA team', { role: 'organisation', isAdmin: true, bio: 'Curation and moderation.', disciplines: ['Painting and drawing'] }),
+    ],
+    works,
+    collections: COLLECTIONS.map(([id, ownerId, title, description, , isPublic = true, featured = false], i) => ({ id, ownerId, title, description, isPublic, featured, createdAt: ago((4 + i) * DAY) })),
+    items: COLLECTIONS.flatMap(([collectionId, , , , ids], c) => ids.map((workId, position) => ({ collectionId, workId, position, at: ago((c + position + 0.5) * DAY) }))),
+    likes: Object.entries(LIKES).flatMap(([b, who]) => who.split(' ').map((a, i) => ({ a, b, at: ago((i * 1.6 + 0.4) * DAY) }))),
+    follows: FOLLOWS.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, at: ago((i + 1) * DAY) }; }),
+    blocks: [], dismissed: [],
+    comments: COMMENTS.map(([id, workId, authorId, hours, body, parentId = null]) => ({ id, workId, authorId, body, parentId, createdAt: ago(hours * HOUR) })),
+    connections: CONNECTIONS.map(([from, to, reason, text, status, days], i) => ({ id: `k${i}`, from, to, reason, note: text, status, createdAt: ago(days * DAY), respondedAt: status === 'accepted' ? ago(days * DAY - HOUR) : null })),
+    notifications: [
+      note(1, 'comment', 'ravi', 9, 'monsoon', COMMENTS[2]![4]),
+      note(2, 'connection_request', 'imran', 24, null, CONNECTIONS[3]![3]),
+      note(3, 'like', 'imran', 10, 'monsoon'), note(4, 'like', 'arjun', 10.1, 'monsoon'), note(5, 'like', 'kavya', 10.2, 'monsoon'),
+      note(6, 'follow', 'studio', 30), note(7, 'follow', 'ravi', 30.1),
+      note(8, 'collect', 'imran', 50, 'arches'),
+    ],
+    reports: [
+      { id: 'r1', reporterId: 'meher', targetType: 'work', targetId: 'weave', ownerId: owner('weave'), reason: 'ai_undisclosed', note: 'Is this generated? It isn’t labelled.', createdAt: ago(80 * HOUR), status: 'open', resolvedBy: null, resolvedAt: null },
+      { id: 'r2', reporterId: 'arjun', targetType: 'work', targetId: 'auto', ownerId: owner('auto'), reason: 'stolen', note: 'I think I’ve seen this on a poster. Please check.', createdAt: ago(6 * HOUR), status: 'open', resolvedBy: null, resolvedAt: null },
+    ],
+    files: {},
+  };
+}

@@ -1,0 +1,71 @@
+import { z } from 'zod';
+import { CONNECTION_REASONS, DISCIPLINES, KalaError, REPORT_REASONS, ROLES, type ReportReason, type Role } from '@kala/types';
+
+export const TERMS_VERSION = '2026-12-draft';
+
+const tag = z.string().trim().transform((t) => t.replace(/^#/, '').toLowerCase()).pipe(z.string().min(1).max(30));
+
+export const username = z.string().regex(/^[a-z0-9_]{3,20}$/, 'Use 3 to 20 lowercase letters, numbers or underscores.');
+
+export const profileFields = z.object({
+  displayName: z.string().trim().min(1, 'Add your name.').max(60, 'Keep your name under 60 characters.'),
+  bio: z.string().trim().max(300, 'Keep your bio under 300 characters.'),
+  city: z.string().trim().max(60, 'That city name is too long.'),
+  showCity: z.boolean(),
+  link: z.string().trim().max(200).refine((v) => v === '' || /^https?:\/\/\S+\.\S+$/.test(v), 'Links must start with https://'),
+  disciplines: z.array(z.enum(DISCIPLINES)).min(1, 'Choose at least one art form.'),
+  interests: z.array(z.string()).min(5, 'Choose at least 5 interests.'),
+});
+
+export const onboarding = profileFields.omit({ link: true }).extend({
+  username,
+  role: z.enum(Object.keys(ROLES) as [Role, ...Role[]]),
+  adult: z.literal(true, { error: 'KALA is for people aged 18 and over.' }),
+  terms: z.literal(true, { error: 'Please accept the Terms and Community Guidelines.' }),
+});
+export type OnboardingInput = z.input<typeof onboarding>;
+
+export const profileUpdate = profileFields.partial();
+export type ProfileUpdate = z.input<typeof profileUpdate>;
+
+export const workFields = z.object({
+  title: z.string().trim().min(1, 'Give your work a title.').max(120, 'Keep the title under 120 characters.'),
+  description: z.string().trim().max(2000, 'Keep the description under 2,000 characters.'),
+  discipline: z.enum(DISCIPLINES, { error: 'Choose an art form.' }),
+  tags: z.array(tag).max(10, 'Use up to 10 tags.').transform((t) => [...new Set(t)]),
+  noAiTraining: z.boolean(),
+});
+export type WorkFields = z.input<typeof workFields>;
+
+export const newWork = workFields.extend({
+  ownershipConfirmed: z.literal(true, { error: 'Confirm that this is your own work.' }),
+});
+export type NewWorkFields = z.input<typeof newWork>;
+
+export const collectionFields = z.object({
+  title: z.string().trim().min(1, 'Name your collection.').max(80, 'Keep the name under 80 characters.'),
+  description: z.string().trim().max(500, 'Keep the description under 500 characters.'),
+  isPublic: z.boolean(),
+});
+export type CollectionFields = z.input<typeof collectionFields>;
+
+export const commentBody = z.string().trim().min(1, 'Write something first.').max(1000, 'Keep comments under 1,000 characters.');
+
+export const connectionRequest = z.object({
+  reason: z.enum(CONNECTION_REASONS),
+  note: z.string().trim().max(300, 'Keep your note under 300 characters.'),
+});
+export type ConnectionRequest = z.input<typeof connectionRequest>;
+
+export const reportFields = z.object({
+  reason: z.enum(Object.keys(REPORT_REASONS) as [ReportReason, ...ReportReason[]]),
+  note: z.string().trim().max(1000),
+});
+export type ReportFields = z.input<typeof reportFields>;
+
+/** Parses, or throws a KalaError carrying the first problem in plain language. */
+export function check<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
+  const r = schema.safeParse(value);
+  if (r.success) return r.data;
+  throw new KalaError('invalid', r.error.issues[0]?.message ?? 'Please check what you entered.');
+}

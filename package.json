@@ -1,0 +1,17 @@
+{
+  "name": "kala",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --filter @kala/web dev",
+    "build": "turbo run build",
+    "build:demo": "pnpm --filter @kala/web build:demo",
+    "typecheck": "turbo run typecheck",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.17",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

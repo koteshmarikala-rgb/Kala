@@ -1,0 +1,513 @@
+import {
+  KalaError, type ArtistCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
+  type Profile, type WorkCard,
+} from '@kala/types';
+import {
+  DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, scoreArtist, scoreWork, type Taste,
+} from '@kala/business-logic';
+import { TERMS_VERSION, check, collectionFields, commentBody, connectionRequest, newWork, onboarding, profileUpdate, reportFields, username, workFields } from '@kala/schemas';
+import type { KalaApi, Search } from '../contract';
+import type { ConnectionRow, Data, ProfileRow, Store, WorkRow } from './store';
+import { seed } from './seed';
+import { drawArt } from './art';
+import { toneUrl } from './audio';
+
+export interface DemoApi extends KalaApi {
+  /** Demo only: act as any sample person, to try both sides of a conversation. */
+  people(): Promise<Profile[]>;
+  actAs(id: string): Promise<void>;
+  reset(): Promise<void>;
+}
+
+const gone = () => new KalaError('not_available', 'This content isn’t available.');
+const by = <T>(f: (x: T) => string | number) => (a: T, b: T) => (f(a) < f(b) ? 1 : f(a) > f(b) ? -1 : 0);
+
+export function createDemoApi(store: Store, now: () => number = Date.now): DemoApi {
+  let d!: Data;
+  const ready = store.load().then((saved) => { d = saved ?? seed(now()); });
+  const urls = new Map<string, string>();
+
+  const iso = () => new Date(now()).toISOString();
+  const age = (at: string) => now() - Date.parse(at);
+  const uid = () => crypto.randomUUID();
+
+  // Every call waits for the data; every write saves afterwards.
+  const read = <A extends unknown[], R>(f: (...a: A) => R) => async (...a: A): Promise<R> => { await ready; return f(...a); };
+  const write = <A extends unknown[], R>(f: (...a: A) => R) => async (...a: A): Promise<R> => {
+    await ready;
+    const r = f(...a);
+    await store.save(d);
+    return r;
+  };
+
+  // ---- identity and visibility ----
+  const meRow = () => d.profiles.find((p) => p.id === d.me) ?? null;
+  const need = (): ProfileRow => {
+    const p = meRow();
+    if (!p) throw new KalaError('signed_out', 'Sign in to do that.');
+    return p;
+  };
+  const needAdmin = () => { const p = need(); if (!p.isAdmin) throw new KalaError('not_allowed', 'Only KALA moderators can do that.'); return p; };
+  const blockedPair = (x: string, y: string) => d.blocks.some((b) => (b.a === x && b.b === y) || (b.a === y && b.b === x));
+  const canSee = (id: string) => !d.me || !blockedPair(d.me, id);
+  const person = (id: string) => d.profiles.find((p) => p.id === id);
+  const seenPerson = (id: string) => { const p = person(id); if (!p || !p.onboarded || !canSee(id)) throw gone(); return p; };
+  const workVisible = (w: WorkRow) => canSee(w.ownerId) && (!w.hidden || w.ownerId === d.me || !!meRow()?.isAdmin);
+  const works = () => d.works.filter((w) => canSee(w.ownerId) && !w.hidden);
+  const seenWork = (id: string) => { const w = d.works.find((x) => x.id === id); if (!w || !workVisible(w)) throw gone(); return w; };
+  const ownWork = (id: string) => { const w = seenWork(id); if (w.ownerId !== need().id) throw new KalaError('not_allowed', 'Only the artist can change this work.'); return w; };
+  const seenCollection = (id: string) => {
+    const c = d.collections.find((x) => x.id === id);
+    if (!c || !canSee(c.ownerId) || (!c.isPublic && c.ownerId !== d.me)) throw gone();
+    return c;
+  };
+  const ownCollection = (id: string) => { const c = seenCollection(id); if (c.ownerId !== need().id) throw new KalaError('not_allowed', 'Only the person who made this collection can change it.'); return c; };
+  const itemsOf = (id: string) => d.items.filter((i) => i.collectionId === id).sort((a, b) => a.position - b.position);
+
+  // ---- views ----
+  const url = (ref: string | null): string | null => {
+    if (!ref) return null;
+    const hit = urls.get(ref);
+    if (hit) return hit;
+    const [kind, name] = ref.split(':') as [string, string];
+    const file = d.files[name];
+    const made = kind === 'art' ? drawArt(name) : kind === 'tone' ? toneUrl(name) : file ? URL.createObjectURL(file) : null;
+    if (made) urls.set(ref, made);
+    return made;
+  };
+  const toProfile = ({ email: _email, avatar, ...p }: ProfileRow): Profile =>
+    ({ ...p, city: p.showCity || p.id === d.me ? p.city : '', avatarUrl: url(avatar) });
+  const toWork = (w: WorkRow, reason?: string): WorkCard => {
+    const { media: _m, thumb, ...rest } = w;
+    const likes = d.likes.filter((l) => l.b === w.id && canSee(l.a));
+    const mine = new Set(d.collections.filter((c) => c.ownerId === d.me).map((c) => c.id));
+    return {
+      ...rest, owner: toProfile(person(w.ownerId)!), thumbUrl: url(thumb), likeCount: likes.length,
+      liked: likes.some((l) => l.a === d.me), collected: d.items.some((i) => i.workId === w.id && mine.has(i.collectionId)), reason,
+    };
+  };
+  const worksIn = (id: string) => itemsOf(id).map((i) => d.works.find((w) => w.id === i.workId)).filter((w): w is WorkRow => !!w && canSee(w.ownerId) && !w.hidden);
+  const toCollection = (c: Collection, extra: Partial<CollectionCard> = {}): CollectionCard => {
+    const inside = worksIn(c.id);
+    return { ...c, owner: toProfile(person(c.ownerId)!), count: inside.length, covers: inside.map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3), ...extra };
+  };
+  const openCollections = () => d.collections.filter((c) => c.isPublic && canSee(c.ownerId));
+
+  const expired = (c: ConnectionRow) => c.status === 'pending' && age(c.createdAt) > LIMITS.requestExpiryDays * DAY;
+  const link = (x: string, y: string) => d.connections.find((c) => !expired(c) && c.status !== 'declined' && ((c.from === x && c.to === y) || (c.from === y && c.to === x)));
+  // Declines are private: to the sender, a declined request looks pending until it would have expired.
+  const looksPending = (c: ConnectionRow) => c.status === 'pending' || (c.status === 'declined' && !c.withdrawn && age(c.createdAt) < LIMITS.requestExpiryDays * DAY);
+  const stateWith = (id: string): ConnectionState => {
+    if (d.connections.some((c) => c.from === d.me && c.to === id && c.status === 'declined' && looksPending(c))) return 'outgoing';
+    const c = d.me ? link(d.me, id) : undefined;
+    return !c ? 'none' : c.status === 'accepted' ? 'connected' : c.from === d.me ? 'outgoing' : 'incoming';
+  };
+  const connectedTo = (id: string) => d.connections.filter((c) => c.status === 'accepted' && (c.from === id || c.to === id)).map((c) => (c.from === id ? c.to : c.from)).filter(canSee);
+  const follows = (x: string | null, y: string) => d.follows.some((f) => f.a === x && f.b === y);
+
+  // ---- ranking ----
+  const tasteOf = (p: ProfileRow): Taste => {
+    const collected = new Map<string, number>();
+    for (const c of d.collections) if (c.ownerId === p.id && (c.isPublic || p.id === d.me))
+      itemsOf(c.id).forEach((i, rank) => collected.set(i.workId, Math.min(rank, collected.get(i.workId) ?? 99)));
+    const engaged = new Set([...collected.keys(), ...d.likes.filter((l) => l.a === p.id).map((l) => l.b), ...d.comments.filter((c) => c.authorId === p.id).map((c) => c.workId)]);
+    const engagedTags = new Set<string>(), tags = new Set<string>();
+    for (const w of d.works) {
+      if (engaged.has(w.id)) w.tags.forEach((t) => { engagedTags.add(t); tags.add(t); });
+      if (w.ownerId === p.id) w.tags.forEach((t) => tags.add(t));
+    }
+    return { profile: p.showCity ? p : { ...p, city: '' }, collected, tags, engagedTags };
+  };
+  const toArtist = (p: ProfileRow, mine: Taste | null): ArtistCard => {
+    const theirs = works().filter((w) => w.ownerId === p.id).sort(by((w) => w.createdAt));
+    const s = mine && p.id !== d.me ? scoreArtist(mine, tasteOf(p), new Set(theirs.map((w) => w.id)), p.isFounding) : { score: 0, reasons: [] };
+    return {
+      ...toProfile(p), followerCount: d.follows.filter((f) => f.b === p.id && canSee(f.a)).length, following: follows(d.me, p.id),
+      connection: stateWith(p.id), ...s, recentWorks: theirs.slice(0, 3).map((w) => toWork(w)),
+    };
+  };
+  const myTaste = () => { const p = meRow(); return p?.onboarded ? tasteOf(p) : null; };
+  const engagement = (workId: string, days: number) =>
+    d.likes.filter((l) => l.b === workId && age(l.at) < days * DAY).length + 2 * d.items.filter((i) => i.workId === workId && age(i.at) < days * DAY).length;
+  const matches = (q: string, ...fields: string[]) => fields.some((f) => f.toLocaleLowerCase().includes(q));
+  const query = (s: Search) => (s.q ?? '').trim().toLocaleLowerCase();
+  const publicCity = (p?: ProfileRow) => (p?.showCity ? p.city : '');
+
+  // Something just followed or collected stays on screen for a while, so lists don't shift under someone's finger.
+  const SETTLE = HOUR;
+  const recommendedArtists = () => {
+    const taste = myTaste();
+    const skip = new Set(d.dismissed.filter((x) => x.a === d.me).map((x) => x.b));
+    const cards = d.profiles.filter((p) => p.onboarded && p.id !== d.me && canSee(p.id) && !p.isAdmin && !skip.has(p.id) && !d.follows.some((f) => f.a === d.me && f.b === p.id && age(f.at) > SETTLE) && stateWith(p.id) !== 'connected')
+      .map((p) => toArtist(p, taste)).sort(by((a) => a.score));
+    return diversify(cards, (a) => a.disciplines[0]);
+  };
+  const recommendedWorks = () => {
+    const taste = myTaste();
+    const all = works().filter((w) => w.ownerId !== d.me);
+    if (!taste) return all.sort(by((w) => w.createdAt)).map((w) => toWork(w));
+    const nearby = new Set<string>();
+    for (const c of openCollections()) {
+      const ids = itemsOf(c.id).map((i) => i.workId);
+      if (c.ownerId !== d.me && ids.some((id) => taste.collected.has(id))) ids.forEach((id) => nearby.add(id));
+    }
+    const skip = new Set(d.dismissed.filter((x) => x.a === d.me).map((x) => x.b));
+    const mine = new Set(d.collections.filter((c) => c.ownerId === d.me).map((c) => c.id));
+    const settled = new Set(d.items.filter((i) => mine.has(i.collectionId) && age(i.at) > SETTLE).map((i) => i.workId));
+    const ranked = all.filter((w) => !settled.has(w.id) && !skip.has(w.ownerId)).map((w) => {
+      const o = person(w.ownerId)!;
+      return { w, ...scoreWork(taste, w, {
+        ownerCity: publicCity(o), ownerName: o.displayName, nearMyCollections: nearby, now: now(), recentEngagement: engagement(w.id, 7),
+        relationship: stateWith(o.id) === 'connected' ? 'connected' : follows(d.me, o.id) ? 'following' : null,
+      }) };
+    }).sort(by((x) => x.score));
+    return diversify(ranked, (x) => x.w.discipline).map((x) => toWork(x.w, x.reason));
+  };
+  const recommendedCollections = () => {
+    const taste = myTaste();
+    return openCollections().filter((c) => c.ownerId !== d.me && worksIn(c.id).length).map((c) => {
+      const inside = worksIn(c.id);
+      const common = taste ? inside.filter((w) => taste.collected.has(w.id)).length : 0;
+      const tags = taste ? inside.filter((w) => w.tags.some((t) => taste.tags.has(t) || taste.profile.interests.some((i) => i.toLowerCase() === t))).length : 0;
+      const reason = common ? `${common} ${common === 1 ? 'work' : 'works'} in common with yours` : tags ? 'Close to what you love' : c.featured ? 'Featured by KALA' : undefined;
+      return { score: common * 3 + tags / Math.max(1, inside.length) + (c.featured ? 0.5 : 0), card: toCollection(c, { reason }) };
+    }).sort(by((x) => x.score)).map((x) => x.card);
+  };
+
+  // ---- side effects ----
+  const notify = (userId: string, kind: NotificationKind, extra: { workId?: string; text?: string; system?: boolean } = {}) => {
+    const actorId = extra.system ? null : d.me;
+    if (userId === d.me && !extra.system) return;
+    if (person(userId)?.mutedNotifications.includes(kind)) return;
+    const same = ['follow', 'like', 'collect'].includes(kind) && d.notifications.some((n) => n.userId === userId && n.kind === kind && n.actorId === actorId && n.workId === (extra.workId ?? null));
+    if (!same) d.notifications.push({ id: uid(), userId, kind, actorId, workId: extra.workId ?? null, text: extra.text ?? null, createdAt: iso(), read: false });
+  };
+  const limit = (count: number, max: number, what: string) => { if (count >= max) throw new KalaError('rate_limited', `You’ve reached the limit for ${what}. Try again later.`); };
+  const removeWork = (id: string) => {
+    const w = d.works.find((x) => x.id === id);
+    for (const ref of [w?.media, w?.thumb]) if (ref?.startsWith('file:')) {
+      const u = urls.get(ref); if (u) URL.revokeObjectURL(u);
+      urls.delete(ref); delete d.files[ref.slice(5)];
+    }
+    d.works = d.works.filter((x) => x.id !== id);
+    d.items = d.items.filter((i) => i.workId !== id);
+    d.likes = d.likes.filter((l) => l.b !== id);
+    d.comments = d.comments.filter((c) => c.workId !== id);
+    d.notifications = d.notifications.filter((n) => n.workId !== id);
+    d.reports = d.reports.filter((r) => r.targetId !== id);
+  };
+  const toggle = <T extends { a: string; b: string; at: string }>(rows: T[], b: string, on: boolean): T[] => {
+    const a = need().id, rest = rows.filter((r) => !(r.a === a && r.b === b));
+    return on ? [...rest, { a, b, at: iso() } as T] : rest;
+  };
+  const putFile = (f: Blob) => { const id = uid(); d.files[id] = f; return `file:${id}`; };
+  const notSelf = (id: string) => { if (id === need().id) throw new KalaError('not_allowed', 'You can’t do that with your own profile.'); return seenPerson(id); };
+  const addItem = (collectionId: string, workId: string) => {
+    if (d.items.some((i) => i.collectionId === collectionId && i.workId === workId)) return;
+    const w = seenWork(workId);
+    d.items.push({ collectionId, workId, position: Math.max(-1, ...itemsOf(collectionId).map((i) => i.position)) + 1, at: iso() });
+    // A private collection stays private: its owner's choice isn't announced.
+    if (d.collections.find((c) => c.id === collectionId)?.isPublic) notify(w.ownerId, 'collect', { workId });
+  };
+
+  return {
+    session: read(() => { const p = meRow(); return p && toProfile(p); }),
+    signIn: write((email: string) => {
+      const e = email.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(e)) throw new KalaError('invalid', 'Enter a full email address.');
+      let p = d.profiles.find((x) => x.email === e);
+      if (!p) {
+        p = {
+          id: uid(), email: e, username: '', displayName: '', role: 'artist', bio: '', city: '', showCity: true, link: '', disciplines: [], interests: [],
+          avatar: null, isFounding: false, isAdmin: false, onboarded: false, termsAcceptedAt: null, termsVersion: null, mutedNotifications: [], createdAt: iso(),
+        };
+        d.profiles.push(p);
+      }
+      d.me = p.id;
+      return toProfile(p);
+    }),
+    signOut: write(() => { d.me = null; }),
+    usernameAvailable: read((name: string) => username.safeParse(name).success && !d.profiles.some((p) => p.username === name && p.id !== d.me)),
+    completeOnboarding: write((input) => {
+      const p = need(), { adult: _a, terms: _t, ...f } = check(onboarding, input);
+      if (d.profiles.some((x) => x.username === f.username && x.id !== p.id)) throw new KalaError('username_taken', 'That username was just taken. Choose another.');
+      Object.assign(p, f, { onboarded: true, termsAcceptedAt: iso(), termsVersion: TERMS_VERSION });
+      return toProfile(p);
+    }),
+    updateProfile: write((patch) => { Object.assign(need(), check(profileUpdate, patch)); }),
+    setAvatar: write((image: Blob | null) => {
+      if (image && checkFile(image) !== 'image') throw new KalaError('invalid', 'Choose an image for your photo.');
+      const p = need();
+      if (p.avatar?.startsWith('file:')) delete d.files[p.avatar.slice(5)];
+      p.avatar = image && putFile(image);
+    }),
+    setNotificationMuted: write((kind: NotificationKind, muted: boolean) => {
+      const p = need();
+      p.mutedNotifications = [...p.mutedNotifications.filter((k) => k !== kind), ...(muted ? [kind] : [])];
+    }),
+    exportData: read(() => {
+      const p = need(), { avatar: _a, ...profile } = p;
+      return JSON.stringify({
+        exportedAt: iso(), profile,
+        works: d.works.filter((w) => w.ownerId === p.id).map(({ media: _m, thumb: _t, ...w }) => w),
+        collections: d.collections.filter((c) => c.ownerId === p.id).map((c) => ({ ...c, works: itemsOf(c.id).map((i) => d.works.find((w) => w.id === i.workId)?.title) })),
+        comments: d.comments.filter((c) => c.authorId === p.id),
+      }, null, 2);
+    }),
+    deleteAccount: write(() => {
+      const id = need().id;
+      d.works.filter((w) => w.ownerId === id).forEach((w) => removeWork(w.id));
+      const mine = new Set(d.collections.filter((c) => c.ownerId === id).map((c) => c.id));
+      const comments = new Set(d.comments.filter((c) => c.authorId === id).map((c) => c.id));
+      const avatar = person(id)?.avatar;
+      if (avatar?.startsWith('file:')) delete d.files[avatar.slice(5)];
+      const without = (rows: { a: string; b: string; at: string }[]) => rows.filter((r) => r.a !== id && r.b !== id);
+      Object.assign(d, {
+        me: null,
+        collections: d.collections.filter((c) => !mine.has(c.id)), items: d.items.filter((i) => !mine.has(i.collectionId)),
+        comments: d.comments.filter((c) => !comments.has(c.id) && !(c.parentId && comments.has(c.parentId))),
+        likes: without(d.likes), follows: without(d.follows), blocks: without(d.blocks), dismissed: without(d.dismissed),
+        connections: d.connections.filter((c) => c.from !== id && c.to !== id),
+        notifications: d.notifications.filter((n) => n.userId !== id && n.actorId !== id),
+        reports: d.reports.filter((r) => r.reporterId !== id && r.ownerId !== id),
+        profiles: d.profiles.filter((p) => p.id !== id),
+      } satisfies Partial<Data>);
+    }),
+
+    featured: read(() => ({
+      works: works().filter((w) => w.thumb && w.media.startsWith('art:')).map((w) => toWork(w)),
+      collections: openCollections().filter((c) => c.featured).map((c) => toCollection(c)),
+    })),
+    home: read(() => {
+      need();
+      const taste = myTaste();
+      const mine = new Set([...d.follows.filter((f) => f.a === d.me).map((f) => f.b), ...connectedTo(d.me!)]);
+      const all = works().filter((w) => w.ownerId !== d.me);
+      const early = (w: WorkRow) => age(w.createdAt) < LIMITS.newArtistDays * DAY
+        && d.works.filter((x) => x.ownerId === w.ownerId && x.createdAt < w.createdAt).length < LIMITS.newArtistWorks;
+      return {
+        forYou: recommendedWorks().slice(0, 9),
+        artists: taste ? recommendedArtists().slice(0, 6) : [],
+        following: all.filter((w) => mine.has(w.ownerId)).sort(by((w) => w.createdAt)).slice(0, 6).map((w) => toWork(w)),
+        collections: recommendedCollections().slice(0, 4),
+        newArtists: all.filter(early).sort(by((w) => w.createdAt)).slice(0, 6).map((w) => toWork(w)),
+        trending: all.map((w) => ({ w, n: engagement(w.id, 7) })).filter((x) => x.n > 0).sort(by((x) => x.n)).slice(0, 6).map((x) => toWork(x.w)),
+      };
+    }),
+    cities: read(() => [...new Set(d.profiles.filter((p) => p.onboarded && canSee(p.id)).map(publicCity).filter(Boolean))].sort()),
+    discoverArtists: read((s: Search) => {
+      const q = query(s), taste = myTaste();
+      const list = q
+        ? d.profiles.filter((p) => p.onboarded && p.id !== d.me && canSee(p.id) && matches(q.replace(/^[@#]/, ''), p.displayName, p.username, ...p.disciplines, ...p.interests)).map((p) => toArtist(p, taste))
+        : recommendedArtists();
+      return list.filter((a) => (!s.discipline || a.disciplines.includes(s.discipline as never)) && (!s.city || a.city === s.city));
+    }),
+    discoverWorks: read((s: Search) => {
+      const q = query(s);
+      return recommendedWorks().concat(q ? works().filter((w) => w.ownerId === d.me || myTaste()?.collected.has(w.id)).map((w) => toWork(w)) : []).filter((w, i, all) =>
+        all.findIndex((x) => x.id === w.id) === i
+        && (!q || (q.startsWith('#') ? w.tags.some((t) => t.startsWith(q.slice(1))) : matches(q, w.title, w.owner.displayName, ...w.tags)))
+        && (!s.discipline || w.discipline === s.discipline) && (!s.city || w.owner.city === s.city));
+    }),
+    discoverCollections: read((s: Search) => {
+      const q = query(s).replace(/^#/, '');
+      return recommendedCollections().filter((c) => (!q || matches(q, c.title, c.description, c.owner.displayName))
+        && (!s.discipline || worksIn(c.id).some((w) => w.discipline === s.discipline)) && (!s.city || c.owner.city === s.city));
+    }),
+    notInterested: write((id: string) => { notSelf(id); d.dismissed = toggle(d.dismissed, id, true); }),
+
+    work: read((id: string) => {
+      const w = seenWork(id);
+      const visible = d.comments.filter((c) => c.workId === id && canSee(c.authorId)).sort(by((c) => -Date.parse(c.createdAt)));
+      const view = (c: (typeof visible)[number]): CommentView => ({ ...c, author: toProfile(person(c.authorId)!), replies: visible.filter((r) => r.parentId === c.id).map(view) });
+      const comments = visible.filter((c) => !c.parentId).map(view);
+      return {
+        ...toWork(w), mediaUrl: url(w.media)!, comments, commentCount: comments.reduce((n, c) => n + 1 + c.replies.length, 0),
+        inCollections: openCollections().filter((c) => d.items.some((i) => i.collectionId === c.id && i.workId === id)).map((c) => toCollection(c)).slice(0, 4),
+        moreByOwner: works().filter((x) => x.ownerId === w.ownerId && x.id !== id).sort(by((x) => x.createdAt)).slice(0, 4).map((x) => toWork(x)),
+      };
+    }),
+    createWork: write(({ file, thumb, width, height, seconds, ...fields }) => {
+      const p = need();
+      limit(d.works.filter((w) => w.ownerId === p.id && age(w.createdAt) < DAY).length, LIMITS.uploadsPerDay, 'uploads today');
+      const f = check(newWork, fields), mediaKind = checkFile(file, seconds);
+      const id = uid();
+      d.works.push({ id, ownerId: p.id, ...f, mediaKind, width, height, hidden: false, createdAt: iso(), media: putFile(file), thumb: thumb && putFile(thumb) });
+      return id;
+    }),
+    updateWork: write((id: string, f) => { Object.assign(ownWork(id), check(workFields, f)); }),
+    deleteWork: write((id: string) => removeWork(ownWork(id).id)),
+    setLiked: write((id: string, on: boolean) => {
+      need();
+      const w = seenWork(id);
+      d.likes = toggle(d.likes, id, on);
+      if (on) notify(w.ownerId, 'like', { workId: id });
+    }),
+    addComment: write((workId: string, body: string, parentId?: string) => {
+      const p = need(), w = seenWork(workId), text = check(commentBody, body);
+      limit(d.comments.filter((c) => c.authorId === p.id && age(c.createdAt) < HOUR).length, LIMITS.commentsPerHour, 'comments this hour');
+      const parent = parentId ? d.comments.find((c) => c.id === parentId && c.workId === workId && canSee(c.authorId)) : undefined;
+      if (parentId && !parent) throw gone();
+      if (parent?.parentId) throw new KalaError('invalid', 'You can only reply to a top-level comment.');
+      d.comments.push({ id: uid(), workId, authorId: p.id, parentId: parentId ?? null, body: text, createdAt: iso() });
+      for (const to of new Set([w.ownerId, ...(parent ? [parent.authorId] : [])])) notify(to, 'comment', { workId, text });
+    }),
+    deleteComment: write((id: string) => {
+      const p = need(), c = d.comments.find((x) => x.id === id);
+      if (!c) return;
+      if (c.authorId !== p.id && d.works.find((w) => w.id === c.workId)?.ownerId !== p.id) throw new KalaError('not_allowed', 'You can only delete your own comments, or comments on your work.');
+      d.comments = d.comments.filter((x) => x.id !== id && x.parentId !== id);
+    }),
+
+    myCollections: read((workId?: string) => d.collections.filter((c) => c.ownerId === need().id).sort(by((c) => c.createdAt))
+      .map((c) => toCollection(c, workId ? { containsWork: d.items.some((i) => i.collectionId === c.id && i.workId === workId) } : {}))),
+    collection: read((id: string) => { const c = seenCollection(id); return { ...toCollection(c), works: worksIn(id).map((w) => toWork(w)) }; }),
+    createCollection: write((f, firstWorkId?: string) => {
+      const p = need(), fields = check(collectionFields, f);
+      if (firstWorkId) seenWork(firstWorkId);
+      const id = uid();
+      d.collections.push({ id, ownerId: p.id, ...fields, featured: false, createdAt: iso() });
+      if (firstWorkId) addItem(id, firstWorkId);
+      return id;
+    }),
+    updateCollection: write((id: string, f) => { const c = ownCollection(id); Object.assign(c, check(collectionFields, f)); if (!c.isPublic) c.featured = false; }),
+    deleteCollection: write((id: string) => { ownCollection(id); d.collections = d.collections.filter((c) => c.id !== id); d.items = d.items.filter((i) => i.collectionId !== id); }),
+    setInCollection: write((id: string, workId: string, on: boolean) => {
+      ownCollection(id);
+      if (on) addItem(id, workId); else d.items = d.items.filter((i) => !(i.collectionId === id && i.workId === workId));
+    }),
+    reorderCollection: write((id: string, ids: string[]) => {
+      ownCollection(id);
+      const items = itemsOf(id);
+      const visible = new Set(worksIn(id).map((w) => w.id));
+      if (ids.length !== visible.size || new Set(ids).size !== ids.length || ids.some((x) => !visible.has(x))) throw new KalaError('invalid', 'This collection changed. Reload it and try again.');
+      // Works the owner can't currently see keep their place at the end.
+      [...ids, ...items.map((i) => i.workId).filter((x) => !visible.has(x))].forEach((w, n) => { items.find((i) => i.workId === w)!.position = n; });
+    }),
+
+    profile: read((name: string) => {
+      const row = d.profiles.find((p) => p.username === name && p.onboarded);
+      if (!row) throw gone();
+      const p = seenPerson(row.id), isMe = p.id === d.me, theirs = connectedTo(p.id), mine = new Set(d.me ? connectedTo(d.me) : []);
+      return {
+        ...toArtist(p, myTaste()), isMe,
+        followingCount: d.follows.filter((f) => f.a === p.id && canSee(f.b)).length, connectionCount: theirs.length,
+        mutuals: isMe ? [] : theirs.filter((id) => mine.has(id)).map((id) => toProfile(person(id)!)),
+        works: d.works.filter((w) => w.ownerId === p.id && workVisible(w)).sort(by((w) => w.createdAt)).map((w) => toWork(w)),
+        collections: d.collections.filter((c) => c.ownerId === p.id && (isMe || c.isPublic)).map((c) => toCollection(c)),
+      };
+    }),
+    setFollowing: write((id: string, on: boolean) => { notSelf(id); d.follows = toggle(d.follows, id, on); if (on) notify(id, 'follow'); }),
+    requestConnection: write((to: string, r) => {
+      notSelf(to);
+      const me = need().id, f = check(connectionRequest, r), existing = link(me, to);
+      if (existing?.status === 'accepted') return;
+      if (existing?.from === me || (!existing && stateWith(to) === 'outgoing')) throw new KalaError('already_requested', 'You’ve already sent a request. It’s waiting for an answer.');
+      if (existing) { // Both people asked, so they're connected.
+        Object.assign(existing, { status: 'accepted', respondedAt: iso() });
+        return notify(to, 'connection_accepted');
+      }
+      const mine = d.connections.filter((c) => c.from === me);
+      // The message doesn't reveal that the earlier request was declined.
+      if (mine.some((c) => c.to === to && c.status === 'declined' && age(c.respondedAt!) < LIMITS.retryAfterDeclineDays * DAY))
+        throw new KalaError('too_soon', 'You asked recently. You can send this person another request later.');
+      limit(mine.filter((c) => age(c.createdAt) < DAY).length, LIMITS.connectionRequestsPerDay, 'connection requests today');
+      d.connections.push({ id: uid(), from: me, to, ...f, status: 'pending', createdAt: iso(), respondedAt: null });
+      notify(to, 'connection_request', { text: f.note || f.reason });
+    }),
+    respondConnection: write((id: string, accept: boolean) => {
+      const me = need().id, c = d.connections.find((x) => x.id === id && x.to === me && x.status === 'pending');
+      if (!c || expired(c)) throw new KalaError('not_available', 'This request has expired or was withdrawn.');
+      c.status = accept ? 'accepted' : 'declined';
+      c.respondedAt = iso();
+      if (accept) notify(c.from, 'connection_accepted');
+    }),
+    removeConnection: write((id: string) => {
+      const me = need().id;
+      for (const c of d.connections) if (c.id === id && c.from === me && c.status === 'declined') c.withdrawn = true;
+      d.connections = d.connections.filter((c) => !(c.id === id && c.status !== 'declined' && (c.from === me || (c.to === me && c.status === 'accepted'))));
+    }),
+    connections: read(() => {
+      const me = need().id;
+      const rows = d.connections.filter((c) => (c.from === me || c.to === me) && !expired(c)).sort(by((c) => c.createdAt));
+      const view = (c: ConnectionRow) => ({ id: c.id, person: toProfile(person(c.from === me ? c.to : c.from)!), reason: c.reason, note: c.note, createdAt: c.createdAt });
+      return {
+        incoming: rows.filter((c) => c.status === 'pending' && c.to === me).map(view),
+        outgoing: rows.filter((c) => c.from === me && looksPending(c)).map(view),
+        connected: rows.filter((c) => c.status === 'accepted').map(view),
+      };
+    }),
+    setBlocked: write((id: string, on: boolean) => {
+      const me = need().id;
+      if (id === me) throw new KalaError('not_allowed', 'You can’t block yourself.');
+      if (person(id)?.isAdmin) throw new KalaError('not_allowed', 'KALA team accounts can’t be blocked.');
+      d.blocks = toggle(d.blocks, id, on);
+      if (!on) return;
+      const pair = (x: string, y: string) => (x === me && y === id) || (x === id && y === me);
+      d.follows = d.follows.filter((f) => !pair(f.a, f.b));
+      d.connections = d.connections.filter((c) => !pair(c.from, c.to));
+      d.notifications = d.notifications.filter((n) => !(n.actorId && pair(n.userId, n.actorId)));
+    }),
+    blocked: read(() => d.blocks.filter((b) => b.a === need().id).map((b) => toProfile(person(b.b)!))),
+
+    badges: read(() => {
+      const p = meRow();
+      if (!p) return { notifications: 0, requests: 0, reports: 0 };
+      return {
+        notifications: groupNotifications(d.notifications.filter((n) => n.userId === p.id && !n.read)).length,
+        requests: d.connections.filter((c) => c.to === p.id && c.status === 'pending' && !expired(c)).length,
+        reports: p.isAdmin ? d.reports.filter((r) => r.status === 'open').length : 0,
+      };
+    }),
+    notifications: read(() => {
+      const me = need().id;
+      return groupNotifications(d.notifications.filter((n) => n.userId === me)).map((g) => {
+        const n = g[0]!, w = d.works.find((x) => x.id === n.workId);
+        return { id: n.id, kind: n.kind, createdAt: n.createdAt, read: n.read, text: n.text ?? undefined, work: w && toWork(w), actors: g.flatMap((x) => { const p = x.actorId && person(x.actorId); return p ? [toProfile(p)] : []; }) };
+      });
+    }),
+    markNotificationsRead: write(() => { const me = need().id; for (const n of d.notifications) if (n.userId === me) n.read = true; }),
+
+    report: write((targetType, targetId: string, input) => {
+      const p = need(), f = check(reportFields, input);
+      limit(d.reports.filter((r) => r.reporterId === p.id && age(r.createdAt) < DAY).length, LIMITS.reportsPerDay, 'reports today');
+      const ownerId = targetType === 'work' ? seenWork(targetId).ownerId : targetType === 'profile' ? seenPerson(targetId).id : d.comments.find((c) => c.id === targetId)?.authorId;
+      if (!ownerId) throw gone();
+      if (ownerId === p.id) throw new KalaError('not_allowed', 'You can’t report yourself.');
+      d.reports.push({ id: uid(), reporterId: p.id, targetType, targetId, ownerId, ...f, createdAt: iso(), status: 'open', resolvedBy: null, resolvedAt: null });
+    }),
+    reports: read(() => {
+      needAdmin();
+      return d.reports.filter((r) => r.status === 'open').map((r) => {
+        const rule = REPORT_RULES[r.reason], w = d.works.find((x) => x.id === r.targetId), owner = person(r.ownerId)!;
+        return {
+          id: r.id, targetType: r.targetType, targetId: r.targetId, reason: r.reason, note: r.note, createdAt: r.createdAt, severity: rule.severity,
+          overdue: age(r.createdAt) > rule.targetHours * HOUR, reporter: toProfile(person(r.reporterId)!), owner: toProfile(owner), work: w && toWork(w),
+          excerpt: w?.title ?? d.comments.find((c) => c.id === r.targetId)?.body ?? owner.bio,
+        };
+      }).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.createdAt.localeCompare(b.createdAt));
+    }),
+    resolveReport: write((id: string, action: 'dismiss' | 'hide') => {
+      const admin = needAdmin(), r = d.reports.find((x) => x.id === id && x.status === 'open');
+      if (!r) return;
+      if (action === 'hide' && r.targetType === 'profile') throw new KalaError('not_allowed', 'Suspending a profile isn’t built yet.');
+      const comment = d.comments.find((c) => c.id === r.targetId);
+      if (action === 'hide') {
+        const w = d.works.find((x) => x.id === r.targetId);
+        if (w) w.hidden = true;
+        d.comments = d.comments.filter((c) => c.id !== r.targetId && c.parentId !== r.targetId);
+        notify(r.ownerId, 'content_hidden', { system: true, workId: w?.id ?? comment?.workId, text: w ? `“${w.title}” was hidden after a report. You can appeal to the grievance officer.` : 'Your comment was removed after a report. You can appeal to the grievance officer.' });
+      }
+      // One decision settles every open report about the same thing.
+      for (const x of d.reports.filter((x) => x.targetId === r.targetId && x.status === 'open')) {
+        Object.assign(x, { status: action === 'hide' ? 'actioned' : 'dismissed', resolvedBy: admin.id, resolvedAt: iso() });
+        notify(x.reporterId, 'report_outcome', { system: true, text: action === 'hide' ? 'We reviewed your report and removed the content. Thank you.' : 'We reviewed your report and the content stays up. It doesn’t break the Community Guidelines.' });
+      }
+    }),
+    setFeatured: write((id: string, on: boolean) => { needAdmin(); const c = seenCollection(id); if (!c.isPublic) throw new KalaError('not_allowed', 'Only public collections can be featured.'); c.featured = on; }),
+
+    people: read(() => d.profiles.filter((p) => p.onboarded).map(toProfile)),
+    actAs: write((id: string) => { if (person(id)) d.me = id; }),
+    reset: write(() => { d = seed(now()); }),
+  };
+}

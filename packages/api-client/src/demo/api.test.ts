@@ -1,0 +1,121 @@
+import { beforeEach, expect, it } from 'vitest';
+import { DAY } from '@kala/business-logic';
+import type { KalaError } from '@kala/types';
+import { createDemoApi, type DemoApi } from './api';
+import { memoryStore } from './store';
+
+let now: number, api: DemoApi;
+const as = (id: string) => api.actAs(id);
+const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: KalaError) => e.code);
+const ask = { reason: 'I like your work' as const, note: '' };
+beforeEach(() => { now = Date.parse('2026-12-23T10:00:00Z'); api = createDemoApi(memoryStore(), () => now); });
+
+it('asks signed-out visitors to sign in, but lets them view public pages', async () => {
+  expect(await code(api.setLiked('dusk', true))).toBe('signed_out');
+  expect((await api.collection('c-oldcity')).works).toHaveLength(5);
+  expect((await api.work('dusk')).title).toBeTruthy();
+});
+
+it('keeps private collections private, even by direct link', async () => {
+  await as('imran');
+  expect(await code(api.collection('c-private'))).toBe('not_available');
+  expect((await api.profile('ananya')).collections.map((c) => c.id)).toEqual(['c-ananya']);
+  await as('ananya');
+  expect((await api.collection('c-private')).count).toBe(2);
+});
+
+it('recommends people with a reason, and never me or people I follow', async () => {
+  await as('ananya');
+  const people = await api.discoverArtists({});
+  expect(people.length).toBeGreaterThan(0);
+  expect(people.every((p) => p.reasons.length > 0)).toBe(true);
+  expect(people.map((p) => p.id)).not.toContain('ananya');
+  expect(people.some((p) => p.following)).toBe(false);
+});
+
+it('blocks both ways and removes the connection', async () => {
+  await as('ananya');
+  await api.setBlocked('arjun', true);
+  expect(await code(api.profile('arjun'))).toBe('not_available');
+  expect((await api.connections()).connected).toHaveLength(0);
+  await as('arjun');
+  expect(await code(api.work('monsoon'))).toBe('not_available');
+  expect(await api.discoverWorks({ q: 'ananya' })).toHaveLength(0);
+  expect((await api.collection('c-mono')).works.map((w) => w.id)).toEqual(['banyan']);
+});
+
+it('connects two people who ask each other', async () => {
+  await as('ananya');
+  await api.requestConnection('imran', ask);
+  expect((await api.connections()).connected.map((c) => c.person.id)).toContain('imran');
+});
+
+it('keeps a decline private, and allows asking again only after 90 days', async () => {
+  await as('ananya');
+  const sara = (await api.connections()).incoming.find((c) => c.person.id === 'sara')!;
+  await api.respondConnection(sara.id, false);
+  await as('sara');
+  expect(await api.notifications()).toHaveLength(0);
+  expect((await api.profile('ananya')).connection).toBe('outgoing');
+  expect(await code(api.requestConnection('ananya', ask))).toBe('already_requested');
+  await api.removeConnection(sara.id);
+  expect((await api.connections()).outgoing).toHaveLength(0);
+  expect(await code(api.requestConnection('ananya', ask))).toBe('too_soon');
+  now += 91 * DAY;
+  expect(await code(api.requestConnection('ananya', ask))).toBe('ok');
+});
+
+it('limits connection requests to 20 a day', async () => {
+  const ids: string[] = [];
+  for (let i = 0; i < 21; i++) {
+    ids.push((await api.signIn(`p${i}@example.com`)).id);
+    await api.completeOnboarding({ role: 'artist', displayName: `P${i}`, username: `person_${i}`, bio: '', city: '', showCity: false, disciplines: ['Music'], interests: ['a', 'b', 'c', 'd', 'e'], adult: true, terms: true });
+  }
+  await as('meher');
+  for (const id of ids.slice(0, 20)) await api.requestConnection(id, ask);
+  expect(await code(api.requestConnection(ids[20]!, ask))).toBe('rate_limited');
+});
+
+it('saves collection order and closes the gap when a work is deleted', async () => {
+  await as('arjun');
+  await api.reorderCollection('c-mono', ['banyan', 'arches', 'wires']);
+  expect((await api.collection('c-mono')).works.map((w) => w.id)).toEqual(['banyan', 'arches', 'wires']);
+  expect(await code(api.reorderCollection('c-mono', ['banyan']))).toBe('invalid');
+  await as('ananya');
+  await api.deleteWork('arches');
+  await as('arjun');
+  expect((await api.collection('c-mono')).works.map((w) => w.id)).toEqual(['banyan', 'wires']);
+});
+
+it('hides reported work from everyone but its artist, and tells both people', async () => {
+  await as('arjun');
+  expect(await code(api.reports())).toBe('not_allowed');
+  await as('kala_team');
+  const [first, second] = await api.reports();
+  expect([first!.severity, second!.overdue]).toEqual(['high', true]);
+  await api.resolveReport(first!.id, 'hide');
+  await as('arjun');
+  expect(await code(api.work('auto'))).toBe('not_available');
+  expect((await api.notifications())[0]!.kind).toBe('report_outcome');
+  await as('sara');
+  expect((await api.work('auto')).hidden).toBe(true);
+  expect((await api.notifications())[0]!.kind).toBe('content_hidden');
+});
+
+it('removes everything when an account is deleted', async () => {
+  await as('ananya');
+  await api.deleteAccount();
+  expect(await api.session()).toBeNull();
+  expect(await code(api.profile('ananya'))).toBe('not_available');
+  await as('arjun');
+  expect((await api.collection('c-oldcity')).works.map((w) => w.id)).toEqual(['dusk', 'windows', 'auto']);
+  expect(await code(api.notifications())).toBe('ok');
+});
+
+it('hides a city that someone chose not to show', async () => {
+  await as('kavya');
+  await api.updateProfile({ showCity: false });
+  await as('arjun');
+  expect((await api.profile('kavya')).city).toBe('');
+  expect(await api.discoverArtists({ q: 'kavya', city: 'Hyderabad' })).toHaveLength(0);
+});

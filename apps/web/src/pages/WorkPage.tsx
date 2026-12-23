@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { Flag, Layers, Pencil, Trash2 } from 'lucide-react';
+import type { CommentView, WorkDetail } from '@kala/types';
+import { track } from '@kala/analytics';
+import { ago, api, plural, useAct, useGate, useSession } from '../lib/api';
+import { CollectionTile, Cover, LikeButton, Wall } from '../components/cards';
+import { CollectSheet, ReportDialog } from '../components/dialogs';
+import { toFields, useWorkDraft, WorkInputs } from '../components/WorkForm';
+import { Avatar, Button, Confirm, Dialog, Founding, IconButton, Load, Page } from '../components/ui';
+import { Section } from './Home';
+
+export function WorkPage() {
+  const { id = '' } = useParams(), { data: me } = useSession();
+  const q = useQuery({ queryKey: ['work', id, me?.id], queryFn: () => api.work(id) });
+  return <Page><Load q={q}>{(w) => <Detail key={w.id} w={w} />}</Load></Page>;
+}
+
+function Detail({ w }: { w: WorkDetail }) {
+  const { data: me } = useSession(), { act } = useAct(), gate = useGate(), navigate = useNavigate();
+  const fresh = (useLocation().state as { collect?: boolean } | null)?.collect;
+  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | null>(fresh ? 'collect' : null);
+  const close = () => setOpen(null), mine = w.ownerId === me?.id;
+  return (
+    <>
+      {w.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">Moderators have hidden this work. Only its artist and KALA moderators can see it.</p>}
+      <div className="grid items-start gap-8 lg:grid-cols-[1.6fr_1fr] lg:gap-12">
+        <div className="lg:sticky lg:top-24">
+          {w.mediaKind === 'video' ? <video src={w.mediaUrl} poster={w.thumbUrl ?? undefined} controls playsInline className="hang max-h-[80dvh] w-full rounded-[4px] bg-ink" />
+            : w.mediaKind === 'image' ? <img src={w.mediaUrl} alt={w.title} width={w.width} height={w.height} className="hang mx-auto block h-auto max-h-[82dvh] w-auto max-w-full rounded-[4px]" />
+              : <div className="hang mx-auto max-w-xl overflow-hidden rounded-[4px] bg-surface"><Cover work={w} /><audio src={w.mediaUrl} controls className="w-full p-3" /></div>}
+        </div>
+        <div>
+          <h1 className="text-[34px] leading-[1.1] font-semibold break-words">{w.title}</h1>
+          <Link to={`/u/${w.owner.username}`} className="mt-4 flex items-center gap-3"><Avatar person={w.owner} size={46} /><span><span className="block font-semibold">{w.owner.displayName}</span><span className="text-muted">{w.owner.city}</span></span>{w.owner.isFounding && <Founding />}</Link>
+          <div className="my-5 flex flex-wrap items-center gap-1.5">
+            <Button onClick={() => gate(() => setOpen('collect'))}><Layers size={19} />{w.collected ? 'In your collections' : 'Collect'}</Button>
+            <LikeButton work={w} />
+            {mine ? <><IconButton label="Edit work" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Delete work" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>
+              : <IconButton label="Report work" onClick={() => gate(() => setOpen('report'))}><Flag size={20} /></IconButton>}
+          </div>
+          {w.description && <p className="text-lg break-words whitespace-pre-line">{w.description}</p>}
+          <p className="mt-4 text-muted">{w.discipline}, shared {ago(w.createdAt)}{w.noAiTraining && '. No AI training.'}</p>
+          <p className="mt-1 flex flex-wrap gap-x-4">{w.tags.map((t) => <Link key={t} to={`/discover?tab=works&q=${encodeURIComponent(`#${t}`)}`} className="flex min-h-9 items-center text-green hover:underline">#{t}</Link>)}</p>
+          <Comments w={w} />
+        </div>
+      </div>
+      <div className="mt-16">
+        <Section title="Collected in" show={w.inCollections.length}><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{w.inCollections.map((c) => <CollectionTile key={c.id} c={c} />)}</div></Section>
+        <Section title={`More from ${w.owner.displayName}`} show={w.moreByOwner.length}><Wall works={w.moreByOwner} wide /></Section>
+      </div>
+      {open === 'collect' && <CollectSheet work={w} onClose={close} />}
+      {open === 'report' && <ReportDialog type="work" id={w.id} what="this work" onClose={close} />}
+      {open === 'edit' && <EditWork w={w} onClose={close} />}
+      {open === 'delete' && <Confirm title="Delete this work?" action="Delete" onClose={close} onYes={async () => { const to = `/u/${w.owner.username}`; navigate(to, { replace: true }); await act(() => api.deleteWork(w.id), 'Deleted.'); }}>It will disappear from KALA and from every collection it’s in. This can’t be undone.</Confirm>}
+    </>
+  );
+}
+
+function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
+  const { act } = useAct();
+  const { draft, set } = useWorkDraft({ title: w.title, description: w.description, discipline: w.discipline, tags: w.tags.join(', '), noAiTraining: w.noAiTraining });
+  return (
+    <Dialog title="Edit work" onClose={onClose}>
+      <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await act(async () => { await api.updateWork(w.id, toFields(draft)); return true; }, 'Saved.')) onClose(); }}>
+        <WorkInputs draft={draft} set={set} /><Button type="submit" className="w-full">Save changes</Button>
+      </form>
+    </Dialog>
+  );
+}
+
+function CommentBox({ workId, parentId, onDone }: { workId: string; parentId?: string; onDone?: () => void }) {
+  const [body, setBody] = useState(''), { act } = useAct(), gate = useGate();
+  return (
+    <form className="my-3" onSubmit={(e) => { e.preventDefault(); gate(async () => {
+      if (await act(async () => { await api.addComment(workId, body, parentId); return true; })) { track('comment', { is_reply: !!parentId }); setBody(''); onDone?.(); }
+    }); }}>
+      <textarea aria-label={parentId ? 'Write a reply' : 'Write a comment'} className="field" rows={2} maxLength={1000} autoFocus={!!parentId} placeholder={parentId ? 'Write a reply' : 'What do you see in it?'} value={body} onChange={(e) => setBody(e.target.value)} />
+      {(body || parentId) && <div className="mt-2 flex justify-end gap-2">{onDone && <Button look="bare" onClick={onDone}>Cancel</Button>}<Button type="submit" disabled={!body.trim()}>{parentId ? 'Reply' : 'Comment'}</Button></div>}
+    </form>
+  );
+}
+
+function Comments({ w }: { w: WorkDetail }) {
+  return (
+    <section className="mt-8 border-t border-line pt-6">
+      <h2 className="text-xl font-semibold">{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</h2>
+      <CommentBox workId={w.id} />
+      {!w.commentCount && <p className="text-muted">No comments yet, be the first.</p>}
+      {w.comments.map((c) => <One key={c.id} c={c} w={w} />)}
+    </section>
+  );
+}
+
+function One({ c, w }: { c: CommentView; w: WorkDetail }) {
+  const { data: me } = useSession(), { act } = useAct(), gate = useGate();
+  const [open, setOpen] = useState<'reply' | 'report' | null>(null);
+  const link = 'min-h-11 pr-4 text-[15px] text-muted hover:text-ink';
+  return (
+    <div className="mt-4 flex gap-3">
+      <Avatar person={c.author} size={36} />
+      <div className="min-w-0 flex-1">
+        <p><Link to={`/u/${c.author.username}`} className="font-semibold">{c.author.displayName}</Link> <span className="text-[15px] text-muted">{ago(c.createdAt)}</span></p>
+        <p className="break-words whitespace-pre-line">{c.body}</p>
+        <div>
+          {!c.parentId && <button type="button" className={link} onClick={() => gate(() => setOpen('reply'))}>Reply</button>}
+          {(c.authorId === me?.id || w.ownerId === me?.id) && <button type="button" className={link} onClick={() => act(() => api.deleteComment(c.id), 'Comment deleted.')}>Delete</button>}
+          {c.authorId !== me?.id && <button type="button" className={link} onClick={() => gate(() => setOpen('report'))}>Report</button>}
+        </div>
+        {open === 'reply' && <CommentBox workId={w.id} parentId={c.id} onDone={() => setOpen(null)} />}
+        {open === 'report' && <ReportDialog type="comment" id={c.id} what="this comment" onClose={() => setOpen(null)} />}
+        {c.replies.map((r) => <One key={r.id} c={r} w={w} />)}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,25 @@
+/** Every analytics event name lives here, so all clients report the same list.
+ *  Never pass names, emails or free text as properties. */
+export interface Events {
+  sign_up: { method: 'email' | 'google' };
+  onboarding_complete: { role: string; disciplines: string; interests_count: number };
+  work_upload: { media_kind: string; discipline: string; tags_count: number };
+  collection_create: { source: 'sheet' | 'page' };
+  collection_add: Record<string, never>;
+  follow: { source: 'discover' | 'profile' | 'work' | 'onboarding' };
+  like: Record<string, never>;
+  comment: { is_reply: boolean };
+  share_collection: { method: 'copy' };
+  recommendation_click: { kind: 'artist' | 'collection'; position: number };
+  report_submit: { reason: string; target_type: string };
+  connection_request_sent: { source: string; has_intro: boolean };
+  connection_request_accepted: Record<string, never>;
+  block_user: Record<string, never>;
+  notification_open: { type: string };
+}
+
+type Gtag = (cmd: 'event', name: string, params: object) => void;
+
+export function track<K extends keyof Events>(name: K, props: Events[K], platform = 'web') {
+  (globalThis as { gtag?: Gtag }).gtag?.('event', name, { ...props, platform });
+}
