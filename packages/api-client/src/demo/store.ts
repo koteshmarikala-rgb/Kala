@@ -46,7 +46,7 @@ export const memoryStore = (): Store => {
 };
 
 /** Keeps demo data in this browser. If storage is refused, the demo still works until reload. */
-export function browserStore(name = 'kala-demo-v2'): Store {
+export function browserStore(name = 'artang-demo-v1'): Store {
   const open = () => new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('data');
@@ -65,6 +65,6 @@ export function browserStore(name = 'kala-demo-v2'): Store {
   };
   return {
     load: () => run('readonly', (s) => s.get('all')).then((d) => (d as Data) ?? null, () => null),
-    save: (d) => run('readwrite', (s) => s.put(d, 'all')).then(() => {}, () => console.warn('KALA demo: this browser would not save the change.')),
+    save: (d) => run('readwrite', (s) => s.put(d, 'all')).then(() => {}, () => console.warn('ARTANG demo: this browser would not save the change.')),
   };
 }

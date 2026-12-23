@@ -13,7 +13,7 @@ const EXTENSION: Record<string, string> = {
 };
 interface Failure { message: string; code?: string; hint?: string | null; status?: number }
 
-/** Turns a database error into one people can read. KALA's own rules carry a "kala:" hint. */
+/** Turns a database error into one people can read. ARTANG's own rules carry a "kala:" hint. */
 function readable(e: Failure): Error {
   if (e.hint?.startsWith('kala:')) return new KalaError(e.hint.slice(5) as ErrorCode, e.message);
   if (e.code === '42501') return new KalaError('not_allowed', 'You can’t do that. If you were signed out, sign in and try again.');

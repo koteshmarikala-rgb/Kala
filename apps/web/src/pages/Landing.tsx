@@ -19,7 +19,7 @@ export function Landing() {
             <h1 className="max-w-[11ch] text-[clamp(2.55rem,11vw,3.5rem)] leading-[1.02] font-semibold tracking-[-0.055em] sm:text-[60px]">A theatre for creativity.</h1>
             <p className="mt-5 max-w-lg text-xl leading-[1.55] text-green-soft">A shared stage for universities, creative communities and collectives. Create, interpret, collaborate — or simply enjoy the show.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink to="/signin" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">Join KALA</ButtonLink>
+              <ButtonLink to="/signin" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">Join ARTANG</ButtonLink>
               <ButtonLink to="/theatres" look="bare" className="border border-white/50 !text-white hover:!bg-white/10">See the theatres</ButtonLink>
               {demo && <Button look="bare" className="border border-white/50 !text-white hover:!bg-white/10" onClick={() => act(() => demo!.actAs('ananya'), 'You are now Ananya, a sample photographer.')}>Look around as Ananya</Button>}
             </div>
@@ -39,7 +39,7 @@ export function Landing() {
       </section>
       <section className="bg-terracotta">
         <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-14 sm:px-6 md:grid-cols-3">
-          {[['Your work stays yours', 'KALA never trains AI on it and never sells your data. Delete it whenever you like.'], ['Taste, not follower counts', 'Popularity never decides who you’re shown. Shared interests and collections do.'], ['Real people moderate', 'Every report is read by a person who follows written rules.']].map(([t, b]) => <div key={t}><h2 className="text-2xl font-semibold">{t}</h2><p className="mt-2 text-lg">{b}</p></div>)}
+          {[['Your work stays yours', 'ARTANG never trains AI on it and never sells your data. Delete it whenever you like.'], ['Taste, not follower counts', 'Popularity never decides who you’re shown. Shared interests and collections do.'], ['Real people moderate', 'Every report is read by a person who follows written rules.']].map(([t, b]) => <div key={t}><h2 className="text-2xl font-semibold">{t}</h2><p className="mt-2 text-lg">{b}</p></div>)}
         </div>
       </section>
     </>

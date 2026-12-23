@@ -80,7 +80,7 @@ export function scoreWork(me: Taste, work: Work, ctx: {
     [ctx.relationship === 'connected' ? W.relationship : ctx.relationship ? W.relationship * 0.75 : 0,
       ctx.relationship === 'connected' ? `You’re connected with ${ctx.ownerName}` : `You follow ${ctx.ownerName}`],
     [W.engagement * Math.min(1, ctx.recentEngagement / 6), 'People are collecting this now'],
-    [W.freshness * Math.exp(-(ctx.now - Date.parse(work.createdAt)) / (14 * DAY)), 'New on KALA'],
+    [W.freshness * Math.exp(-(ctx.now - Date.parse(work.createdAt)) / (14 * DAY)), 'New on ARTANG'],
     [sameCity(me.profile.city, ctx.ownerCity) ? W.location : 0, `Made in ${ctx.ownerCity}`],
   ];
   const best = parts.reduce((a, b) => (b[0] > a[0] ? b : a));

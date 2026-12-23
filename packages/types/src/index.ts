@@ -99,7 +99,7 @@ export interface Work {
   theatreId: string | null;
   /** Only members of its theatre can see it. */
   membersOnly: boolean;
-  /** Chosen by the theatre's directors, or by KALA from one of its own challenges. */
+  /** Chosen by the theatre's directors, or by ARTANG from one of its own challenges. */
   picked: boolean;
   /** The other person's work that this one answers. */
   interpretsId: string | null;
@@ -221,7 +221,7 @@ export interface Challenge {
   disciplines: Discipline[];
   startsAt: string;
   endsAt: string;
-  /** Null when it's for everyone on KALA. */
+  /** Null when it's for everyone on ARTANG. */
   theatreId: string | null;
   /** Lets people outside a public theatre take part. */
   openToAll: boolean;

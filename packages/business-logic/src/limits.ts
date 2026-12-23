@@ -29,7 +29,7 @@ export function mediaKindOf(mime: string): FileKind | null {
 /** Throws when a file can't be published. `seconds` is only needed for video. */
 export function checkFile(file: { type: string; size: number }, seconds = 0): FileKind {
   const kind = mediaKindOf(file.type);
-  if (!kind) throw new KalaError('invalid', 'KALA accepts JPG, PNG, WebP or GIF images, MP3, WAV or M4A audio, and MP4 or WebM video.');
+  if (!kind) throw new KalaError('invalid', 'ARTANG accepts JPG, PNG, WebP or GIF images, MP3, WAV or M4A audio, and MP4 or WebM video.');
   const max = { image: LIMITS.imageBytes, audio: LIMITS.audioBytes, video: LIMITS.videoBytes }[kind];
   if (file.size > max) throw new KalaError('invalid', `That ${kind} is ${(file.size / MB).toFixed(0)} MB. The limit is ${max / MB} MB.`);
   if (kind === 'video' && seconds > LIMITS.videoSeconds + 0.5)

@@ -25,7 +25,7 @@ dialog::backdrop { background: rgb(32 32 31 / 0.5); }
 /* Anything on the wall that opens something lifts a little under the pointer. */
 a.hang, article.hang { transition: transform 0.22s ease, box-shadow 0.22s ease; }
 @media (hover: hover) { a.hang:hover, article.hang:hover { box-shadow: 0 1px 1px rgb(40 34 24 / 0.1), 0 18px 42px rgb(32 32 31 / 0.2); } }
-/* The landing page's stage: KALA green with a warm light from the upper right. */
+/* The landing page's stage: ARTANG green with a warm light from the upper right. */
 @utility stage-light { background-image: radial-gradient(ellipse at 82% 18%, rgb(232 196 106 / 0.18), transparent 34%), linear-gradient(125deg, var(--color-green-deep), var(--color-green) 58%, #3b6857); }
 
 @media (max-width: 639px) {

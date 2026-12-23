@@ -60,11 +60,11 @@ function Detail({ c, admin }: { c: ChallengeDetail; admin: boolean }) {
           {admin && <><IconButton label="Edit challenge" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Delete challenge" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>}
         </div>
       </header>
-      <Section title={`Picked by ${c.theatre?.name ?? 'KALA'}`} show={picks.length}><Wall works={picks} below={pick} /></Section>
+      <Section title={`Picked by ${c.theatre?.name ?? 'ARTANG'}`} show={picks.length}><Wall works={picks} below={pick} /></Section>
       <Section title={picks.length ? 'Everyone else’s answers' : plural(c.entryCount, 'answer so far', 'answers so far')} show={rest.length}><Wall works={rest} below={pick} wide /></Section>
       {!c.works.length && <Empty title={running ? 'Be the first to answer' : 'Nothing here yet'}>{running && 'A photo, a sketch, a tune, a few lines. It doesn’t have to be finished.'}</Empty>}
       {open === 'edit' && <Dialog title="Edit challenge" onClose={() => setOpen(null)}><ChallengeForm initial={c} theatre={c.theatre} submit="Save changes" onSubmit={async (f) => { if (await act(async () => { await api.updateChallenge(c.id, f); return true; }, 'Saved.')) setOpen(null); }} /></Dialog>}
-      {open === 'delete' && <Confirm title="Delete this challenge?" action="Delete" onClose={() => setOpen(null)} onYes={async () => { navigate('/challenges', { replace: true }); await act(() => api.deleteChallenge(c.id), 'Deleted.'); }}>The works people made for it stay on KALA, but they’re no longer gathered here. This can’t be undone.</Confirm>}
+      {open === 'delete' && <Confirm title="Delete this challenge?" action="Delete" onClose={() => setOpen(null)} onYes={async () => { navigate('/challenges', { replace: true }); await act(() => api.deleteChallenge(c.id), 'Deleted.'); }}>The works people made for it stay on ARTANG, but they’re no longer gathered here. This can’t be undone.</Confirm>}
     </>
   );
 }

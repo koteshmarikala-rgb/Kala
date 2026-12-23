@@ -74,7 +74,7 @@ export function useShare() {
     if (isSingleFile) return say('Links can be shared in the live app, not in this demo.');
     const url = window.location.origin + path;
     if (typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
-      try { await navigator.share({ title: `${title} on KALA`, url }); track('share_link', { what, method: 'share' }); } catch { /* closed without sharing */ }
+      try { await navigator.share({ title: `${title} on ARTANG`, url }); track('share_link', { what, method: 'share' }); } catch { /* closed without sharing */ }
       return;
     }
     try { await navigator.clipboard.writeText(url); track('share_link', { what, method: 'copy' }); say('Link copied.'); } catch { say(`Copy this link: ${url}`); }

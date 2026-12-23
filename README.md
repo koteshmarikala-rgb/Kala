@@ -1,8 +1,8 @@
-# KALA
+# ARTANG
 
 A theatre for creativity, where everyone can take the stage or enjoy the show. People gather in **theatres** (a university, a company, a city, a group), share work on their stages, take on **challenges**, answer each other's work with **interpretations**, and rank what they love in **collections**.
 
-This repository holds the shared code for KALA on web, Android and iOS. The web app runs in two ways: as a **demo** with sample people, kept in your own browser, or connected to a **Supabase** database with real accounts.
+This repository holds the shared code for ARTANG on web, Android and iOS. The web app runs in two ways: as a **demo** with sample people, kept in your own browser, or connected to a **Supabase** database with real accounts.
 
 ## Run it
 
@@ -34,7 +34,7 @@ pnpm test:database   # privacy rules, against the local copy
 
 ## The demo
 
-Use **Switch person** at the top of the demo to act as any sample person, including the moderator (KALA team).
+Use **Switch person** at the top of the demo to act as any sample person, including the moderator (ARTANG team).
 
 ## Layout
 
@@ -46,7 +46,7 @@ Use **Switch person** at the top of the demo to act as any sample person, includ
 | `packages/business-logic` | Limits, matching and feed ranking, notification grouping |
 | `packages/api-client` | `KalaApi`, the one interface screens talk to, with its Supabase and demo implementations |
 | `supabase` | Database tables, privacy rules and matching, as migrations |
-| `packages/design-tokens` | KALA's colours and typeface |
+| `packages/design-tokens` | ARTANG's colours and typeface |
 | `packages/analytics` | The list of event names |
 
 Screens only use `KalaApi` (`packages/api-client/src/contract.ts`). Without the two settings above, `apps/web/src/lib/api.tsx` chooses the demo. In the demo, privacy rules run in the browser. In Supabase, row-level security in the database enforces them.
@@ -59,7 +59,7 @@ Matching is computed in the database for Supabase, and in `packages/business-log
 - Android and iOS apps (`apps/mobile`)
 - Shared projects, events and exhibitions in theatres (phases 3 to 5 of the theatre plan)
 - Counting visits, so that return rates can be measured
-- KALA Daily and Feedback
+- ARTANG Daily and Feedback
 - Email and push notifications, account suspension and appeals
 - A log of which recommendations were shown, for tuning
 - In ranking: reserved places for emerging artists and cross-discipline matches

@@ -18,7 +18,7 @@ export function Collections() {
   const q = useQuery({ queryKey: ['my-collections', me?.id], queryFn: () => api.myCollections() });
   return (
     <Page>
-      <div className="flex flex-wrap items-start justify-between gap-x-6"><Title sub="Rank what you love. Your order is what KALA learns from.">Your collections</Title><Button className="mb-7" onClick={() => setCreating(true)}><Plus size={19} />New collection</Button></div>
+      <div className="flex flex-wrap items-start justify-between gap-x-6"><Title sub="Rank what you love. Your order is what ARTANG learns from.">Your collections</Title><Button className="mb-7" onClick={() => setCreating(true)}><Plus size={19} />New collection</Button></div>
       <Load q={q}>{(cs) => cs.length ? <div className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{cs.map((c) => <CollectionTile key={c.id} c={c} showOwner={false} />)}</div>
         : <Empty title="Make your first collection">Find a few works you love, then put them in order.<div className="mt-4"><ButtonLink to="/discover?tab=works">Browse artworks</ButtonLink></div></Empty>}</Load>
       {creating && <Dialog title="New collection" onClose={() => setCreating(false)}><CollectionForm submit="Create collection" onSubmit={async (f) => { const id = await act(() => api.createCollection(f)); if (id) { track('collection_create', { source: 'page' }); navigate(`/c/${id}`); } }} /></Dialog>}
@@ -45,13 +45,13 @@ function Detail({ c, mine, admin, visitor }: { c: CollectionDetail; mine: boolea
   };
   return (
     <>
-      {visitor && <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green p-6 text-white"><p className="text-lg">Collect works like these and meet the people who made them.</p><ButtonLink to="/signin" className="!bg-marigold !text-ink">Join KALA</ButtonLink></div>}
+      {visitor && <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green p-6 text-white"><p className="text-lg">Collect works like these and meet the people who made them.</p><ButtonLink to="/signin" className="!bg-marigold !text-ink">Join ARTANG</ButtonLink></div>}
       <header className="mb-8">
         <h1 className="text-[34px] leading-[1.08] font-semibold break-words sm:text-[46px]">{c.title}</h1>
         {c.description && <p className="mt-3 max-w-2xl text-lg text-muted">{c.description}</p>}
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
           <Link to={`/u/${c.owner.username}`} className="flex items-center gap-2.5 font-medium"><Avatar person={c.owner} size={36} />{c.owner.displayName}</Link>
-          <span className="flex items-center gap-1.5 text-muted">{!c.isPublic && <Lock size={16} />}{plural(c.count, 'work')}{!c.isPublic && ', private'}{c.featured && ', featured by KALA'}</span>
+          <span className="flex items-center gap-1.5 text-muted">{!c.isPublic && <Lock size={16} />}{plural(c.count, 'work')}{!c.isPublic && ', private'}{c.featured && ', featured by ARTANG'}</span>
           <span className="flex flex-wrap items-center gap-1">
             {c.isPublic && <Button look="quiet" onClick={() => share('collection', `/c/${c.id}`, c.title)}><Link2 size={18} />Share</Button>}
             {mine && <><IconButton label="Edit collection" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Delete collection" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>}
@@ -67,7 +67,7 @@ function Detail({ c, mine, admin, visitor }: { c: CollectionDetail; mine: boolea
         </SortableContext>
       </DndContext>
       {open === 'edit' && <Dialog title="Edit collection" onClose={() => setOpen(null)}><CollectionForm initial={c} submit="Save changes" onSubmit={async (f) => { if (await act(async () => { await api.updateCollection(c.id, f); return true; }, 'Saved.')) setOpen(null); }} /></Dialog>}
-      {open === 'delete' && <Confirm title="Delete this collection?" action="Delete" onClose={() => setOpen(null)} onYes={async () => { navigate('/collections', { replace: true }); await act(() => api.deleteCollection(c.id), 'Deleted.'); }}>The works in it stay on KALA. Only your list is removed.</Confirm>}
+      {open === 'delete' && <Confirm title="Delete this collection?" action="Delete" onClose={() => setOpen(null)} onYes={async () => { navigate('/collections', { replace: true }); await act(() => api.deleteCollection(c.id), 'Deleted.'); }}>The works in it stay on ARTANG. Only your list is removed.</Confirm>}
     </>
   );
 }

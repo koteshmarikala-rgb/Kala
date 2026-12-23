@@ -24,7 +24,7 @@ function Detail({ w }: { w: WorkDetail }) {
   const close = () => setOpen(null), mine = w.ownerId === me?.id;
   return (
     <>
-      {w.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">Moderators have hidden this work. Only its artist and KALA moderators can see it.</p>}
+      {w.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">Moderators have hidden this work. Only its artist and ARTANG moderators can see it.</p>}
       <div className="grid items-start gap-8 lg:grid-cols-[1.6fr_1fr] lg:gap-12">
         <div className="lg:sticky lg:top-24">
           {w.mediaKind === 'video' ? <video src={w.mediaUrl!} poster={w.thumbUrl ?? undefined} controls playsInline className="hang max-h-[80dvh] w-full rounded-[4px] bg-ink" />
@@ -63,7 +63,7 @@ function Detail({ w }: { w: WorkDetail }) {
       {open === 'collect' && <CollectSheet work={w} onClose={close} />}
       {open === 'report' && <ReportDialog type="work" id={w.id} what="this work" onClose={close} />}
       {open === 'edit' && <EditWork w={w} onClose={close} />}
-      {open === 'delete' && <Confirm title="Delete this work?" action="Delete" onClose={close} onYes={async () => { const to = `/u/${w.owner.username}`; navigate(to, { replace: true }); await act(() => api.deleteWork(w.id), 'Deleted.'); }}>It will disappear from KALA and from every collection it’s in. Interpretations of it stay, without the link. This can’t be undone.</Confirm>}
+      {open === 'delete' && <Confirm title="Delete this work?" action="Delete" onClose={close} onYes={async () => { const to = `/u/${w.owner.username}`; navigate(to, { replace: true }); await act(() => api.deleteWork(w.id), 'Deleted.'); }}>It will disappear from ARTANG and from every collection it’s in. Interpretations of it stay, without the link. This can’t be undone.</Confirm>}
     </>
   );
 }

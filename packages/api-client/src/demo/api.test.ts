@@ -91,7 +91,7 @@ it('saves collection order and closes the gap when a work is deleted', async () 
 it('hides reported work from everyone but its artist, and tells both people', async () => {
   await as('arjun');
   expect(await code(api.reports())).toBe('not_allowed');
-  await as('kala_team');
+  await as('artang_team');
   const [first, second] = await api.reports();
   expect([first!.severity, second!.overdue]).toEqual(['high', true]);
   await api.resolveReport(first!.id, 'hide');

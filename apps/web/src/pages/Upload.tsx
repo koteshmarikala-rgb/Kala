@@ -98,7 +98,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
       <div className="space-y-5">
         <WorkInputs draft={draft} set={set} only={only} />
         {challenge ? challenge.theatre && <p className="text-muted">Shown in {challenge.theatre.name}, to {theatreAudience(all?.find((t) => t.id === challenge.theatreId))}.</p> : mine.length > 0 && <div>
-          <Field label="Where should it be shown?" hint={theatre?.visibility === 'members' ? 'Only members of this theatre will see it.' : theatre ? undefined : 'Shown on your profile and across KALA.'}>{(fid) => <select id={fid} className="field" value={theatre?.id ?? ''} onChange={(e) => { setWhere(e.target.value); setMembersOnly(false); }}><option value="">All of KALA</option>{mine.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field>
+          <Field label="Where should it be shown?" hint={theatre?.visibility === 'members' ? 'Only members of this theatre will see it.' : theatre ? undefined : 'Shown on your profile and across ARTANG.'}>{(fid) => <select id={fid} className="field" value={theatre?.id ?? ''} onChange={(e) => { setWhere(e.target.value); setMembersOnly(false); }}><option value="">All of ARTANG</option>{mine.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field>
           {theatre?.visibility === 'public' && <Check checked={membersOnly} onChange={setMembersOnly}>Only members of {theatre.name} can see this</Check>}
         </div>}
         <Check checked={own} onChange={setOwn}>I made this work, or I have the right to share it.</Check>

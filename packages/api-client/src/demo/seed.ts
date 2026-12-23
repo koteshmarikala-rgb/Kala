@@ -101,7 +101,7 @@ export function seed(now: number): Data {
     me: null,
     profiles: [
       ...PEOPLE.map(([id, name, role, city, disciplines, interests, bio, isFounding = false]) => profile(id, name, { role, city, disciplines, interests, bio, isFounding })),
-      profile('kala_team', 'KALA team', { role: 'organisation', isAdmin: true, bio: 'Curation and moderation.', disciplines: ['Painting and drawing'] }),
+      profile('artang_team', 'ARTANG team', { role: 'organisation', isAdmin: true, bio: 'Curation and moderation.', disciplines: ['Painting and drawing'] }),
     ],
     works,
     challenges: [

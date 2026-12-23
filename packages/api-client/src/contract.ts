@@ -19,7 +19,7 @@ export interface NewWork extends NewWorkFields {
 export interface Search { q?: string; discipline?: string; city?: string }
 
 /**
- * Everything a KALA client can ask of the backend. Web and mobile code depend on this
+ * Everything an ARTANG client can ask of the backend. Web and mobile code depend on this
  * and nothing else. There are two implementations: Supabase, and a demo
  * that keeps its data in the browser.
  * The caller's identity always comes from the session, never from an argument.
@@ -61,10 +61,10 @@ export interface KalaApi {
   /** Open ones first. Visitors can see these too. */
   challenges(): Promise<ChallengeCard[]>;
   challenge(id: string): Promise<ChallengeDetail>;
-  /** Without a theatre it's for everyone on KALA, and only moderators can add it. Directors add their theatre's. */
+  /** Without a theatre it's for everyone on ARTANG, and only moderators can add it. Directors add their theatre's. */
   createChallenge(f: ChallengeFields, theatreId?: string): Promise<string>;
   updateChallenge(id: string, f: ChallengeFields): Promise<void>;
-  /** The works made for it stay on KALA. */
+  /** The works made for it stay on ARTANG. */
   deleteChallenge(id: string): Promise<void>;
   setPicked(workId: string, picked: boolean): Promise<void>;
 
@@ -73,9 +73,9 @@ export interface KalaApi {
   theatre(id: string): Promise<TheatreDetail>;
   /** Any member can open one, and becomes its first director. */
   createTheatre(f: TheatreFields): Promise<string>;
-  /** For its directors and KALA moderators. Closing it to outsiders makes the work already in it members-only. */
+  /** For its directors and ARTANG moderators. Closing it to outsiders makes the work already in it members-only. */
   updateTheatre(id: string, f: TheatreFields): Promise<void>;
-  /** Its challenges go with it. Works stay on KALA; members-only ones are then visible to their owner alone. */
+  /** Its challenges go with it. Works stay on ARTANG; members-only ones are then visible to their owner alone. */
   deleteTheatre(id: string): Promise<void>;
   joinTheatre(id: string, inviteCode?: string): Promise<void>;
   leaveTheatre(id: string): Promise<void>;

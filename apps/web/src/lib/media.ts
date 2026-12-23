@@ -26,7 +26,7 @@ const event = (el: HTMLMediaElement, name: string) => new Promise<void>((ok, no)
   el.addEventListener('error', () => { clearTimeout(timer); no(unreadable()); }, { once: true });
 });
 
-/** Checks a chosen file against KALA's limits and makes its preview. */
+/** Checks a chosen file against ARTANG's limits and makes its preview. */
 export async function prepare(file: File): Promise<Prepared> {
   const kind = checkFile(file);
   if (kind === 'audio') return { file, kind, thumb: null, width: 800, height: 800, previewUrl: URL.createObjectURL(file) };

@@ -20,7 +20,7 @@ export const profileFields = z.object({
 export const onboarding = profileFields.omit({ link: true }).extend({
   username,
   role: z.enum(Object.keys(ROLES) as [Role, ...Role[]]),
-  adult: z.literal(true, { error: 'KALA is for people aged 18 and over.' }),
+  adult: z.literal(true, { error: 'ARTANG is for people aged 18 and over.' }),
   terms: z.literal(true, { error: 'Please accept the Terms and Community Guidelines.' }),
 });
 export type OnboardingInput = z.input<typeof onboarding>;

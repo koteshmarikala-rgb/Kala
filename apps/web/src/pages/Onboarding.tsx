@@ -58,13 +58,13 @@ function Steps({ who, onDone }: { who: string; onDone: () => void }) {
 
   return (
     <Page narrow>
-      <div role="progressbar" aria-label="Joining KALA" aria-valuemin={1} aria-valuemax={5} aria-valuenow={f.step + 1} className="mb-8 flex gap-1.5">{[0, 1, 2, 3, 4].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= f.step ? 'bg-green' : 'bg-line'}`} />)}</div>
+      <div role="progressbar" aria-label="Joining ARTANG" aria-valuemin={1} aria-valuemax={5} aria-valuenow={f.step + 1} className="mb-8 flex gap-1.5">{[0, 1, 2, 3, 4].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= f.step ? 'bg-green' : 'bg-line'}`} />)}</div>
       {f.step === 0 && <>
-        <Title>What brings you to KALA?</Title>
-        <div className="grid gap-3" role="radiogroup" aria-label="What brings you to KALA?">{(Object.keys(BLURB) as Role[]).map((r) => <button key={r} type="button" role="radio" aria-checked={f.role === r} onClick={() => set({ role: r })} className={`rounded-2xl border p-5 text-left ${f.role === r ? 'border-green bg-green text-white' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}><span className="block text-xl font-semibold">{ROLES[r]}</span><span className={f.role === r ? 'text-green-soft' : 'text-muted'}>{BLURB[r]}</span></button>)}</div>
+        <Title>What brings you to ARTANG?</Title>
+        <div className="grid gap-3" role="radiogroup" aria-label="What brings you to ARTANG?">{(Object.keys(BLURB) as Role[]).map((r) => <button key={r} type="button" role="radio" aria-checked={f.role === r} onClick={() => set({ role: r })} className={`rounded-2xl border p-5 text-left ${f.role === r ? 'border-green bg-green text-white' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}><span className="block text-xl font-semibold">{ROLES[r]}</span><span className={f.role === r ? 'text-green-soft' : 'text-muted'}>{BLURB[r]}</span></button>)}</div>
       </>}
       {f.step === 1 && <><Title sub="Choose at least one. They can be things you make or things you love.">Which art forms are yours?</Title><div className="flex flex-wrap gap-2.5">{DISCIPLINES.map((d) => <Chip key={d} on={f.disciplines.includes(d)} onClick={() => set({ disciplines: flip(f.disciplines, d) })}>{d}</Chip>)}</div></>}
-      {f.step === 2 && <><Title sub={`Choose at least 5. This is how KALA makes your first introductions. ${f.interests.length} chosen.`}>What do you keep coming back to?</Title><div className="flex flex-wrap gap-2.5">{INTERESTS.map((d) => <Chip key={d} on={f.interests.includes(d)} onClick={() => set({ interests: flip(f.interests, d) })}>{d}</Chip>)}</div></>}
+      {f.step === 2 && <><Title sub={`Choose at least 5. This is how ARTANG makes your first introductions. ${f.interests.length} chosen.`}>What do you keep coming back to?</Title><div className="flex flex-wrap gap-2.5">{INTERESTS.map((d) => <Chip key={d} on={f.interests.includes(d)} onClick={() => set({ interests: flip(f.interests, d) })}>{d}</Chip>)}</div></>}
       {f.step === 3 && <><Title>How should people know you?</Title><div className="space-y-5">
         <Field label="Name">{(id) => <input id={id} className="field" autoComplete="name" maxLength={60} value={f.displayName} onChange={(e) => set({ displayName: e.target.value })} />}</Field>
         <Field label="Username" hint={<span aria-live="polite" className={wellFormed && free === false ? 'text-danger' : free && wellFormed ? 'text-green' : ''}>{nameHint}</span>}>{(id) => <input id={id} className="field" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={20} value={f.username} onChange={(e) => set({ username: e.target.value.toLowerCase().trim() })} />}</Field>
@@ -78,7 +78,7 @@ function Steps({ who, onDone }: { who: string; onDone: () => void }) {
       </div></>}
       <div className="mt-10 flex justify-between">
         {f.step ? <Button look="bare" onClick={() => set({ step: f.step - 1 })}>Back</Button> : <span />}
-        <Button disabled={!ready} onClick={() => (f.step === 4 ? finish() : set({ step: f.step + 1 }))}>{f.step === 4 ? 'Enter KALA' : 'Continue'}</Button>
+        <Button disabled={!ready} onClick={() => (f.step === 4 ? finish() : set({ step: f.step + 1 }))}>{f.step === 4 ? 'Enter ARTANG' : 'Continue'}</Button>
       </div>
     </Page>
   );
@@ -95,7 +95,7 @@ function MeetPeople() {
     <Page>
       <Title sub="Follow anyone who interests you, or skip this and look around first.">A few people you might get along with</Title>
       <Load q={all}>{(people) => <People people={people} />}</Load>
-      <div className="mt-8 flex justify-end"><Button onClick={() => navigate(from)}>Continue to KALA</Button></div>
+      <div className="mt-8 flex justify-end"><Button onClick={() => navigate(from)}>Continue to ARTANG</Button></div>
     </Page>
   );
 }

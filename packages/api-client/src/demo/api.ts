@@ -47,13 +47,13 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     if (!p) throw new KalaError('signed_out', 'Sign in to do that.');
     return p;
   };
-  const needAdmin = () => { const p = need(); if (!p.isAdmin) throw new KalaError('not_allowed', 'Only KALA moderators can do that.'); return p; };
+  const needAdmin = () => { const p = need(); if (!p.isAdmin) throw new KalaError('not_allowed', 'Only ARTANG moderators can do that.'); return p; };
   const blockedPair = (x: string, y: string) => d.blocks.some((b) => (b.a === x && b.b === y) || (b.a === y && b.b === x));
   const canSee = (id: string) => !d.me || !blockedPair(d.me, id);
   const person = (id: string) => d.profiles.find((p) => p.id === id);
   const seenPerson = (id: string) => { const p = person(id); if (!p || !p.onboarded || !canSee(id)) throw gone(); return p; };
   const roleIn = (theatre: string | null, who = d.me) => { const r = d.members.find((m) => m.b === theatre && m.a === who)?.role; return r === 'removed' ? null : r ?? null; };
-  /** Moderators run KALA's own challenges, and can step in at any theatre. */
+  /** Moderators run ARTANG's own challenges, and can step in at any theatre. */
   const directs = (theatre: string | null) => !!meRow()?.isAdmin || roleIn(theatre) === 'director';
   const canWatch = (id: string | null) => { const t = d.theatres.find((x) => x.id === id); return !id || directs(id) || (!!t && !t.hidden && (t.visibility === 'public' || !!roleIn(id))); };
   const forMe = (w: WorkRow) => w.ownerId === d.me || !!meRow()?.isAdmin || (canSee(w.ownerId) && (w.membersOnly ? !!roleIn(w.theatreId) : canWatch(w.theatreId)));
@@ -100,7 +100,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     return { ...c, owner: toProfile(person(c.ownerId)!), count: inside.length, covers: inside.map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3), ...extra };
   };
   const seenTheatre = (id: string) => { const t = d.theatres.find((x) => x.id === id); if (!t || (t.hidden && !directs(id))) throw new KalaError('not_available', 'This theatre isn’t available.'); return t; };
-  const runs = (theatre: string | null) => { need(); if (!directs(theatre)) throw new KalaError('not_allowed', theatre ? 'Only a director can do that.' : 'Only KALA moderators can do that.'); };
+  const runs = (theatre: string | null) => { need(); if (!directs(theatre)) throw new KalaError('not_allowed', theatre ? 'Only a director can do that.' : 'Only ARTANG moderators can do that.'); };
   const theatreRef = (id: string | null) => d.theatres.filter((t) => t.id === id && (!t.hidden || directs(id))).map((t) => ({ id: t.id, name: t.name }))[0] ?? null;
   const toTheatre = (t: Data['theatres'][number]): TheatreCard => {
     const role = roleIn(t.id);
@@ -199,7 +199,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const inside = worksIn(c.id);
       const common = taste ? inside.filter((w) => taste.collected.has(w.id)).length : 0;
       const tags = taste ? inside.filter((w) => w.tags.some((t) => taste.tags.has(t) || taste.profile.interests.some((i) => i.toLowerCase() === t))).length : 0;
-      const reason = common ? `${common} ${common === 1 ? 'work' : 'works'} in common with yours` : tags ? 'Close to what you love' : c.featured ? 'Featured by KALA' : undefined;
+      const reason = common ? `${common} ${common === 1 ? 'work' : 'works'} in common with yours` : tags ? 'Close to what you love' : c.featured ? 'Featured by ARTANG' : undefined;
       return { score: common * 3 + tags / Math.max(1, inside.length) + (c.featured ? 0.5 : 0), card: toCollection(c, { reason }) };
     }).sort(by((x) => x.score)).map((x) => x.card);
   };
@@ -489,7 +489,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       if (!w.theatreId && !w.challengeId) throw new KalaError('not_allowed', 'Only works in a theatre or a challenge can be picked.');
       if (w.picked === on) return;
       w.picked = on;
-      if (on) notify(w.ownerId, 'picked', { system: true, workId: id, text: d.theatres.find((t) => t.id === w.theatreId)?.name ?? 'KALA' });
+      if (on) notify(w.ownerId, 'picked', { system: true, workId: id, text: d.theatres.find((t) => t.id === w.theatreId)?.name ?? 'ARTANG' });
       else d.notifications = d.notifications.filter((n) => !(n.kind === 'picked' && n.workId === id));
     }),
     setFounding: write((id: string, on: boolean) => { needAdmin(); seenPerson(id).isFounding = on; }),
@@ -576,7 +576,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     setBlocked: write((id: string, on: boolean) => {
       const me = need().id;
       if (id === me) throw new KalaError('not_allowed', 'You can’t block yourself.');
-      if (person(id)?.isAdmin) throw new KalaError('not_allowed', 'KALA team accounts can’t be blocked.');
+      if (person(id)?.isAdmin) throw new KalaError('not_allowed', 'ARTANG team accounts can’t be blocked.');
       d.blocks = toggle(d.blocks, id, on);
       if (!on) return;
       const pair = (x: string, y: string) => (x === me && y === id) || (x === id && y === me);

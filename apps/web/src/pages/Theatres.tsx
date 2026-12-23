@@ -66,7 +66,7 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
   const pick = t.canManage ? (w: WorkCard) => <Button look={w.picked ? 'quiet' : 'soft'} className="mt-2" aria-label={`${w.picked ? 'Unpick' : 'Pick'} ${w.title}`} onClick={() => act(() => api.setPicked(w.id, !w.picked), w.picked ? 'No longer centre stage.' : `On centre stage. ${w.owner.displayName} is told.`)}><Star size={18} />{w.picked ? 'Take off centre stage' : 'Put centre stage'}</Button> : undefined;
   return (
     <>
-      {t.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">KALA has hidden this theatre. Only its directors and KALA moderators can see it.</p>}
+      {t.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">ARTANG has hidden this theatre. Only its directors and ARTANG moderators can see it.</p>}
       <header className={`mb-14 grid items-center gap-8 rounded-2xl bg-ink p-6 text-white sm:p-10 ${centre.length ? 'lg:grid-cols-[1fr_1.1fr]' : ''}`}>
         <div>
           <p className="flex flex-wrap items-center gap-x-3 text-white/75">{place(t)}{t.visibility === 'members' && <span className="inline-flex items-center gap-1.5"><Lock size={15} />Members only</span>}</p>
@@ -81,7 +81,7 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
             {t.canManage && <><IconButton label="Edit theatre" className="hover:!bg-white/10" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Close theatre" className="hover:!bg-white/10" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>}
             {t.role !== 'director' && <IconButton label="Report theatre" className="hover:!bg-white/10" onClick={() => gate(() => setOpen('report'))}><Flag size={20} /></IconButton>}
           </div>
-          {canJoin && <p className="mt-4 max-w-xl text-white/75">Come to perform or to watch. Members can see who else belongs{t.visibility === 'public' && ', and so can anyone signed in to KALA'}. You can leave at any time.</p>}
+          {canJoin && <p className="mt-4 max-w-xl text-white/75">Come to perform or to watch. Members can see who else belongs{t.visibility === 'public' && ', and so can anyone signed in to ARTANG'}. You can leave at any time.</p>}
           {!t.role && !canJoin && <p className="mt-4 max-w-xl text-white/75">To join, ask a member for the invite link.</p>}
         </div>
         {centre.length > 0 && <div>
@@ -116,7 +116,7 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
       {open === 'edit' && <Dialog title="Edit theatre" onClose={close}><TheatreForm initial={t} submit="Save changes" onSubmit={async (f) => { if (await act(async () => { await api.updateTheatre(t.id, f); return true; }, 'Saved.')) close(); }} /></Dialog>}
       {open === 'report' && <ReportDialog type="theatre" id={t.id} what={t.name} onClose={close} />}
       {open === 'leave' && <Confirm title={`Leave ${t.name}?`} action="Leave" onClose={close} onYes={async () => { close(); await act(() => api.leaveTheatre(t.id), 'You’ve left.'); }}>Work you shared here stays here. To take it away, delete it first.{t.needsInvite && ' You’ll need an invite link to come back.'}</Confirm>}
-      {open === 'delete' && <Confirm title="Close this theatre for good?" action="Close it" onClose={close} onYes={async () => { navigate('/theatres', { replace: true }); await act(() => api.deleteTheatre(t.id), 'Closed.'); }}>Its challenges are deleted with it. Public works stay on KALA, and members-only works become visible to their owner alone. This can’t be undone.</Confirm>}
+      {open === 'delete' && <Confirm title="Close this theatre for good?" action="Close it" onClose={close} onYes={async () => { navigate('/theatres', { replace: true }); await act(() => api.deleteTheatre(t.id), 'Closed.'); }}>Its challenges are deleted with it. Public works stay on ARTANG, and members-only works become visible to their owner alone. This can’t be undone.</Confirm>}
     </>
   );
 }

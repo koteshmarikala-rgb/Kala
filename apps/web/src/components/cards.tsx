@@ -29,7 +29,7 @@ export function LikeButton({ work }: { work: WorkCard }) {
   );
 }
 
-export const Picked = ({ work }: { work: WorkCard }) => <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-marigold px-2.5 py-0.5 text-sm font-medium whitespace-nowrap"><Star size={14} className="shrink-0" /><span className="truncate">Picked by {work.theatre?.name ?? 'KALA'}</span></span>;
+export const Picked = ({ work }: { work: WorkCard }) => <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-marigold px-2.5 py-0.5 text-sm font-medium whitespace-nowrap"><Star size={14} className="shrink-0" /><span className="truncate">Picked by {work.theatre?.name ?? 'ARTANG'}</span></span>;
 
 export function WorkTile({ work, below }: { work: WorkCard; below?: (w: WorkCard) => ReactNode }) {
   const gate = useGate();

@@ -13,7 +13,7 @@ export function CollectionForm({ initial, submit, onSubmit }: { initial?: Collec
     <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(f); }}>
       <Field label="Name">{(id) => <input id={id} className="field" autoFocus maxLength={80} placeholder="Things that sound like rain" value={f.title} onChange={(e) => set({ ...f, title: e.target.value })} />}</Field>
       <Field label="What ties it together (optional)">{(id) => <textarea id={id} className="field" rows={2} maxLength={500} value={f.description} onChange={(e) => set({ ...f, description: e.target.value })} />}</Field>
-      <Check checked={f.isPublic} onChange={(isPublic) => set({ ...f, isPublic })}>Public. Anyone with the link can see it, and it helps KALA introduce you.</Check>
+      <Check checked={f.isPublic} onChange={(isPublic) => set({ ...f, isPublic })}>Public. Anyone with the link can see it, and it helps ARTANG introduce you.</Check>
       <Button type="submit" className="w-full">{submit}</Button>
     </form>
   );
