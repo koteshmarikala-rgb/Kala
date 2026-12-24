@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Bell, Compass, House, Layers, MessageCircle, Play, Plus, ShieldCheck, Theater, UsersRound } from 'lucide-react';
 import type { DemoApi } from '@kala/api-client';
 import { api, demo, plural, useAct, useSession, useVisits } from '../lib/api';
+import { Logo } from './Logo';
 import { Avatar, Button, ButtonLink, Dialog } from './ui';
 
 const Badge = ({ n, className = '' }: { n?: number; className?: string }) => (n ? <span className={`absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[13px] font-semibold text-white ${className}`}>{n > 9 ? '9+' : n}</span> : null);
@@ -46,7 +47,7 @@ export function Shell({ embedded }: { embedded?: boolean }) {
       {demo && <DemoBar demo={demo} />}
       <header className="sticky top-0 z-30 border-b border-ink/9 bg-canvas/92 shadow-[0_4px_18px_rgb(32_32_31/0.035)] backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-2 px-4 sm:px-6">
-          <Link to="/" aria-label="KALA home" className={`mr-auto flex min-h-11 items-center text-[27px] font-bold tracking-[-0.055em] text-green ${member ? 'md:mr-6' : ''}`}>KALA</Link>
+          <Link to="/" aria-label="KALA home" className={`mr-auto flex min-h-11 shrink-0 items-center ${member ? 'md:mr-2 lg:mr-6' : ''}`}><Logo square className={`size-10 rounded-[9px] ${me?.isAdmin ? 'lg:hidden' : member ? 'min-[360px]:max-md:hidden lg:hidden' : 'hidden'}`} /><Logo className={`h-8 w-32 rounded-[7px] ${me?.isAdmin ? 'max-lg:hidden' : member ? 'max-[359px]:hidden md:max-lg:hidden' : ''}`} /></Link>
           {member ? (
             <>
               <nav aria-label="Main" className="mr-auto hidden items-center gap-1 md:flex">
@@ -61,11 +62,12 @@ export function Shell({ embedded }: { embedded?: boolean }) {
               <NavLink to="/notifications" aria-label={`Notifications, ${badges?.notifications ?? 0} new`} title="Notifications" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><Bell size={22} /><Badge n={badges?.notifications} /></NavLink>
               <Link to={mine} aria-label="Your profile" className="ml-1 shrink-0"><Avatar person={me} size={36} /></Link>
             </>
-          ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <><Link to="/watch" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Watch</Link><Link to="/theatres" className="flex min-h-11 items-center px-2 font-medium sm:px-4">Theatres</Link><ButtonLink to="/signin">Join or sign in</ButtonLink></>}
+          ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <><Link to="/watch" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Watch</Link><Link to="/theatres" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Theatres</Link><ButtonLink to="/signin">Join or sign in</ButtonLink></>}
         </div>
       </header>
       <main id="main"><Outlet /></main>
       {!writing && <footer className="border-t border-line px-4 py-8 text-center text-[15px] text-muted">
+        <Logo className="mx-auto mb-4 h-7 w-28 rounded-md" />
         <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5">{[['guidelines', 'Community Guidelines'], ['terms', 'Terms'], ['privacy', 'Privacy'], ['ai', 'AI and your work'], ['grievance', 'Raise a concern']].map(([p, l]) => <Link key={p} to={`/legal/${p}`} className="flex min-h-11 items-center hover:text-ink">{l}</Link>)}</nav>
       </footer>}
       {member && (
