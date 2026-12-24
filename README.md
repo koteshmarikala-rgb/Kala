@@ -36,11 +36,28 @@ pnpm test:database   # privacy rules, against the local copy
 
 Use **Switch person** at the top of the demo to act as any sample person, including the moderator (KALA team).
 
+## The phone apps
+
+`apps/mobile` is one Expo project that makes both the Android and the iOS app. It uses the live database, through the same `KalaApi`.
+
+```
+pnpm --filter @kala/mobile dev          # needs a development build on a phone or simulator
+pnpm --filter @kala/mobile typecheck
+pnpm --filter @kala/mobile build:demo   # a preview with sample people as one HTML file, in apps/mobile/dist-demo
+```
+
+GitHub builds both apps after each change (`.github/workflows/apps.yml`), opens them on a virtual Android phone and iPhone, and puts the installable Android file on the [app-test release](https://github.com/koteshmarikala-rgb/kala/releases/tag/app-test). That file is signed with a public test key, so it's for trying out only.
+
+Signing in: the emailed link opens `apps/web/public/open-app.html` on the website, which hands a one-time code to the app (`kala://signin`). Only the phone that asked for the link can use it.
+
+The website's screens and the app's are separate code. When one changes, change the other.
+
 ## Layout
 
 | Folder | What it holds |
 | --- | --- |
 | `apps/web` | The web app (React, Vite, Tailwind CSS) |
+| `apps/mobile` | The Android and iOS apps (Expo, React Native) |
 | `packages/types` | Data types, art forms, interests, report reasons |
 | `packages/schemas` | Validation shared by every client |
 | `packages/business-logic` | Limits, matching and feed ranking, notification grouping |
@@ -58,7 +75,8 @@ Messages can only be read through the functions in `supabase/migrations/20261223
 ## Not built yet
 
 - Sign-in with Google
-- Android and iOS apps (`apps/mobile`)
+- Push notifications, and links that open straight in the phone apps
+- The phone apps in the Play Store and App Store
 - Shared projects, events and exhibitions in theatres (phases 3 to 5 of the theatre plan)
 - Counting visits, so that return rates can be measured
 - KALA Daily and Feedback

@@ -26,7 +26,7 @@ export function ActProvider({ children }: { children: ReactNode }) {
   const say = useCallback((text: string) => {
     const t = { text };
     setToast(t);
-    setTimeout(() => setToast((now) => (now === t ? null : now)), 4500);
+    setTimeout(() => setToast((now) => (now === t ? null : now)), text.length > 60 ? 4500 : 3000);
   }, []);
   const act = useCallback<Act>(async (work, done) => {
     try {
