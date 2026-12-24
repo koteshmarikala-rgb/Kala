@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Brush, Droplet, Eye, Leaf, Lightbulb, Smile, UserPlus, type LucideIcon } from 'lucide-react';
 import { FEELINGS, type CommentView, type Feeling, type WorkDetail } from '@kala/types';
@@ -29,18 +29,18 @@ export function Feelings({ w }: { w: WorkDetail }) {
   );
 }
 
-/** Ways to begin, for people who don't know what to say. */
-export const Starters = ({ words, onPick }: { words: string[]; onPick: (w: string) => void }) => (
-  <div className="flex flex-wrap gap-2">{words.map((w) => <button key={w} type="button" onClick={() => onPick(w)} className="min-h-11 rounded-full border border-current/35 px-3.5 text-[15px] hover:border-current">{w.trim()}…</button>)}</div>
+/** Ways to begin, for people who don't know what to say. Choosing one puts the cursor after it, in the box called `box`. */
+export const Starters = ({ words, box, onPick }: { words: string[]; box: RefObject<HTMLTextAreaElement | null>; onPick: (w: string) => void }) => (
+  <div className="flex flex-wrap gap-2">{words.map((w) => <button key={w} type="button" onClick={() => { onPick(w); requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(w.length, w.length); }); }} className="min-h-11 rounded-full border border-current/35 px-3.5 text-[15px] hover:border-current">{w.trim()}…</button>)}</div>
 );
 
 /**
  * "What did you see in this?" The viewer answers before anything is given away: then their words stand beside the artist's.
  * `one` shows a view with its replies. The page passes it in, because it draws comments the same way.
  */
-export function Perception({ w, one, onAddMeaning, from = 'work' }: { w: WorkDetail; one?: (c: CommentView) => React.ReactNode; onAddMeaning?: () => void; from?: 'work' | 'home' }) {
+export function Perception({ w, one, onAddMeaning, from = 'work' }: { w: WorkDetail; one?: (c: CommentView) => ReactNode; onAddMeaning?: () => void; from?: 'work' | 'home' }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate();
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(''), box = useRef<HTMLTextAreaElement>(null);
   const others = w.viewCount - (w.myView ? 1 : 0);
 
   if (w.ownerId === me?.id) return (
@@ -59,8 +59,8 @@ export function Perception({ w, one, onAddMeaning, from = 'work' }: { w: WorkDet
       <form className="mb-6 rounded-2xl bg-ink p-5 text-white sm:p-6" onSubmit={(e) => { e.preventDefault(); gate(async () => { if (await act(async () => { await api.shareView(w.id, body); return true; })) track('view_share', { from }); }); }}>
         <h2 className="flex items-center gap-2.5 text-xl font-semibold"><Eye size={22} className="shrink-0 text-marigold" aria-hidden />What did you see in this?</h2>
         <p className="mt-1.5 text-white/75">There’s no wrong answer. {waiting ? `Say yours, and you’ll see ${waiting}.` : `${name(w)} would love to know.`}</p>
-        <textarea aria-label="What did you see in this?" className="field my-3 !text-ink" rows={3} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} />
-        {body.trim() ? <Button type="submit" className="w-full !bg-marigold !text-ink hover:!bg-[#f2d58d]">Share what I saw</Button> : <Starters words={['It reminds me of ', 'I notice ', 'It feels like ']} onPick={setBody} />}
+        <textarea ref={box} aria-label="What did you see in this?" className="field my-3 !text-ink" rows={3} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} />
+        {body.trim() ? <Button type="submit" className="w-full !bg-marigold !text-ink hover:!bg-[#f2d58d]">Share what I saw</Button> : <Starters words={['It reminds me of ', 'I notice ', 'It feels like ']} box={box} onPick={setBody} />}
       </form>
     );
   }
@@ -92,7 +92,7 @@ function Meet({ w, saw }: { w: WorkDetail; saw: string }) {
         {free && <Button onClick={() => setSaying(true)}><UserPlus size={18} />Say hello</Button>}
         {asked && <ButtonLink to="/connections">Answer</ButtonLink>}
         {!them.following && <FollowButton person={them} source="work" />}
-        <ButtonLink look="quiet" to={`/upload/interpret/${w.id}`}><Brush size={18} />Answer with your own work</ButtonLink>
+        <ButtonLink look="quiet" to={`/upload/interpret/${w.id}`}><Brush size={18} />Answer with art</ButtonLink>
         {w.theatre && <ButtonLink look="quiet" to={`/theatres/${w.theatre.id}`}>See {w.theatre.name}</ButtonLink>}
       </div>
       {saying && <ConnectDialog person={w.owner} source="view" note={helloAfter(me, w.owner, w.title, saw)} onClose={() => setSaying(false)} />}

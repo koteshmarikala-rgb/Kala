@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Brush, Flag, Image, Layers, Lock, Pencil, Share2, Trash2 } from 'lucide-react';
@@ -98,13 +98,13 @@ function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
 
 /** `starters` are ways to begin. They're gentle unless the artist asked for more. */
 function CommentBox({ workId, parentId, starters, onDone }: { workId: string; parentId?: string; starters?: string[]; onDone?: () => void }) {
-  const [body, setBody] = useState(''), { act } = useAct(), gate = useGate();
+  const [body, setBody] = useState(''), box = useRef<HTMLTextAreaElement>(null), { act } = useAct(), gate = useGate();
   return (
     <form className="my-3" onSubmit={(e) => { e.preventDefault(); gate(async () => {
       if (await act(async () => { await api.addComment(workId, body, parentId); return true; })) { track('comment', { is_reply: !!parentId }); setBody(''); onDone?.(); }
     }); }}>
-      <textarea aria-label={parentId ? 'Write a reply' : 'Write a comment'} className="field" rows={2} maxLength={1000} autoFocus={!!parentId} placeholder={parentId ? 'Write a reply' : 'Write a comment'} value={body} onChange={(e) => setBody(e.target.value)} />
-      {!body && starters && <div className="mt-2 text-muted"><Starters words={starters} onPick={setBody} /></div>}
+      <textarea ref={box} aria-label={parentId ? 'Write a reply' : 'Write a comment'} className="field" rows={2} maxLength={1000} autoFocus={!!parentId} placeholder={parentId ? 'Write a reply' : 'Write a comment'} value={body} onChange={(e) => setBody(e.target.value)} />
+      {!body && starters && <div className="mt-2 text-muted"><Starters words={starters} box={box} onPick={setBody} /></div>}
       {(body || parentId) && <div className="mt-2 flex justify-end gap-2">{onDone && <Button look="bare" onClick={onDone}>Cancel</Button>}<Button type="submit" disabled={!body.trim()}>{parentId ? 'Reply' : 'Comment'}</Button></div>}
     </form>
   );
