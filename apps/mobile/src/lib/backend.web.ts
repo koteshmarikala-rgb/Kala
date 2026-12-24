@@ -8,6 +8,7 @@ const preview = previewApi();
 export const demo: DemoApi | null = preview;
 export const api: KalaApi = preview;
 export const finishSignIn = async (_url: string): Promise<string | null> => null;
+export const newerVersion = async (): Promise<string | null> => null;
 export { sampleFace } from './faces';
 export { Guide } from './guide';
-export { moodOf, sampleEmail, SampleMap, samplePiece, samplePlaces } from './preview';
+export { sampleEmail, samplePiece } from './preview';

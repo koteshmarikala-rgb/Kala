@@ -10,8 +10,8 @@ import { Avatar, Button, Sheet } from '../components/ui';
 
 /** The preview's walk-through: two people, one theatre, from the first opening to a second visit. The real app has none of this. */
 type Walk = 'artist' | 'viewer';
-interface Trip { walk: Walk; /** Works opened, and those opened again after a night. */ opened: string[]; slept: boolean; later: string[]; answered: boolean }
-const fresh = (walk: Walk): Trip => ({ walk, opened: [], slept: false, later: [], answered: false });
+interface Trip { walk: Walk; /** Works opened, and those opened again after a night. */ opened: string[]; slept: boolean; later: string[]; answered: boolean; /** Answers the artist had sent by the first night. */ told: number }
+const fresh = (walk: Walk): Trip => ({ walk, opened: [], slept: false, later: [], answered: false, told: 0 });
 const CREDITS = (globalThis as { KALA_CREDITS?: [words: string, url: string][] }).KALA_CREDITS ?? [];
 const SAW: [by: string, feeling: 'moved' | 'create' | 'calm', text: string][] = [['kavya', 'moved', 'Two people who trust the floor less than they trust each other.'], ['arjun', 'calm', 'The quiet right after the music stops.'], ['sara', 'create', 'It feels like a secret said loudly. I want to draw it.']];
 
@@ -19,24 +19,24 @@ const SAW: [by: string, feeling: 'moved' | 'create' | 'calm', text: string][] = 
 function step(t: Trip): { n: number; text: string; night?: boolean } | null {
   const d = world.d!, me = d.me, mine = d.works.find((w) => w.ownerId === me);
   if (!d.profiles.find((p) => p.id === me)?.onboarded) return { n: 1, text: t.walk === 'artist' ? 'Join, choose “Show something I made”, and find a theatre' : 'Join, choose “Enjoy what others make”, and find a theatre' };
-  const hello = d.connections.some((c) => c.from === me) || d.members.filter((m) => m.a === me).length > 1;
   if (!mine && !t.opened.length && !d.members.some((m) => m.a === me)) return { n: 1, text: 'Find a theatre to belong to' };
   if (t.walk === 'artist') {
-    if (!mine) return { n: 2, text: 'Add your first piece' };
+    if (!mine) return { n: 2, text: 'Share your first piece. Only the piece itself is needed' };
     if (!t.answered) return { n: 2, text: 'There it is, on the canvas. Someone is looking at it…' };
-    if (!t.opened.includes(mine.id)) return { n: 3, text: 'People answered. Tap to read what they saw' };
-    if (!hello) return { n: 4, text: 'Meet people who fit, below what they saw' };
-    if (!t.slept) return { n: 5, text: 'That’s today done', night: true };
-    if (!d.messages.some((m) => m.from === me) && !d.comments.some((c) => c.authorId === me)) return { n: 5, text: 'Someone wrote to you. Answer them' };
-    return null;
+    if (!t.opened.includes(mine.id)) return { n: 3, text: 'Three people responded. Tap to read them' };
+    const told = d.comments.filter((c) => c.authorId === me && c.parentId);
+    if (!told.length) return { n: 4, text: 'Answer one of them. One tap is enough' };
+    if (!t.slept) return { n: 4, text: 'They’re told. That’s today done', night: true };
+    if (!t.later.includes(mine.id)) return { n: 5, text: 'They wrote back, and someone new came. Tap to see' };
+    return told.length > t.told ? null : { n: 5, text: 'Answer again, and it’s a conversation' };
   }
-  const said = d.comments.find((c) => c.authorId === me && c.isView)?.workId;
+  const said = d.comments.find((c) => c.authorId === me && c.isView), felt = d.likes.find((l) => l.a === me)?.b;
   if (!t.opened.length) return { n: 2, text: 'Tap a piece that catches your eye' };
-  if (!said) return { n: 3, text: 'Say what you saw in it, then read what it means to the artist' };
-  if (!d.follows.some((f) => f.a === me) && !hello) return { n: 4, text: 'Follow the artist, or say hello' };
-  if (!t.slept) return { n: 5, text: 'That’s today done', night: true };
-  if (!t.later.includes(said)) return { n: 5, text: 'The artist answered you. Open it from the canvas' };
-  return null;
+  if (!felt) return { n: 3, text: 'Tap how it makes you feel' };
+  if (!said) return t.slept ? null : { n: 3, text: 'Say what you saw, or skip and read what it means', night: true };
+  if (!t.slept) return { n: 4, text: 'The artist is told. That’s today done', night: true };
+  if (!t.later.includes(said.workId)) return { n: 5, text: 'The artist answered you. Tap to read it' };
+  return d.comments.some((c) => c.authorId === me && c.parentId === said.id) ? null : { n: 5, text: 'Write back, right under their words' };
 }
 
 export function Guide() {
@@ -63,10 +63,10 @@ export function Guide() {
       for (const c of asked) { const them = as(c.to, 9); await them.respondConnection(c.id, true); await them.sendMessage(c.to === id ? c.from : id, trip!.walk === 'artist' ? `Hi ${name}! I opened your piece twice last night. Shall we make something together?` : `Hi ${name}! What you saw in my work stayed with me. Thank you for saying it.`); }
       const view = d!.comments.find((c) => c.authorId === id && c.isView), work = view && d!.works.find((w) => w.id === view.workId);
       if (view && work) await as(work.ownerId, 8).addComment(work.id, 'I hadn’t seen it that way, and now I can’t stop. Thank you.', view.id);
-      if (trip!.walk === 'artist' && mine) { const them = as('imran', 7); await them.shareView(mine, 'Two brush strokes that found each other in the dark.'); await them.setFeeling(mine, 'moved'); }
+      if (trip!.walk === 'artist' && mine) { const told = d!.comments.find((c) => c.authorId === id && c.parentId), first = told && d!.comments.find((c) => c.id === told.parentId); if (first) await as(first.authorId, 8).addComment(mine, 'I went back to look at it again this morning. How long had you been waiting for that moment?', first.id); const them = as('imran', 7); await them.shareView(mine, 'Two brush strokes that found each other in the dark.'); await them.setFeeling(mine, 'moved'); }
       await api.recordVisit();
     });
-    setTrip((t) => t && { ...t, slept: true });
+    setTrip((t) => t && { ...t, slept: true, told: d!.comments.filter((c) => c.authorId === id && c.parentId).length });
     navigator.navigate('Start', { fresh: `day${Date.now()}` }, { pop: true });
     say('Good morning. It’s the next day.');
   };

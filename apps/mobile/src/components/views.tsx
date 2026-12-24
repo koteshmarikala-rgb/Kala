@@ -1,22 +1,22 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Brush, Heart, Lightbulb, MessageCircleQuestion, Smile, UserPlus, Waves } from 'lucide-react-native';
-import { FEELINGS, type ArtistCard, type ConnectionReason, type Feeling, type WorkDetail } from '@kala/types';
+import { Brush, Ellipsis, Flag, Heart, Lightbulb, PenLine, Smile, Trash2, Waves, X } from 'lucide-react-native';
+import { FEELINGS, type ArtistCard, type CommentView, type ConnectionReason, type Feeling, type Profile, type WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { firstName, helloAfter } from '@kala/business-logic';
-import { api, useAct, useGate, useScreenQuery, useSession } from '../lib/app';
+import { api, plural, useAct, useGate, useScreenQuery, useSession } from '../lib/app';
 import { useNav } from '../lib/nav';
 import { C } from '../theme';
-import { FollowButton } from './cards';
-import { T } from './text';
-import { Avatar, Button, Input, Picture, Sheet, type Icon } from './ui';
+import { ReportSheet } from './dialogs';
+import { Heading, T } from './text';
+import { Avatar, Button, IconButton, Input, Menu, Sheet, type Icon } from './ui';
 
 export const FEELING_ICONS: Record<Feeling, Icon> = { moved: Heart, smile: Smile, calm: Waves, think: Lightbulb, create: Brush };
 const SHORT: Record<Feeling, string> = { moved: 'Moved me', smile: 'Made me smile', calm: 'Calmed me', think: 'Made me think', create: 'Want to create' };
 const ALL = Object.keys(FEELINGS) as Feeling[];
 
 /** One tap says how it felt. A second tap takes it back. */
-export function Feelings({ w }: { w: WorkDetail }) {
+function Feelings({ w }: { w: WorkDetail }) {
   const { act } = useAct(), gate = useGate();
   return (
     <View accessibilityLabel="How did it make you feel?" style={{ flexDirection: 'row', paddingHorizontal: 8 }}>{ALL.map((f) => { const I = FEELING_ICONS[f], on = w.feeling === f; return (
@@ -27,52 +27,106 @@ export function Feelings({ w }: { w: WorkDetail }) {
   );
 }
 /** What everyone felt, most common first. */
-export const Felt = ({ w }: { w: WorkDetail }) => (
+const Felt = ({ w }: { w: WorkDetail }) => (
   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[...w.feelings].sort((a, b) => b.count - a.count).map(({ feeling, count }) => { const I = FEELING_ICONS[feeling]; return <View key={feeling} style={s.felt}><I size={18} color={C.main} /><T w={600}>{FEELINGS[feeling]}</T><T color={C.muted}>{count}</T></View>; })}</View>
 );
 
-const Words = ({ who, children, bright }: { who: string; children: string; bright?: boolean }) => (
-  <View style={{ borderRadius: 20, padding: 18, gap: 4, backgroundColor: bright ? C.main : C.soft }}><T size={15} w={600} color={bright ? C.night : C.muted}>{who}</T><T head size={21} color={bright ? C.night : C.ink} style={{ lineHeight: 28 }}>{children}</T></View>
-);
-/** The viewer's words and the artist's, beside each other. */
-export const Both = ({ w }: { w: WorkDetail }) => (
-  <View style={{ gap: 10 }}><Words who="You saw">{w.myView!.body}</Words>{w.meaning ? <Words bright who={`${firstName(w.owner)} meant`}>{w.meaning}</Words> : <T color={C.muted}>{firstName(w.owner)} hasn’t said what it means to them. Your view stands on its own.</T>}</View>
+const Words = ({ who, icon: I, children, bright }: { who: string; icon?: Icon; children?: string; bright?: boolean }) => (
+  <View style={{ borderRadius: 20, padding: 18, gap: 4, backgroundColor: bright ? C.main : C.soft }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{I && <I size={18} color={bright ? C.night : C.main} />}<T size={15} w={600} color={bright ? C.night : C.muted}>{who}</T></View>{!!children && <T head size={21} color={bright ? C.night : C.ink} style={{ lineHeight: 28 }}>{children}</T>}</View>
 );
 
 const STARTS = ['It reminds me of ', 'I notice ', 'It feels like '];
-/** The moment both sides meet: the viewer says what they saw, and only then reads what the artist meant. */
-export function ViewSheet({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
-  const { act } = useAct(), [body, setBody] = useState(''), [busy, setBusy] = useState(false), name = firstName(w.owner);
-  if (w.myView) return <Sheet title={w.meaning ? 'Two ways to see it' : 'Your view is shared'} onClose={onClose}><Both w={w} /><Reach w={w} onGone={onClose} /></Sheet>;
-  const send = async () => {
+/** The viewer's side, one thing at a time: a feeling, then one question that can be skipped, then what the artist meant. */
+export function Feel({ w, asking, onAsk }: { w: WorkDetail; /** The question is open. */ asking: boolean; onAsk: (on: boolean) => void }) {
+  const { act } = useAct(), nav = useNav(), gate = useGate(), [body, setBody] = useState(''), [busy, setBusy] = useState(false), name = firstName(w.owner), v = w.myView, last = v?.replies.at(-1);
+  if (!w.feeling && !v) return (
+    <View style={{ gap: 14 }}><T size={18} w={600} center>How does it make you feel?</T><View style={{ marginHorizontal: -8 }}><Feelings w={w} /></View></View>
+  );
+  const felt = w.feeling && <View style={{ flexDirection: 'row' }}><Pressable accessibilityRole="button" accessibilityLabel={`${SHORT[w.feeling]}. Change`} onPress={() => act(() => api.setFeeling(w.id, null))} style={[s.felt, { backgroundColor: C.main }]}><Mark f={w.feeling} color={C.night} /><T w={700} color={C.night}>{SHORT[w.feeling]}</T><X size={16} color={C.night} /></Pressable></View>;
+  if (!v && asking) {
+    const send = () => gate(async () => {
+      setBusy(true);
+      if (await act(async () => { await api.shareView(w.id, body); return true; })) track('view_share', { from: 'work' });
+      setBusy(false);
+    });
+    return (
+      <View style={{ gap: 14 }}>{felt}
+        <Heading size={22}>What did you see in this?</Heading>
+        <Input accessibilityLabel="What did you see in this?" multiline maxLength={1000} placeholder="One line is enough" value={body} onChangeText={setBody} style={{ fontSize: 19, minHeight: 60 }} />
+        {!body.trim() && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{STARTS.map((x) => <Button key={x} look="soft" label={`${x.trim()}…`} onPress={() => setBody(x)} />)}</View>}
+        <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="quiet" label="Skip" onPress={() => onAsk(false)} style={{ flex: 1 }} /><Button big busy={busy} disabled={body.trim().length < 2} label={`Tell ${name}`} onPress={send} style={{ flex: 2 }} /></View>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 12 }}>
+      {last && last.authorId !== v!.authorId && <T head size={22}>{name} answered you</T>}
+      {v ? <Exchange v={v} w={w} feeling={w.feeling} /> : felt}
+      {w.meaning ? <Words bright who={`What it means to ${name}`}>{w.meaning}</Words> : w.hasMeaning ? <Words who={`What it means to ${name}`}>It opens when you say what you saw.</Words> : null}
+      {!v && <Button look="quiet" wide label="Say what you saw" onPress={() => onAsk(true)} />}
+      {!last && <T center color={C.muted}>{v ? `${name} is told. You’ll hear when they answer.` : `${name} will see how it made you feel.`}</T>}
+      {w.feeling === 'create' && !w.hidden && <Button big wide icon={Brush} label="Answer with a piece of your own" onPress={() => gate(() => nav.push('Share', { interpret: w.id }))} />}
+    </View>
+  );
+}
+const Mark = ({ f, color = C.main }: { f: Feeling; color?: string }) => { const I = FEELING_ICONS[f]; return <I size={18} color={color} />; };
+
+const MOST = 4;
+/** The artist's side: one card for each person, and the ones still waiting come first. */
+export function Answers({ w }: { w: WorkDetail }) {
+  const { data: me } = useSession(), [all, setAll] = useState(false), done = (v: CommentView) => v.replies.at(-1)?.authorId === me?.id, waiting = w.views.filter((v) => !done(v)).length;
+  // Cards stay where they were on opening, so that answering one doesn't move it away.
+  const [first] = useState(() => [...w.views].sort((a, b) => Number(done(a)) - Number(done(b))).map((v) => v.id)), at = (v: CommentView) => first.indexOf(v.id);
+  const views = [...w.views].sort((a, b) => at(a) - at(b)), most = all ? views.length : MOST, quiet = w.felt ?? []; // Missing until the database has them.
+  if (!w.viewCount && !w.feelings.length) return <Quiet><T size={18} w={600}>It’s on the canvas</T><T color={C.muted}>When someone feels something, you’ll see it here.</T></Quiet>;
+  return (
+    <View style={{ gap: 12 }}>
+      <Heading size={22}>{waiting ? `${plural(waiting, 'person is', 'people are')} waiting to hear from you` : 'What people saw'}</Heading>
+      {views.slice(0, most).map((v) => <Exchange key={v.id} v={v} w={w} feeling={v.feeling ?? null} artist />)}
+      {views.length > most && <Button look="quiet" wide label={`See all ${views.length}`} onPress={() => setAll(true)} />}
+      {quiet.length > 0 ? quiet.slice(0, 6).map(({ person: p, feeling }) => <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar person={p} size={36} /><T style={{ flex: 1 }}><T w={600}>{p.displayName}</T> {THEY[feeling]}</T><Mark f={feeling} /></View>) : !views.length && <Felt w={w} />}
+    </View>
+  );
+}
+const THEY: Record<Feeling, string> = { moved: 'was moved', smile: 'smiled', calm: 'felt calm', think: 'is still thinking', create: 'wants to create' };
+
+const QUICK = ['Thank you', 'You saw it', 'Tell me more'];
+/** What one person saw, and the talk that grows from it. Whoever's turn it is can answer right here. */
+function Exchange({ v, w, feeling, artist }: { v: CommentView; w: WorkDetail; feeling: Feeling | null; artist?: boolean }) {
+  const { data: me } = useSession(), { act } = useAct(), nav = useNav(), [body, setBody] = useState(''), [writing, setWriting] = useState(false), [busy, setBusy] = useState(false), [open, setOpen] = useState<'menu' | 'report' | null>(null);
+  const last = v.replies.at(-1), other = artist ? v.author : w.owner, myTurn = artist ? last?.authorId !== me?.id : !!last && last.authorId !== me?.id, name = firstName(other);
+  const send = async (words: string) => {
     setBusy(true);
-    if (await act(async () => { await api.shareView(w.id, body); return true; })) track('view_share', { from: 'work' });
+    if (await act(async () => { await api.addComment(w.id, words, v.id); return true; }, `${name} is told.`)) { track('comment', { is_reply: true }); setBody(''); setWriting(false); }
     setBusy(false);
   };
   return (
-    <Sheet title="What did you see in this?" onClose={onClose}>
-      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>{w.thumbUrl && <Picture uri={w.thumbUrl} style={{ width: 74, height: 74, borderRadius: 12 }} />}<T style={{ flex: 1 }} color={C.deep}>There’s no wrong answer. {w.hasMeaning ? `Say yours first, then read what ${name} meant.` : `${name} would love to know.`}</T></View>
-      <Input accessibilityLabel="What did you see in this?" autoFocus rows={4} maxLength={1000} placeholder="In your own words" value={body} onChangeText={setBody} style={{ fontSize: 19 }} />
-      {!body.trim() && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{STARTS.map((x) => <Button key={x} look="soft" label={`${x.trim()}…`} onPress={() => setBody(x)} />)}</View>}
-      <Button big wide busy={busy} disabled={body.trim().length < 2} label={w.hasMeaning ? `Share, and see what ${name} meant` : 'Share what I saw'} onPress={send} />
-    </Sheet>
-  );
-}
-
-/** After sharing a view: a way to stay in touch with the person behind the work. */
-export function Reach({ w, onGone }: { w: WorkDetail; onGone?: () => void }) {
-  const { data: me } = useSession(), nav = useNav(), { act } = useAct(), [hello, setHello] = useState(false);
-  const { data: p } = useScreenQuery({ queryKey: ['profile', w.owner.username, me?.id], queryFn: () => api.profile(w.owner.username), enabled: !!me?.onboarded });
-  const { data: t } = useScreenQuery({ queryKey: ['theatre', w.theatreId, me?.id], queryFn: () => api.theatre(w.theatreId!), enabled: !!w.theatreId && !!me?.onboarded });
-  if (!p || p.isMe) return null;
-  return (
-    <View style={{ borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 16, gap: 14 }}>
-      <Pressable accessibilityRole="link" onPress={() => { onGone?.(); nav.push('Profile', { username: p.username }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar person={p} size={50} /><View style={{ flex: 1 }}><T size={18} w={600}>{p.displayName}</T><T color={C.muted} numberOfLines={2}>{p.reasons[0] ?? p.disciplines.slice(0, 2).join(', ')}</T></View></Pressable>
-      <View style={{ flexDirection: 'row', gap: 10 }}><FollowButton person={p} source="work" look="primary" wide />{p.connection === 'none' ? <Button look="quiet" label="Say hello" onPress={() => setHello(true)} style={{ flex: 1 }} /> : p.connection === 'outgoing' ? <T center color={C.muted} style={{ flex: 1, alignSelf: 'center' }}>Hello sent</T> : p.connection === 'connected' ? <Button look="quiet" label="Message" onPress={() => { onGone?.(); nav.push('Conversation', { username: p.username }); }} style={{ flex: 1 }} /> : null}</View>
-      {t && !t.role && !t.needsInvite && (!t.partOf || t.partOf.joined || !t.partOf.needsInvite) && <Button wide look="soft" icon={UserPlus} label={`Join ${t.name}`} onPress={async () => { if (await act(async () => { await api.joinTheatre(t.id); return true; }, `Welcome to ${t.name}.`)) track('theatre_join', { kind: t.kind, invited: false }); }} />}
-      {hello && <HelloSheet person={p} reason="I like your work" hello={me ? helloAfter(me, p, w.title, w.myView!.body) : ''} source="work" onClose={() => setHello(false)} />}
+    <View style={{ borderRadius: 20, backgroundColor: C.soft, padding: 16, gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username: v.author.username })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>{artist && <Avatar person={v.author} size={44} />}<View style={{ flex: 1 }}><T w={600} color={artist ? C.ink : C.muted}>{artist ? v.author.displayName : 'You saw'}</T>{feeling && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Mark f={feeling} /><T size={15} color={C.main}>{artist ? THEY[feeling] : SHORT[feeling]}</T></View>}</View></Pressable>
+        <IconButton label={artist ? `More about what ${v.author.displayName} saw` : 'More about what you saw'} icon={Ellipsis} color={C.muted} onPress={() => setOpen('menu')} />
+      </View>
+      <T head size={21} style={{ lineHeight: 28 }}>{v.body}</T>
+      {v.replies.map((r) => <View key={r.id} style={{ borderLeftWidth: 3, borderColor: r.authorId === me?.id ? C.edge : C.main, paddingLeft: 12 }}><T size={15} color={C.muted}>{r.authorId === me?.id ? 'You' : firstName(r.author)}</T><T size={18}>{r.body}</T></View>)}
+      {myTurn && (artist && !writing ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{QUICK.map((q) => <Button key={q} look="white" busy={busy} label={q} accessibilityLabel={`${q}, to ${v.author.displayName}`} onPress={() => send(q)} />)}<Button look="quiet" icon={PenLine} label="Write" accessibilityLabel={`Write to ${v.author.displayName}`} onPress={() => setWriting(true)} /></View>
+        : <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}><Input accessibilityLabel={`Write back to ${name}`} multiline autoFocus={writing} maxLength={1000} placeholder={`Write back to ${name}`} value={body} onChangeText={setBody} style={{ flex: 1 }} /><Button busy={busy} disabled={!body.trim()} label="Send" onPress={() => send(body)} /></View>)}
+      {!!last && !myTurn && <Talk to={other} w={w} saw={v.body} artist={artist} />}
+      {open === 'menu' && <Menu title="What was seen" onClose={() => setOpen(null)} items={[...(v.authorId !== me?.id ? [{ label: 'Report', icon: Flag, onPress: () => setOpen('report') }] : []), ...(v.authorId === me?.id || w.ownerId === me?.id ? [{ label: 'Delete', icon: Trash2, danger: true, onPress: () => act(() => api.deleteComment(v.id), 'Deleted.') }] : [])]} />}
+      {open === 'report' && <ReportSheet type="comment" id={v.id} what="this" onClose={() => setOpen(null)} />}
     </View>
   );
+}
+/** Once both have said something, they can carry on in private. */
+function Talk({ to, w, saw, artist }: { to: Profile; w: WorkDetail; saw: string; artist?: boolean }) {
+  const { data: me } = useSession(), nav = useNav(), [hello, setHello] = useState(false);
+  const { data: p } = useScreenQuery({ queryKey: ['profile', to.username, me?.id], queryFn: () => api.profile(to.username) });
+  if (!me || !p || p.isMe) return null;
+  if (p.connection === 'outgoing') return <T size={15} color={C.muted}>You asked {firstName(p)} to talk in private.</T>;
+  const go = () => p.connection === 'connected' ? nav.push('Conversation', { username: p.username }) : p.connection === 'incoming' ? nav.navigate('Connections') : setHello(true);
+  return <>
+    <T accessibilityRole="button" color={C.main} w={600} onPress={go} style={{ paddingVertical: 8 }}>Talk with {firstName(p)} in private</T>
+    {hello && <HelloSheet person={p} reason={artist ? 'I want to collaborate' : 'I like your work'} hello={artist ? `Hi ${firstName(p)}, what you saw in “${w.title}” stayed with me. I’d love to talk more.` : helloAfter(me, p, w.title, saw)} source="work" onClose={() => setHello(false)} />}
+  </>;
 }
 
 /** A hello that's already written. Sending it takes one tap, and changing it is up to the sender. */
@@ -93,14 +147,9 @@ export function HelloSheet({ person: p, reason, hello, source, onClose }: { pers
   );
 }
 
-/** Asks for the viewer's own view, under a work. */
-export const Ask = ({ w, onPress }: { w: WorkDetail; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.ask, { opacity: pressed ? 0.8 : 1 }]}><MessageCircleQuestion size={28} color={C.night} /><View style={{ flex: 1 }}><T head size={20} color={C.night} maxFontSizeMultiplier={1.25}>What did you see in this?</T><T size={15} color="#4d4763" maxFontSizeMultiplier={1.25}>{w.hasMeaning ? `Say yours, then read what ${firstName(w.owner)} meant` : `Tell ${firstName(w.owner)} in your own words`}</T></View></Pressable>
-);
 export const Quiet = ({ children }: { children: ReactNode }) => <View style={{ borderRadius: 20, backgroundColor: C.surface, padding: 18, gap: 8 }}>{children}</View>;
 
 const s = StyleSheet.create({
   round: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   felt: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, backgroundColor: C.soft, paddingHorizontal: 14, minHeight: 44 },
-  ask: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, backgroundColor: '#fff', paddingHorizontal: 16, paddingVertical: 12 },
 });

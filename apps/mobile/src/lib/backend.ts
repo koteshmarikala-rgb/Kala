@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { createClient } from '@supabase/supabase-js';
 import type { KalaApi } from '@kala/api-client/contract';
@@ -54,15 +54,16 @@ export async function finishSignIn(url: string): Promise<string | null> {
   const { error } = await client.auth.exchangeCodeForSession(code);
   return error ? 'That link didn’t work here. Ask for a new one in this app, and open it on this phone.' : null;
 }
+/** The test version from GitHub, which can't update itself. A build for the app stores has no number, so it never asks. */
+const BUILD = Number(process.env.EXPO_PUBLIC_BUILD) || 0, FILES = 'https://github.com/koteshmarikala-rgb/kala/releases/download/app-test';
+/** Where to get a newer test version, or null when this is the newest. */
+export async function newerVersion(): Promise<string | null> {
+  if (!BUILD || Platform.OS !== 'android') return null;
+  try { const r = await fetch(`${FILES}/version.txt`); return r.ok && Number((await r.text()).trim()) > BUILD ? `${FILES}/kala.apk` : null; } catch { return null; }
+}
 /** Only the preview has sample people to draw. */
 export const sampleFace = (_username: string): string | null => null;
 
-/** A spot on the map: where works were made, and what's on there. */
-export interface Place { id: string; name: string; /** From the left and the top, 0 to 1. */ x: number; y: number; size: number; works: string[]; title: string; when: string; theatre?: string; challenge?: string }
-// Moods and places need new database columns. Until then only the preview has them: the dial turns by art form, and Around you is a list.
-export const moodOf = (_id: string): string | null => null;
-export const samplePlaces: Place[] = [];
-export const SampleMap: ComponentType | null = null;
 /** The preview's walk-through, its sample photo and its sample address. The real app has none. */
 export const Guide: ComponentType | null = null;
 export const samplePiece: (() => Prepared) | null = null;

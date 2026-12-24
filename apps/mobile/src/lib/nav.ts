@@ -17,6 +17,7 @@ export type Screens = {
   Challenge: { id: string };
   AllTheatres: undefined;
   Theatre: { id: string; code?: string };
+  Place: { id: string };
   Profile: { username: string };
   Watch: { v?: string } | undefined;
   Messages: undefined;
@@ -24,7 +25,7 @@ export type Screens = {
   Connections: undefined;
   Notifications: { tab?: 'you' | 'around' | 'news' } | undefined;
   Settings: undefined;
-  Share: { challenge?: string; interpret?: string; theatre?: string; /** The username of someone who made it too. */ with?: string; /** Straight after joining. */ first?: boolean } | undefined;
+  Share: { challenge?: string; interpret?: string; theatre?: string; /** Where it was made. */ place?: string; /** The username of someone who made it too. */ with?: string; /** Straight after joining. */ first?: boolean } | undefined;
   Legal: { page: string };
   Moderation: undefined;
 };
