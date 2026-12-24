@@ -78,6 +78,13 @@ export type CollectionFields = z.input<typeof collectionFields>;
 
 export const commentBody = z.string().trim().min(1, 'Write something first.').max(1000, 'Keep comments under 1,000 characters.');
 
+export const updateFields = z.object({
+  kind: z.enum(['update', 'news']),
+  body: z.string().trim().min(1, 'Write something first.').max(1000, 'Keep it under 1,000 characters.'),
+  link: z.union([z.literal(''), z.url({ protocol: /^https?$/, error: 'Enter a full link, starting with https://.' }).max(500, 'That link is too long.')]),
+}).refine((u) => u.kind === 'update' || u.link !== '', 'Add the link to the story.').refine((u) => u.kind === 'update' || u.body.length <= 200, 'Keep the headline under 200 characters.');
+export type UpdateFields = z.input<typeof updateFields>;
+
 export const messageBody = z.string().trim().min(1, 'Write something first.').max(2000, 'Keep messages under 2,000 characters.');
 
 export const connectionRequest = z.object({

@@ -259,7 +259,7 @@ export interface ChallengeCard extends Challenge {
 export interface ChallengeDetail extends ChallengeCard { works: WorkCard[] }
 
 export const THEATRE_KINDS = {
-  university: 'University or college', school: 'School', company: 'Company', city: 'City', arts: 'Art community', group: 'Independent group',
+  university: 'University or college', school: 'School', company: 'Company', city: 'City', arts: 'Art community', group: 'Club or group',
 } as const;
 export type TheatreKind = keyof typeof THEATRE_KINDS;
 /** Directors run a theatre: its programme, its picks and its members. */
@@ -284,11 +284,19 @@ export interface TheatreCard extends Theatre {
   canManage: boolean;
   /** False for outsiders of a members-only theatre: they see its name and description, and nothing inside. */
   canWatch: boolean;
+  /** Set for a club: the theatre it belongs to. */
+  partOf: { id: string; name: string; joined: boolean; needsInvite: boolean } | null;
   /** Only members and moderators receive it. */
   inviteCode: string | null;
   covers: string[];
 }
 export interface TheatreDetail extends TheatreCard {
+  /** What the directors put at the top. `starOf` finds it, or chooses for them. */
+  star: { kind: 'work' | 'challenge'; id: string } | null;
+  /** Up to three works the most people appreciated this week. */
+  loved: WorkCard[];
+  /** Smaller theatres inside this one. A club has none. */
+  clubs: TheatreCard[];
   challenges: ChallengeCard[];
   works: WorkCard[];
   /** Empty for visitors who aren't signed in. */
@@ -309,6 +317,41 @@ export interface HomeSections {
   collections: CollectionCard[];
   newArtists: WorkCard[];
   trending: WorkCard[];
+}
+
+/** News from a theatre's directors, or from KALA itself when there's no theatre. "news" is a story on another website. */
+export interface Update {
+  id: string;
+  kind: 'update' | 'news';
+  body: string;
+  link: string;
+  createdAt: string;
+  author: Profile;
+  theatre: { id: string; name: string } | null;
+  canDelete: boolean;
+}
+/** Something that happened in a theatre or nearby. */
+export interface Happening {
+  id: string;
+  kind: 'work' | 'interpretation' | 'challenge' | 'joined' | 'theatre';
+  at: string;
+  person: Profile | null;
+  theatre: { id: string; name: string } | null;
+  work: WorkCard | null;
+  challenge: { id: string; title: string } | null;
+}
+/** The living part of a member's homepage. */
+export interface Happenings {
+  updates: Update[];
+  news: Update[];
+  /** By other people, in the member's own theatres. */
+  activity: Happening[];
+  /** The member's city, or empty. `around` is what happens there outside their theatres. */
+  city: string;
+  around: Happening[];
+  /** Tags on works shared, liked or collected in the past 7 days. */
+  tags: { tag: string; count: number }[];
+  busyTheatres: TheatreCard[];
 }
 
 /** What someone opened to find KALA: a link shared from the app, or "direct" for everything else. */

@@ -21,6 +21,13 @@ dialog::backdrop { background: rgb(32 32 31 / 0.5); }
   background: var(--color-surface); border: 1px solid #cfc9bd; border-radius: 10px;
   &:focus { outline: 2px solid var(--color-green); outline-offset: -1px; }
 }
+/* On phones a row of cards scrolls sideways, so that a long page stays short. */
+@utility rail {
+  @media (max-width: 639px) {
+    display: flex !important; gap: 16px !important; margin-inline: -16px; padding: 4px 16px 20px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 16px;
+    & > * { flex: 0 0 78%; min-width: 0; scroll-snap-align: start; }
+  }
+}
 @utility hang { box-shadow: 0 1px 1px rgb(40 34 24 / 0.1), 0 10px 22px -10px rgb(40 34 24 / 0.32); }
 /* Anything on the wall that opens something lifts a little under the pointer. */
 a.hang, article.hang { transition: transform 0.22s ease, box-shadow 0.22s ease; }

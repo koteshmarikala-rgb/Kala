@@ -1,7 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Children, useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { AudioLines, Heart, Layers, Lock, Play, Star, TextQuote } from 'lucide-react-native';
-import { THEATRE_KINDS, type ArtistCard, type ChallengeCard, type CollectionCard, type InterpretationPair, type Theatre, type TheatreCard, type WorkCard } from '@kala/types';
+import { THEATRE_KINDS, type ArtistCard, type ChallengeCard, type CollectionCard, type InterpretationPair, type Theatre, type TheatreCard, type VideoCard, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, plural, timing, useAct, useGate } from '../lib/app';
 import { useNav } from '../lib/nav';
@@ -33,12 +33,13 @@ export function LikeButton({ work }: { work: WorkCard }) {
 }
 export const Picked = ({ work }: { work: WorkCard }) => <Pill icon={Star}>{`Picked by ${work.theatre?.name ?? 'KALA'}`}</Pill>;
 
-export function WorkTile({ work, below }: { work: WorkCard; below?: (w: WorkCard) => ReactNode }) {
+/** `height` gives every picture the same height, for works in a row. */
+export function WorkTile({ work, height, below }: { work: WorkCard; height?: number; below?: (w: WorkCard) => ReactNode }) {
   const gate = useGate(), nav = useNav();
   const [collecting, setCollecting] = useState(false), open = () => nav.push('Work', { id: work.id });
   return (
-    <View style={{ marginBottom: 24 }}>
-      <Pressable accessibilityRole="link" accessibilityLabel={`${work.title} by ${work.owner.displayName}`} onPress={open} style={[s.frame, hang, { aspectRatio: ratio(work) }]}>
+    <View style={{ marginBottom: height ? 0 : 24 }}>
+      <Pressable accessibilityRole="link" accessibilityLabel={`${work.title} by ${work.owner.displayName}`} onPress={open} style={[s.frame, hang, height ? { height } : { aspectRatio: ratio(work) }]}>
         <Cover work={work} />
         {(work.mediaKind === 'audio' || work.mediaKind === 'video') && work.thumbUrl && <View style={s.kind}>{work.mediaKind === 'audio' ? <AudioLines size={16} color="#fff" /> : <Play size={15} color="#fff" />}</View>}
       </Pressable>
@@ -53,6 +54,11 @@ export function WorkTile({ work, below }: { work: WorkCard; below?: (w: WorkCard
     </View>
   );
 }
+
+/** A row that scrolls sideways, to the edges of the screen. */
+export const Rail = ({ width, children }: { width: number; children: ReactNode }) => (
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8, gap: 16 }}>{Children.map(children, (c) => <View style={{ width }}>{c}</View>)}</ScrollView>
+);
 
 /** Keeps the order first shown while the list stays on screen, even if a like or a follow changes the ranking. */
 function useSteady<X extends { id: string }>(items: X[]): X[] {
@@ -161,13 +167,26 @@ export function PairTile({ pair: { original, answer } }: { pair: InterpretationP
   );
 }
 
+/** Opens the video on the big screen in Watch. */
+export function VideoTile({ v }: { v: VideoCard }) {
+  const nav = useNav(), open = () => nav.push('Watch', { v: v.id });
+  return (
+    <View>
+      <Pressable accessibilityRole="link" accessibilityLabel={`Watch ${v.title}`} onPress={open} style={[s.frame, hang, { aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: C.ink }]}>{v.thumbUrl && <Picture uri={v.thumbUrl} style={{ width: '100%', height: '100%' }} />}<View style={s.kind}><Play size={15} color="#fff" /></View></Pressable>
+      <T size={17} w={600} numberOfLines={1} onPress={open} style={{ marginTop: 9 }}>{v.title}</T>
+      <T color={C.muted} numberOfLines={1}><T color={C.muted} onPress={() => nav.push('Profile', { username: v.owner.username })}>{v.owner.displayName}</T>, {v.discipline.toLowerCase()}</T>
+    </View>
+  );
+}
+
 export const place = (t: Theatre) => [THEATRE_KINDS[t.kind], t.city].filter(Boolean).join(', ');
-export function TheatreTile({ t }: { t: TheatreCard }) {
+/** `ring` outlines it, for dark backgrounds. */
+export function TheatreTile({ t, ring }: { t: TheatreCard; ring?: boolean }) {
   const nav = useNav();
   return (
-    <Pressable accessibilityRole="link" onPress={() => nav.push('Theatre', { id: t.id })} style={[s.card, hang, { backgroundColor: C.ink }]}>
+    <Pressable accessibilityRole="link" onPress={() => nav.push('Theatre', { id: t.id })} style={[s.card, hang, { backgroundColor: C.ink }, ring && { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }]}>
       {t.covers.length > 0 && <View style={{ flexDirection: 'row', gap: 2, height: 130 }}>{t.covers.map((u, i) => <Picture key={i} uri={u} style={{ flex: 1, height: 130 }} />)}</View>}
-      <View style={{ padding: 18 }}><T size={20} w={600} color="#fff">{t.name}</T><T color="rgba(255,255,255,0.75)">{place(t)}</T>
+      <View style={{ padding: 18 }}><T size={20} w={600} color="#fff">{t.name}</T><T color="rgba(255,255,255,0.75)">{t.partOf ? `Club in ${t.partOf.name}` : place(t)}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>{t.visibility === 'members' && <Lock size={14} color={C.marigold} />}<T color={C.marigold}>{t.role === 'director' ? 'You’re a director' : t.role ? 'You’re a member' : plural(t.memberCount, 'member')}</T></View></View>
     </Pressable>
   );
@@ -182,8 +201,8 @@ export const WorkLink = ({ work, over, under }: { work: WorkCard; over?: string;
     </Pressable>
   );
 };
-export const Banner = ({ text, action, dark, onPress, style }: { text: string; action: string; dark?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
-  <View style={[{ borderRadius: 16, padding: 22, gap: 14, marginBottom: 40, backgroundColor: dark ? C.ink : C.greenSoft, alignItems: 'flex-start' }, style]}><T size={17} color={dark ? '#fff' : C.ink}>{text}</T><Button look={dark ? 'gold' : 'primary'} label={action} onPress={onPress} /></View>
+export const Banner = ({ text, action, onPress, style }: { text: string; action: string; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
+  <View style={[{ borderRadius: 16, padding: 22, gap: 14, marginBottom: 40, backgroundColor: C.greenSoft, alignItems: 'flex-start' }, style]}><T size={17}>{text}</T><Button label={action} onPress={onPress} /></View>
 );
 
 const s = StyleSheet.create({

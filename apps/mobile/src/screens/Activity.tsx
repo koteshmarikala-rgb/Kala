@@ -37,7 +37,7 @@ export function Connections() {
   );
 }
 
-function sentence(n: NotificationView): { text: ReactNode; go: (nav: ReturnType<typeof useNav>) => void } {
+export function sentence(n: NotificationView): { text: ReactNode; go: (nav: ReturnType<typeof useNav>) => void } {
   const who = [...new Set(n.actors.map((a) => a.displayName))], names = who.length <= 2 ? who.join(' and ') : `${who[0]} and ${who.length - 1} others`;
   const work = (nav: ReturnType<typeof useNav>) => { if (n.work) nav.push('Work', { id: n.work.id }); }, person = (nav: ReturnType<typeof useNav>) => { if (n.actors[0]) nav.push('Profile', { username: n.actors[0].username }); };
   const b = <T w={700}>{names}</T>, t = `“${n.work?.title}”`;

@@ -109,16 +109,17 @@ export function ChallengeForm({ initial, theatre, submit, onSubmit }: { initial?
   </>;
 }
 
-export function TheatreForm({ initial, submit, onSubmit }: { initial?: Theatre; submit: string; onSubmit: (f: TheatreFields) => Promise<unknown> }) {
-  const [f, setF] = useState<TheatreFields>({ name: initial?.name ?? '', kind: initial?.kind ?? 'university', about: initial?.about ?? '', city: initial?.city ?? '', visibility: initial?.visibility ?? 'public', needsInvite: initial?.needsInvite ?? false });
+/** `home` is the theatre a new club belongs to. `club` is for editing one. */
+export function TheatreForm({ initial, home, club = !!home, submit, onSubmit }: { initial?: Theatre; home?: Theatre; club?: boolean; submit: string; onSubmit: (f: TheatreFields) => Promise<unknown> }) {
+  const [f, setF] = useState<TheatreFields>({ name: initial?.name ?? '', kind: initial?.kind ?? (home ? 'group' : 'university'), about: initial?.about ?? '', city: initial?.city ?? home?.city ?? '', visibility: initial?.visibility ?? home?.visibility ?? 'public', needsInvite: initial?.needsInvite ?? false });
   const set = (p: Partial<TheatreFields>) => setF((x) => ({ ...x, ...p })), [busy, setBusy] = useState(false);
   return <>
     <Field label="Name"><Input accessibilityLabel="Name" maxLength={80} value={f.name} onChangeText={(name) => set({ name })} /></Field>
-    <Field label="What is it?"><Select label="What is it?" value={f.kind} options={Object.entries(THEATRE_KINDS) as [TheatreKind, string][]} onChange={(kind) => set({ kind })} /></Field>
+    {!club && <Field label="What is it?"><Select label="What is it?" value={f.kind} options={Object.entries(THEATRE_KINDS) as [TheatreKind, string][]} onChange={(kind) => set({ kind })} /></Field>}
     <Field label="Who it’s for (optional)"><Input accessibilityLabel="Who it’s for" rows={3} maxLength={1000} value={f.about} onChangeText={(about) => set({ about })} /></Field>
     <Field label="City (optional)"><Input accessibilityLabel="City" maxLength={60} value={f.city} onChangeText={(city) => set({ city })} /></Field>
-    <Check on={f.visibility === 'members'} onChange={(on) => set({ visibility: on ? 'members' : 'public' })}>Only members can see the work inside. Its name and description stay public.</Check>
-    {initial?.visibility === 'public' && f.visibility === 'members' && <Notice>Work already here becomes members-only too, and stays that way if you open up again.</Notice>}
+    {home?.visibility === 'members' ? <T>Only the club’s own members see the work inside, because {home.name} is for members.</T> : <Check on={f.visibility === 'members'} onChange={(on) => set({ visibility: on ? 'members' : 'public' })}>Only members can see the work inside. Its name and description stay public.</Check>}
+    {initial?.visibility === 'public' && f.visibility === 'members' && <Notice>{`Work already here becomes members-only too, and stays that way if you open up again.${club ? '' : ' Its clubs close as well, each to its own members.'}`}</Notice>}
     <Check on={f.needsInvite} onChange={(needsInvite) => set({ needsInvite })}>People need an invite link to join</Check>
     <Button wide busy={busy} label={submit} onPress={async () => { setBusy(true); await onSubmit(f); setBusy(false); }} />
   </>;

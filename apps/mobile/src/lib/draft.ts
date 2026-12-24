@@ -7,3 +7,8 @@ export async function load<X>(who: string): Promise<X | null> {
 }
 export function save(who: string, answers: object) { try { file().writeSync(JSON.stringify({ who, answers })); } catch { /* it only saves some retyping */ } }
 export function clear() { try { file().delete(); } catch { /* already gone */ } }
+
+// Whether a member has put away "Settle in" on this phone.
+const steps = (who: string) => new File(Paths.document, `settled-${who}`);
+export const firstStepsHidden = async (who: string) => { try { return steps(who).exists; } catch { return false; } };
+export function hideFirstSteps(who: string) { try { steps(who).writeSync('1'); } catch { /* it comes back next time */ } }

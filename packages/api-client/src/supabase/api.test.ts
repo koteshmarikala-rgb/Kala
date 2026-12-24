@@ -408,6 +408,101 @@ describe.skipIf(!url)('Supabase', () => {
     expect((await mod.api.launchNumbers()).creators.joined).toBe(before.creators.joined);
   });
 
+  it('keeps clubs inside their theatre, and the star in the directors’ hands', async () => {
+    const [jo, kim, lee] = await Promise.all([join('jo'), join('kim'), join('lee')]);
+    const f = (name: string, more: object = {}) => ({ name: `${name} ${stamp}`, kind: 'group' as const, about: '', city: '', visibility: 'public' as const, needsInvite: false, ...more });
+    const home = await jo.api.createTheatre(f('Campus')), other = await jo.api.createTheatre(f('Other campus'));
+    expect(await code(kim.api.createTheatre(f('Dance'), home))).toBe('not_allowed'); // Not a member.
+    await kim.api.joinTheatre(home);
+    const club = await kim.api.createTheatre(f('Dance'), home);
+    expect(await code(jo.api.createTheatre(f('Dance'), other))).toBe('ok'); // Two campuses can each have one.
+    expect(await code(jo.api.createTheatre(f('dance'), home))).toBe('invalid');
+    expect(await code(kim.api.createTheatre(f('Tango'), club))).toBe('not_allowed');
+    expect((await kim.db.from('theatres').update({ part_of: other } as never).eq('id', club)).error).toBeTruthy();
+    expect((await kim.db.from('theatres').update({ star_work_id: null } as never).eq('id', club)).error).toBeTruthy();
+    expect((await visitor.theatre(home)).clubs.map((c) => [c.id, c.partOf!.joined])).toEqual([[club, false]]);
+    await lee.api.joinTheatre(club);
+    expect((await lee.api.theatre(home)).role).toBe('member');
+
+    const photo = (p: Person, theatreId: string) => p.api.createWork({ title: 'Leap', description: '', discipline: 'Dance', tags: [], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, theatreId });
+    const here = await photo(lee, home), inClub = await photo(kim, club);
+    expect(await code(lee.api.setStar(home, { kind: 'work', id: here }))).toBe('not_allowed');
+    expect(await code(jo.api.setStar(home, { kind: 'work', id: inClub }))).toBe('not_available');
+    await jo.api.setStar(home, { kind: 'work', id: here });
+    expect((await lee.api.notifications()).some((n) => n.kind === 'picked')).toBe(true);
+    await lee.api.setLiked(here, true);
+    expect((await visitor.theatre(home)).loved).toEqual([]); // Their own doesn't count.
+    await kim.api.setLiked(here, true);
+    expect(await visitor.theatre(home)).toMatchObject({ star: { kind: 'work', id: here }, loved: [{ id: here }] });
+    await lee.api.deleteWork(here);
+    expect((await visitor.theatre(home)).star).toBeNull();
+
+    // Closing the theatre closes its clubs, and what's in them.
+    await jo.api.updateTheatre(home, f('Campus', { visibility: 'members' }));
+    expect(await code(visitor.theatre(club))).toBe('not_available');
+    expect(await code(visitor.work(inClub))).toBe('not_available');
+    expect((await visitor.theatre(home)).clubs).toEqual([]);
+    await kim.api.updateTheatre(club, f('Dance'));
+    expect((await kim.api.theatre(club)).visibility).toBe('members');
+    expect((await kim.api.theatre(await kim.api.createTheatre(f('Film'), home))).visibility).toBe('members');
+
+    // Kim ran the club alone, so whoever removes them takes over.
+    await jo.api.setTheatreRole(home, kim.id, 'removed');
+    expect((await jo.api.theatre(club)).role).toBe('director');
+    expect(await code(kim.api.theatre(club))).toBe('not_available');
+    expect(await code(kim.api.joinTheatre(club))).toBe('not_allowed');
+    expect(await code(lee.api.releaseClub(club))).toBe('not_allowed');
+    const taken = await lee.api.createTheatre(f('Dance'));
+    await jo.api.deleteTheatre(home);
+    expect(await jo.api.theatre(club)).toMatchObject({ name: `Dance ${stamp} (2)`, partOf: null, visibility: 'members' });
+    expect((await visitor.theatre(taken)).name).toBe(`Dance ${stamp}`);
+  });
+
+  it('keeps news and activity to the people they’re for', async () => {
+    const hana = await join('hana');
+    const make = async (who: Person, name: string, more: object = {}) => who.api.createTheatre({ name: `${name} ${stamp}`, kind: 'group', about: '', city: 'Warangal', visibility: 'members', needsInvite: true, ...more });
+    const closed = await make(hana, 'Closed club'), open_ = await make(hana, 'Open club', { visibility: 'public', needsInvite: false });
+    const post = (body: string) => ({ kind: 'update' as const, body, link: '' });
+    await hana.api.postUpdate(post('Rehearsal at five'), closed); await hana.api.postUpdate(post('Open evening'), open_);
+    for (const who of [ben.api, visitor]) { expect(await code(who.postUpdate(post('Hello'), open_))).toBe('not_allowed'); expect(await code(who.postUpdate(post('Hello')))).toBe('not_allowed'); }
+    expect(await ben.api.updates(closed)).toEqual([]);
+    expect((await ben.db.from('updates').select().eq('theatre_id', closed)).data).toEqual([]);
+    expect((await visitor.updates(open_)).map((u) => [u.body, u.canDelete])).toEqual([['Open evening', false]]);
+    expect((await hana.api.updates(closed))[0]).toMatchObject({ body: 'Rehearsal at five', canDelete: true, author: { id: hana.id } });
+    // KALA's own news and links to stories elsewhere come from moderators only.
+    const story = { kind: 'news' as const, body: `A story ${stamp}`, link: 'https://example.com/a' };
+    expect(await code(hana.api.postUpdate(story))).toBe('not_allowed');
+    expect((await hana.db.from('updates').insert({ ...story, theatre_id: open_ })).error).toBeTruthy();
+    expect((await mod.db.from('updates').insert({ ...story, link: 'javascript:alert(1)' })).error).toBeTruthy();
+    expect((await hana.db.from('updates').insert({ body: 'As Ben', theatre_id: open_, author_id: ben.id })).error).toBeTruthy();
+    await mod.api.postUpdate(story);
+    await hana.api.createWork({ title: 'Inside', description: '', discipline: 'Photography', tags: ['clubnight'], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, theatreId: closed });
+    await hana.api.createWork({ title: 'Outside', description: '', discipline: 'Photography', tags: ['clubnight'], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, theatreId: open_ });
+    const ivo = await join('ivo', { city: ' warangal ' }), before = await ivo.api.happenings();
+    expect(before.news.map((n) => n.body)).toContain(story.body);
+    expect(before.updates.map((u) => u.body)).not.toContain('Open evening');
+    expect(before.activity).toEqual([]);
+    expect(before.around.flatMap((h) => h.work?.title ?? [])).toEqual(['Outside']);
+    expect(before.tags.map((t) => t.tag)).not.toContain('clubnight'); // Only one of the two works is visible to them.
+    await ivo.api.joinTheatre(open_);
+    const after = await ivo.api.happenings();
+    expect(after.updates.map((u) => u.body)).toContain('Open evening');
+    expect(after.activity.map((h) => h.kind).sort()).toEqual(['joined', 'work']);
+    expect(after.around.some((h) => h.theatre?.id === open_)).toBe(false);
+    expect((await hana.api.happenings()).activity.filter((h) => h.kind === 'joined').map((h) => h.person?.id)).toEqual([ivo.id]);
+    expect(after.busyTheatres.length).toBeGreaterThan(0);
+    await ivo.api.setBlocked(hana.id, true);
+    expect((await ivo.api.happenings()).updates.map((u) => u.body)).not.toContain('Open evening');
+    expect(await ivo.api.updates(open_)).toEqual([]);
+    await ivo.api.setBlocked(hana.id, false);
+    const [first] = await ivo.api.updates(open_);
+    await ivo.api.deleteUpdate(first!.id); // Not theirs: nothing happens.
+    expect(await ivo.api.updates(open_)).toHaveLength(1);
+    await hana.api.deleteUpdate(first!.id);
+    expect(await ivo.api.updates(open_)).toEqual([]);
+    expect(await code(visitor.happenings())).toBe('not_allowed');
+  });
+
   it('deletes an account with its files', async () => {
     const eve = await join('eve'), w = await share(eve, 'Gone soon');
     await eve.api.setAvatar(jpg);

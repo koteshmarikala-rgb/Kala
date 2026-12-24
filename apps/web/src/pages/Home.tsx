@@ -1,10 +1,14 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { api, useSession } from '../lib/api';
-import { ChallengePanel, CollectionTile, PairTile, People, Wall } from '../components/cards';
-import { TheatreTile } from './Theatres';
-import { ButtonLink, Load, Page } from '../components/ui';
+import { Check, Play, Plus } from 'lucide-react';
+import type { Happenings, HomeSections } from '@kala/types';
+import { ago, api, plural, useSession } from '../lib/api';
+import { ChallengePanel, ChallengeRows, CollectionTile, Cover, PairTile, People, VideoTile, Wall } from '../components/cards';
+import { ArtsNews, Happened, PostUpdate, Updates } from '../components/news';
+import { sentence } from './Activity';
+import { Tile } from '../components/Logo';
+import { Avatar, Button, ButtonLink, Chip, Load, Page } from '../components/ui';
 
 /** A section with nothing in it isn't shown. */
 export const Section = ({ title, show, more, children }: { title: string; show: number; more?: string; children: ReactNode }) => show ? (
@@ -14,26 +18,147 @@ export const Section = ({ title, show, more, children }: { title: string; show: 
   </section>
 ) : null;
 
+const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+
 export function Home() {
   const { data: me } = useSession();
   const q = useQuery({ queryKey: ['home', me?.id], queryFn: () => api.home() });
+  const { data: now } = useQuery({ queryKey: ['happenings', me?.id], queryFn: () => api.happenings() });
+  const { data: videos } = useQuery({ queryKey: ['videos', me?.id], queryFn: () => api.videos() });
   return (
     <Page>
-      <h1 className="sr-only">Home</h1>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="min-w-0 text-[34px] leading-[1.08] font-semibold break-words sm:text-[42px]">{greeting()}, {me?.displayName}</h1>
+        <div className="flex flex-wrap gap-2"><ButtonLink to="/upload"><Plus size={19} />Share something</ButtonLink><ButtonLink to="/watch" look="quiet"><Play size={18} />Watch</ButtonLink></div>
+      </div>
       <Load q={q}>{(h) => <>
-        <Section title={h.challenges.length === 1 ? 'Challenge running now' : 'Challenges running now'} show={h.challenges.length} more="/challenges"><div className="space-y-6">{h.challenges.map((c) => <ChallengePanel key={c.id} c={c} />)}</div></Section>
-        <Section title={h.theatres.length === 1 ? `On stage at ${h.theatres[0]!.name}` : 'On stage at your theatres'} show={h.fromTheatres.length} more={h.theatres.length === 1 ? `/theatres/${h.theatres[0]!.id}` : '/theatres'}><Wall works={h.fromTheatres} /></Section>
-        {h.theatres.length ? <Section title="Your theatres" show={h.theatres.length > 1 || !h.fromTheatres.length ? 1 : 0}><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{h.theatres.map((t) => <TheatreTile key={t.id} t={t} />)}</div></Section>
-          : <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-ink p-6 text-white"><p className="max-w-xl text-lg">Find the theatre of your university, workplace or city, or open one for your friends.</p><ButtonLink to="/theatres" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">See theatres</ButtonLink></div>}
-        <Section title="Made for you" show={h.forYou.length} more="/discover?tab=works"><Wall works={h.forYou} /></Section>
-        <Section title="One work, answered with another" show={h.interpretations.length}><div className="grid gap-x-6 gap-y-9 md:grid-cols-2">{h.interpretations.map((p) => <PairTile key={p.answer.id} pair={p} />)}</div></Section>
-        <Section title="People you might get along with" show={h.artists.length} more="/discover"><People people={h.artists.slice(0, 3)} /></Section>
-        <Section title="From people you follow" show={h.following.length}><Wall works={h.following} /></Section>
-        {!h.following.length && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-6"><p className="text-lg">Follow a few people and their new work will appear here.</p><ButtonLink to="/discover">Find people</ButtonLink></div>}
-        <Section title="Collections you may love" show={h.collections.length} more="/discover?tab=collections"><div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">{h.collections.map((c, i) => <CollectionTile key={c.id} c={c} position={i} />)}</div></Section>
-        <Section title="First works from new members" show={h.newArtists.length}><Wall works={h.newArtists} /></Section>
-        <Section title="Most collected this week" show={h.trending.length}><Wall works={h.trending} /></Section>
+        <FirstSteps h={h} />
+        <div className="grid items-start gap-x-10 lg:grid-cols-[1.35fr_1fr]">
+          <News now={now} admin={!!me?.isAdmin} />
+          <ForYou />
+        </div>
+        <Section title={h.challenges.length === 1 ? 'Challenge running now' : 'Challenges running now'} show={h.challenges.length} more="/challenges">
+          <ChallengePanel c={h.challenges[0]!} />
+          {h.challenges.length > 1 && <div className="mt-5"><ChallengeRows cs={h.challenges.slice(1, 4)} /></div>}
+        </Section>
+        {now && <div className="grid items-start gap-x-10 lg:grid-cols-2">
+          <Section title={h.theatres.length === 1 ? `At ${h.theatres[0]!.name}` : 'In your theatres and clubs'} show={h.theatres.length} more={h.theatres.length === 1 ? `/theatres/${h.theatres[0]!.id}` : '/theatres'}>
+            {h.theatres.length > 1 && <div className="mb-3 flex flex-wrap gap-2">{h.theatres.slice(0, 5).map((t) => <Link key={t.id} to={`/theatres/${t.id}`} className="inline-flex min-h-11 max-w-full items-center rounded-full bg-ink px-4 font-medium text-white hover:bg-black"><span className="truncate">{t.name}</span></Link>)}</div>}
+            {now.activity.length ? <Happened items={now.activity.slice(0, 5)} inside={h.theatres.length === 1} /> : <p className="text-lg text-muted">Quiet for now. New work, challenges and members will show up here.</p>}
+          </Section>
+          {now.city ? <Section title={`Around ${now.city}`} show={1}>{now.around.length ? <Happened items={now.around.slice(0, 5)} /> : <p className="text-lg text-muted">Nothing new outside your own theatres in the past two weeks.</p>}</Section>
+            : <Section title="Around you" show={1}><p className="text-lg text-muted">Add your city to see what’s happening nearby. You choose whether others see it.</p><ButtonLink to="/settings" look="quiet" className="mt-4">Add your city</ButtonLink></Section>}
+        </div>}
+        <Trending h={h} now={now} />
+        <Section title="From the arts world" show={now?.news.length ?? 0}>{now && <ArtsNews news={now.news.slice(0, 3)} />}</Section>
+        <TheWall h={h} />
+        <Section title="One work, answered with another" show={h.interpretations.length}><div className="rail grid gap-x-6 gap-y-9 md:grid-cols-2">{h.interpretations.slice(0, 2).map((p) => <PairTile key={p.answer.id} pair={p} />)}</div></Section>
+        <Section title="Now showing" show={videos?.length ?? 0} more="/watch"><div className="rail grid gap-6 sm:grid-cols-3">{videos?.slice(0, 3).map((v) => <VideoTile key={v.id} v={v} />)}</div></Section>
+        <Section title="People you might get along with" show={h.artists.length} more="/discover"><People people={h.artists.slice(0, 3)} rail /></Section>
+        <Section title="Collections you may love" show={h.collections.length} more="/discover?tab=collections"><div className="rail grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">{h.collections.map((c, i) => <CollectionTile key={c.id} c={c} position={i} />)}</div></Section>
       </>}</Load>
     </Page>
+  );
+}
+
+/** Announcements from the member's theatres and from KALA. Moderators post KALA's from here. */
+function News({ now, admin }: { now?: Happenings; admin: boolean }) {
+  const [open, setOpen] = useState<'update' | 'news' | null>(null);
+  return (
+    <Section title="News and updates" show={1}>
+      <div className="rounded-2xl bg-surface p-5 sm:p-6">
+        {now && (now.updates.length ? <Updates updates={now.updates.slice(0, 3)} /> : <p className="text-lg text-muted">No announcements yet. When your theatres or KALA have news, it’s here.</p>)}
+        {admin && <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5"><Button look="soft" onClick={() => setOpen('update')}>Post KALA news</Button><Button look="quiet" onClick={() => setOpen('news')}>Share arts news</Button></div>}
+      </div>
+      {open && <PostUpdate kind={open} onClose={() => setOpen(null)} />}
+    </Section>
+  );
+}
+
+/** The latest notifications. Looking at them here doesn't mark them as read; opening the full list does. */
+function ForYou() {
+  const { data: me } = useSession();
+  const { data: ns } = useQuery({ queryKey: ['notifications', me?.id], queryFn: () => api.notifications(), staleTime: 0 });
+  return (
+    <Section title="New for you" show={1} more={ns?.length ? '/notifications' : undefined}>
+      {!ns?.length ? ns && <p className="text-lg text-muted">When someone follows you or responds to your work, you’ll see it here.</p>
+        : <ul className="-mx-3 space-y-1">{ns.slice(0, 4).map((n) => { const s = sentence(n); return (
+          <li key={n.id}><Link to={s.to} className={`flex items-center gap-3.5 rounded-xl px-3 py-2.5 ${n.read ? 'hover:bg-ink/5' : 'bg-green-soft'}`}>
+            {n.actors[0] && <Avatar person={n.actors[0]} size={40} />}<span className="min-w-0 flex-1"><span className="line-clamp-2 leading-snug break-words">{s.text}</span><span className="text-[15px] text-muted">{ago(n.createdAt)}</span></span>
+          </Link></li>); })}</ul>}
+    </Section>
+  );
+}
+
+function Trending({ h, now }: { h: HomeSections; now?: Happenings }) {
+  const works = h.trending.slice(0, 4), tags = now?.tags ?? [], theatres = now?.busyTheatres ?? [];
+  if (!works.length && !tags.length && !theatres.length) return null;
+  return (
+    <section className="mb-14 rounded-3xl bg-ink p-5 text-white sm:p-9">
+      <h2 className="text-[28px] leading-tight font-semibold">Trending this week</h2>
+      {works.length > 0 && <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-4">{works.map((w) => (
+        <li key={w.id} className="min-w-0"><Link to={`/w/${w.id}`} className="group block"><span className="block h-44 overflow-hidden rounded-xl text-ink sm:h-56 [&>*]:h-full [&>*]:object-cover"><Cover work={w} /></span><span className="mt-2.5 block truncate font-semibold group-hover:underline">{w.title}</span></Link><Link to={`/u/${w.owner.username}`} className="block truncate text-white/75 hover:text-white">{w.owner.displayName}</Link></li>))}
+      </ul>}
+      <div className="mt-8 grid gap-8 empty:hidden md:grid-cols-2">
+        {theatres.length > 0 && <div className="min-w-0"><h3 className="text-lg font-semibold">Busiest theatres and clubs</h3><ul className="mt-2 divide-y divide-white/15">{theatres.map((t) => <li key={t.id}><Link to={`/theatres/${t.id}`} className="flex min-h-14 items-center justify-between gap-4 py-2 hover:underline"><span className="min-w-0 truncate">{t.name}</span><span className="shrink-0 text-marigold">{plural(t.memberCount, 'member')}</span></Link></li>)}</ul></div>}
+        {tags.length > 0 && <div className="min-w-0"><h3 className="text-lg font-semibold">What people are sharing and saving</h3><div className="mt-4 flex flex-wrap gap-2">{tags.map((t) => <Link key={t.tag} to={`/discover?tab=works&q=${encodeURIComponent(`#${t.tag}`)}`} className="inline-flex min-h-11 items-center rounded-full border border-white/35 px-4 hover:bg-white/10">#{t.tag}</Link>)}</div></div>}
+      </div>
+    </section>
+  );
+}
+
+/** One wall with several ways to look at it, so that the same work isn't repeated down the page. */
+function TheWall({ h }: { h: HomeSections }) {
+  const [chosen, setChosen] = useState('For you');
+  const views = [
+    { name: 'For you', works: h.forYou, more: '/discover?tab=works' },
+    { name: h.theatres.length === 1 ? h.theatres[0]!.name : 'Your theatres', works: h.fromTheatres, more: h.theatres.length === 1 ? `/theatres/${h.theatres[0]!.id}` : '/theatres' },
+    { name: 'People you follow', works: h.following },
+    { name: 'New members', works: h.newArtists },
+  ].filter((v) => v.works.length);
+  const now = views.find((v) => v.name === chosen) ?? views[0];
+  if (!now) return (
+    <section className="mb-14 grid overflow-hidden rounded-2xl bg-surface sm:grid-cols-[220px_1fr]">
+      <Tile letter={1} className="w-full max-sm:h-44 max-sm:bg-[#231b52] sm:h-full sm:bg-[#231b52]" />
+      <div className="p-6 sm:p-9"><h2 className="text-[28px] leading-tight font-semibold">The stage is ready</h2><p className="mt-2 max-w-xl text-lg text-muted">New work will hang here as people share it. Go first, or bring in someone whose work you’d love to see.</p>
+        <div className="mt-5 flex flex-wrap gap-2"><ButtonLink to="/upload">Share the first work</ButtonLink><ButtonLink to={h.theatres[0] ? `/theatres/${h.theatres[0].id}` : '/theatres'} look="quiet">{h.theatres[0] ? 'Invite people to your theatre' : 'Open a theatre'}</ButtonLink></div></div>
+    </section>
+  );
+  return (
+    <section className="mb-14">
+      <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-[28px] leading-tight font-semibold">On the wall</h2>{now.more && <Link to={now.more} className="shrink-0 py-2 font-medium text-green underline underline-offset-4">See all</Link>}</div>
+      {views.length > 1 && <div className="-mx-4 mb-7 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0 [&>*]:shrink-0">{views.map((v) => <Chip key={v.name} on={v === now} onClick={() => setChosen(v.name)}>{v.name}</Chip>)}</div>}
+      <Wall key={now.name} works={now.works} />
+    </section>
+  );
+}
+
+const HIDDEN = 'kala-first-steps-hidden';
+/** For new members, until they've done all of it or put it away. Nothing here asks anyone to post. */
+function FirstSteps({ h }: { h: HomeSections }) {
+  const { data: me } = useSession();
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(HIDDEN) === me?.id; } catch { return false; } });
+  const on = !!me && !hidden;
+  const profile = useQuery({ queryKey: ['profile', me?.username, me?.id], queryFn: () => api.profile(me!.username), enabled: on });
+  const mine = useQuery({ queryKey: ['my-collections', me?.id], queryFn: () => api.myCollections(), enabled: on });
+  if (!on || !profile.data || !mine.data) return null;
+  const steps: { letter: 0 | 1 | 2 | 3; done: boolean; title: string; text: string; to: string }[] = [
+    { letter: 1, done: h.theatres.length > 0, title: 'Find your theatre', text: 'Your university, city or friends.', to: '/theatres' },
+    { letter: 0, done: profile.data.followingCount >= 3, title: 'Follow three people', text: 'Their new work comes to you.', to: '/discover' },
+    { letter: 3, done: mine.data.some((c) => c.count > 0), title: 'Collect a work you love', text: 'Start a list in your own order.', to: '/discover?tab=works' },
+  ];
+  const left = steps.filter((s) => !s.done).length;
+  if (!left) return null;
+  const hide = () => { setHidden(true); try { localStorage.setItem(HIDDEN, me.id); } catch { /* storage refused */ } };
+  return (
+    <section className="mb-14">
+      <div className="mb-4 flex items-baseline justify-between gap-4"><h2 className="text-[28px] leading-tight font-semibold">Settle in</h2><button type="button" onClick={hide} className="min-h-11 shrink-0 text-muted underline underline-offset-4">Hide this</button></div>
+      <ul className="grid gap-4 md:grid-cols-3">{steps.map((s) => (
+        <li key={s.title}><Link to={s.to} className={`flex h-full items-center gap-4 rounded-2xl p-3 pr-5 ${s.done ? 'bg-green-soft' : 'hang bg-surface'}`}>
+          {s.done ? <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-green text-white"><Check size={28} aria-hidden /></span> : <Tile letter={s.letter} className="size-16 shrink-0 rounded-xl" />}
+          <span className="min-w-0"><span className="block text-lg leading-snug font-semibold">{s.title}</span><span className="block text-muted">{s.done ? 'Done' : s.text}</span></span>
+        </Link></li>))}
+      </ul>
+    </section>
   );
 }

@@ -37,6 +37,9 @@ const TILES: ReactElement[] = [
   </>,
 ];
 
+/** One letter of the logo as a picture: 0 the performer, 1 the spotlight, 2 sound, 3 the audience. */
+export const Tile = ({ letter, size }: { letter: 0 | 1 | 2 | 3; size: number }) => <Svg accessible={false} viewBox="0 0 100 100" width={size} height={size}>{TILES[letter]}</Svg>;
+
 /** The name in a row, or as a square of four where space is short. */
 export const Logo = ({ square = false, height }: { square?: boolean; height: number }) => (
   <Svg accessible accessibilityLabel="KALA" viewBox={square ? '0 0 200 200' : '0 0 400 100'} height={height} width={square ? height : height * 4}>

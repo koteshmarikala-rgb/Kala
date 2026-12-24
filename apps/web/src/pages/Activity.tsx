@@ -32,7 +32,7 @@ export function Connections() {
   );
 }
 
-function sentence(n: NotificationView): { text: ReactNode; to: string } {
+export function sentence(n: NotificationView): { text: ReactNode; to: string } {
   const who = [...new Set(n.actors.map((a) => a.displayName))];
   const names = who.length <= 2 ? who.join(' and ') : `${who[0]} and ${who.length - 1} others`;
   const work = n.work ? `/w/${n.work.id}` : '/', first = n.actors[0] ? `/u/${n.actors[0].username}` : '/';

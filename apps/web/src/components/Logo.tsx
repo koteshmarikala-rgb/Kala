@@ -40,3 +40,6 @@ export const Logo = ({ square = false, className = '' }: { square?: boolean; cla
     {TILES.map((tile, i) => <g key={i} transform={square ? `translate(${(i % 2) * 100} ${i > 1 ? 100 : 0})` : `translate(${i * 100})`}>{tile}</g>)}
   </svg>
 );
+
+/** One letter of the logo as a picture: 0 the performer, 1 the spotlight, 2 sound, 3 the audience. */
+export const Tile = ({ letter, className = '' }: { letter: 0 | 1 | 2 | 3; className?: string }) => <svg aria-hidden viewBox="0 0 100 100" className={className}>{TILES[letter]}</svg>;

@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { KalaError, type ErrorCode, type Profile } from '@kala/types';
 import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, type RawNotification } from '@kala/business-logic';
-import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, theatreFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { ChallengeFields, TheatreFields } from '@kala/schemas';
 import type { ArtistCard, HomeSections, NotificationView, ReportView, WorkCard } from '@kala/types';
 import type { KalaApi, Search } from '../contract';
@@ -164,6 +164,10 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
         get<Omit<HomeSections, 'forYou' | 'artists' | 'collections'>>('home_sections')]);
       return { forYou: forYou.slice(0, 9), artists: people, collections: cs, ...rest };
     },
+    happenings: () => get('happenings'),
+    updates: (theatre) => get('updates_from', { theatre: theatre ?? null }),
+    async postUpdate(input, theatreId) { const f = check(updateFields, input); done(await db.from('updates').insert({ kind: f.kind, body: f.body, link: f.link, theatre_id: theatreId ?? null })); },
+    async deleteUpdate(id) { done(await db.from('updates').delete().eq('id', id)); },
     cities: () => call('cities'),
     discoverArtists: (s) => artists(s),
     discoverWorks: (s) => works(s),
@@ -217,15 +221,17 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     async deleteChallenge(id) { done(await db.from('challenges').delete().eq('id', id)); },
     theatres: () => get('theatres'),
     theatre: (id) => get('theatre_page', { theatre: id }),
-    async createTheatre(input) {
+    async createTheatre(input, partOf) {
       const id = crypto.randomUUID();
-      nameTaken((await db.from('theatres').insert({ id, ...theatreRow(input) })).error);
+      nameTaken((await db.from('theatres').insert({ id, ...theatreRow(input), ...(partOf && { part_of: partOf }) })).error);
       return id;
     },
     async updateTheatre(id, input) { nameTaken((await db.from('theatres').update(theatreRow(input)).eq('id', id)).error); },
     async deleteTheatre(id) { done(await db.from('theatres').delete().eq('id', id)); },
     joinTheatre: (theatre, code) => call('join_theatre', { theatre, code: code ?? '' }),
     leaveTheatre: (theatre) => call('leave_theatre', { theatre }),
+    releaseClub: (club) => call('release_club', { club }),
+    setStar: (theatre, star) => call('set_star', { theatre, work: star?.kind === 'work' ? star.id : null, challenge: star?.kind === 'challenge' ? star.id : null }),
     setTheatreRole: (theatre, person, new_role) => call('set_theatre_role', { theatre, person, new_role }),
     setPicked: (work, pick) => call('set_picked', { work, pick }),
     launchNumbers: () => call('launch_numbers'),
