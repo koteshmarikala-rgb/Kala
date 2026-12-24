@@ -34,13 +34,14 @@ export function Perception(p: Props) {
 }
 
 function Heard({ w, one, onAddMeaning }: Props) {
-  const people = w.views.length + w.felt.length, line = 'flex items-center gap-3 py-2';
+  const [all, setAll] = useState(false), people = w.views.length + w.felt.length, line = 'flex items-center gap-3 py-2';
   return (
     <>
       {people > 0 && <section className="mb-6"><h2 className="text-xl font-semibold">What people felt</h2>
         {w.feelings.length > 0 && <p className="mt-3 flex flex-wrap gap-2">{w.feelings.map((f) => <Felt key={f.feeling} {...f} className="min-h-9" />)}</p>}
-        {one && w.views.length > 0 && <ul className="mt-4 space-y-3">{w.views.map((c) => <li key={c.id} className="hang rounded-2xl bg-surface px-4 pb-3">{one(c)}</li>)}</ul>}
-        {w.felt.length > 0 && <ul className="mt-4 divide-y divide-line">{w.felt.map((f) => <li key={f.person.id}><Link to={`/u/${f.person.username}`} className={line}><Avatar person={f.person} size={36} /><span className="min-w-0 flex-1 truncate font-semibold">{f.person.displayName}</span><Felt feeling={f.feeling} /></Link></li>)}</ul>}
+        {one && w.views.length > 0 && <ul className="mt-4 space-y-3">{(all ? w.views : w.views.slice(0, 5)).map((c) => <li key={c.id} className="hang flow-root rounded-2xl bg-surface px-4 pb-3">{one(c)}</li>)}</ul>}
+        {w.felt.length > 0 && <ul className="mt-4 divide-y divide-line">{(all ? w.felt : w.felt.slice(0, 5)).map((f) => <li key={f.person.id}><Link to={`/u/${f.person.username}`} className={line}><Avatar person={f.person} size={36} /><span className="min-w-0 flex-1 truncate font-semibold">{f.person.displayName}</span><Felt feeling={f.feeling} /></Link></li>)}</ul>}
+        {!all && (w.views.length > 5 || w.felt.length > 5) && <Button look="quiet" className="mt-3" onClick={() => setAll(true)}>Show everyone</Button>}
       </section>}
       {(w.meaning || !w.isMaker) && <section className="mb-6 rounded-2xl bg-ink p-5 text-white sm:p-6">
         <h2 className="text-xl font-semibold">What it means to {w.isMaker ? name(w) : 'you'}</h2>
@@ -85,7 +86,7 @@ function Feel({ w, one, from = 'work' }: Props) {
           <div className="bg-ink p-5 text-white"><h2 className="font-semibold text-marigold">{w.meaning ? `${name(w)} meant` : name(w)}</h2><p className={`mt-1.5 text-lg leading-snug break-words whitespace-pre-line ${w.meaning ? '' : 'text-white/75'}`}>{w.meaning ?? `hasn’t written down what it means yet, and has been told ${w.myView ? 'what you saw' : 'how you felt'}.`}</p>
             {!w.myView && <button type="button" className="mt-2 min-h-11 text-[15px] text-white/75 underline underline-offset-4" onClick={() => setAsking(true)}>Say what you saw</button>}</div>
         </div>
-        {one && !!w.myView?.replies.length && <div className="mt-4 rounded-2xl bg-surface px-4 pb-3">{w.myView.replies.map(one)}</div>}
+        {one && !!w.myView?.replies.length && <div className="mt-4 flow-root rounded-2xl bg-surface px-4 pb-3">{w.myView.replies.map(one)}</div>}
         <Meet w={w} saw={w.myView?.body} />
         {one && w.views.length > 0 && <details className="mt-3"><summary className="flex min-h-11 items-center font-medium">What {plural(w.views.length, 'other person', 'other people')} saw</summary>{w.views.map(one)}</details>}
       </section>}
