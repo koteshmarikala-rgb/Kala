@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { api, demo, signInProblem, useAct, useSession } from '../lib/api';
+import { api, demo, keepArrival, signInProblem, useAct, useSession } from '../lib/api';
 import { ChallengePanel, CollectionTile, Cover } from '../components/cards';
 import { Button, ButtonLink, Field, Page, Title } from '../components/ui';
 
@@ -53,7 +53,7 @@ export function SignIn() {
   if (me && !demo) return <Navigate to={me.onboarded ? from : '/welcome'} replace state={{ from }} />;
   const send = async () => {
     setBusy(true);
-    const result = await act(() => api.signIn(email, from));
+    const result = await act(() => api.signIn(email, keepArrival(from)));
     setBusy(false);
     if (result === 'check_email') setSent(email.trim());
     if (result === 'signed_in') navigate((await api.session())?.onboarded ? from : '/welcome', { state: { from } });

@@ -1,5 +1,5 @@
 import type { ConnectionReason, Discipline, Role } from '@kala/types';
-import { DAY, HOUR } from '@kala/business-logic';
+import { DAY, HOUR, indiaDay } from '@kala/business-logic';
 import { TERMS_VERSION } from '@kala/schemas';
 import { ART } from './art';
 import type { Data } from './store';
@@ -113,10 +113,11 @@ export function seed(now: number): Data {
   const owner = (id: string) => works.find((w) => w.id === id)!.ownerId;
   const note = (n: number, kind: Data['notifications'][number]['kind'], actorId: string, hours: number, workId: string | null = null, text: string | null = null) =>
     ({ id: `n${n}`, userId: 'ananya', kind, actorId, workId, text, createdAt: ago(hours * HOUR), read: hours > 40 });
+  const joinedDaysAgo = (i: number) => 40 - 4 * i;
   return {
     me: null,
     profiles: [
-      ...PEOPLE.map(([id, name, role, city, disciplines, interests, bio, isFounding = false]) => profile(id, name, { role, city, disciplines, interests, bio, isFounding })),
+      ...PEOPLE.map(([id, name, role, city, disciplines, interests, bio, isFounding = false], i) => profile(id, name, { role, city, disciplines, interests, bio, isFounding, termsAcceptedAt: ago(joinedDaysAgo(i) * DAY) })),
       profile('kala_team', 'KALA team', { role: 'organisation', isAdmin: true, bio: 'Curation and moderation.', disciplines: ['Painting and drawing'] }),
     ],
     works,
@@ -151,6 +152,9 @@ export function seed(now: number): Data {
       { id: 'r1', reporterId: 'meher', targetType: 'work', targetId: 'weave', ownerId: owner('weave'), reason: 'ai_undisclosed', note: 'Is this generated? It isn’t labelled.', createdAt: ago(80 * HOUR), status: 'open', resolvedBy: null, resolvedAt: null },
       { id: 'r2', reporterId: 'arjun', targetType: 'work', targetId: 'auto', ownerId: owner('auto'), reason: 'stolen', note: 'I think I’ve seen this on a poster. Please check.', createdAt: ago(6 * HOUR), status: 'open', resolvedBy: null, resolvedAt: null },
     ],
+    // Most people come back; every fourth one doesn't.
+    visits: Object.fromEntries(PEOPLE.map(([id], i) => [id, (i % 4 === 3 ? [0] : [0, 2, 5, 11, 19, 26, 33, 38]).filter((d) => d <= joinedDaysAgo(i)).map((d) => indiaDay(now - (joinedDaysAgo(i) - d) * DAY))])),
+    arrivals: Object.fromEntries(PEOPLE.map(([id], i) => [id, i % 3 === 1 ? 'theatre' : i === 5 ? 'work' : 'direct'])),
     files: {},
   };
 }

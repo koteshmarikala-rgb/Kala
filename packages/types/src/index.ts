@@ -311,6 +311,33 @@ export interface HomeSections {
   trending: WorkCard[];
 }
 
+/** What someone opened to find KALA: a link shared from the app, or "direct" for everything else. */
+export type SharedKind = 'work' | 'collection' | 'challenge' | 'theatre';
+export type Arrival = SharedKind | 'direct';
+/** `of` counts only the people, or works, the question applies to so far. */
+export interface Part { n: number; of: number }
+export interface GroupNumbers {
+  joined: number;
+  /** Creators: published within 7 days. Viewers: followed, commented, collected or published within 7 days. */
+  acted: Part;
+  back7: Part;
+  back30: Part;
+  /** Entered a challenge in the past 7 days, out of those who visited in them. */
+  entered: Part;
+  posted: Part;
+}
+/** Totals for KALA's moderators, who aren't counted themselves. Days are India's, and weeks start on Friday. */
+export interface LaunchNumbers {
+  creators: GroupNumbers;
+  viewers: GroupNumbers;
+  shared: Part;
+  /** Challenge entries with at least one interpretation. */
+  answered: Part;
+  works: number;
+  /** Eight weeks, this one first. */
+  weeks: { start: string; joined: number; active: number; entries: number; interpretations: number }[];
+}
+
 export type ErrorCode =
   | 'signed_out' | 'not_available' | 'not_allowed' | 'invalid' | 'username_taken'
   | 'rate_limited' | 'already_requested' | 'too_soon';

@@ -127,6 +127,8 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
         new_disciplines: f.disciplines, new_interests: f.interests, adult: f.adult, accepted_terms: TERMS_VERSION,
       });
     },
+    recordVisit: () => call('record_visit'),
+    recordArrival: (via) => call('record_arrival', { via }),
     async updateProfile(patch) {
       const f = check(profileUpdate, patch);
       const row = { display_name: f.displayName, bio: f.bio, city: f.city, show_city: f.showCity, link: f.link, disciplines: f.disciplines, interests: f.interests };
@@ -224,6 +226,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     leaveTheatre: (theatre) => call('leave_theatre', { theatre }),
     setTheatreRole: (theatre, person, new_role) => call('set_theatre_role', { theatre, person, new_role }),
     setPicked: (work, pick) => call('set_picked', { work, pick }),
+    launchNumbers: () => call('launch_numbers'),
     setFounding: (person, founding) => call('set_founding', { person, founding }),
 
     myCollections: (workId) => get('my_collections', { work: workId ?? null }),

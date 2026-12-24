@@ -1,9 +1,9 @@
 import {
-  KalaError, type ArtistCard, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
+  KalaError, type Arrival, type ArtistCard, type GroupNumbers, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
   type Message, type Profile, type TheatreCard, type WorkCard,
 } from '@kala/types';
 import {
-  DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, scoreArtist, scoreWork, type Taste,
+  DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, indiaDay, scoreArtist, scoreWork, type Taste,
 } from '@kala/business-logic';
 import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, theatreFields, username, workFields } from '@kala/schemas';
 import type { KalaApi, Search } from '../contract';
@@ -25,6 +25,41 @@ const clipUrl = (c: (typeof CLIPS)[string]) => (globalThis.document?.createEleme
 
 const gone = () => new KalaError('not_available', 'This content isn’t available.');
 const by = <T>(f: (x: T) => string | number) => (a: T, b: T) => (f(a) < f(b) ? 1 : f(a) > f(b) ? -1 : 0);
+
+/** The same counts as launch_numbers() in the database. */
+function countLaunch(d: Data, now: number): LaunchNumbers {
+  const today = dayNumber(indiaDay(now)), thisWeek = today - (new Date(today * DAY).getUTCDay() + 2) % 7; // Weeks start on Friday.
+  const dayOf = (at: string) => dayNumber(indiaDay(at));
+  const works = d.works.filter((w) => !w.hidden), entries = works.filter((w) => w.challengeId);
+  const people = d.profiles.filter((p) => p.onboarded && !p.isAdmin).map((p) => {
+    const at = Date.parse(p.termsAcceptedAt!), early = (x: string) => Date.parse(x) < at + 7 * DAY, mine = d.works.filter((w) => w.ownerId === p.id);
+    const joined = dayOf(p.termsAcceptedAt!), visits = (d.visits[p.id] ?? []).map(dayNumber), own = new Set(d.collections.filter((c) => c.ownerId === p.id).map((c) => c.id));
+    return {
+      id: p.id, viewer: p.role === 'enthusiast', joined, visits, published: mine.some((w) => early(w.createdAt)), posted: mine.length > 0,
+      joinedIn: d.follows.some((f) => f.a === p.id && early(f.at)) || d.comments.some((c) => c.authorId === p.id && early(c.createdAt)) || d.items.some((i) => own.has(i.collectionId) && early(i.at)),
+      active: visits.some((v) => v > today - 7), entered: mine.some((w) => w.challengeId && now - Date.parse(w.createdAt) < 7 * DAY),
+    };
+  });
+  const part = <T>(all: T[], yes: (x: T) => boolean) => ({ n: all.filter(yes).length, of: all.length });
+  const group = (viewer: boolean): GroupNumbers => {
+    const all = people.filter((p) => p.viewer === viewer), week = all.filter((p) => p.joined + 7 < today);
+    return {
+      joined: all.length, acted: part(week, (p) => p.published || (viewer && p.joinedIn)), back7: part(week, (p) => p.visits.some((v) => v > p.joined && v <= p.joined + 7)),
+      back30: part(all.filter((p) => p.joined + 30 < today), (p) => p.visits.some((v) => v >= p.joined + 30)), entered: part(all.filter((p) => p.active), (p) => p.entered), posted: part(all, (p) => p.posted),
+    };
+  };
+  return {
+    creators: group(false), viewers: group(true), works: works.length,
+    shared: part(people.filter((p) => d.arrivals[p.id]), (p) => d.arrivals[p.id] !== 'direct'), answered: part(entries, (e) => works.some((w) => w.interpretsId === e.id)),
+    weeks: Array.from({ length: 8 }, (_, i) => {
+      const start = thisWeek - 7 * i, during = (day: number) => day >= start && day < start + 7;
+      return {
+        start: new Date(start * DAY).toISOString().slice(0, 10), joined: people.filter((p) => during(p.joined)).length, active: people.filter((p) => p.visits.some(during)).length,
+        entries: entries.filter((w) => during(dayOf(w.createdAt))).length, interpretations: works.filter((w) => w.interpretsId && during(dayOf(w.createdAt))).length,
+      };
+    }),
+  };
+}
 
 export function createDemoApi(store: Store, now: () => number = Date.now): DemoApi {
   let d!: Data;
@@ -275,6 +310,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       Object.assign(p, f, { onboarded: true, termsAcceptedAt: iso(), termsVersion: TERMS_VERSION });
       return toProfile(p);
     }),
+    recordVisit: write(() => { const id = need().id, day = indiaDay(now()), mine = (d.visits[id] ??= []); if (!mine.includes(day)) mine.push(day); }),
+    recordArrival: write((via: Arrival) => { d.arrivals[need().id] ??= via; }),
     updateProfile: write((patch) => { Object.assign(need(), check(profileUpdate, patch)); }),
     setAvatar: write((image: Blob | null) => {
       if (image && checkFile(image) !== 'image') throw new KalaError('invalid', 'Choose an image for your photo.');
@@ -295,6 +332,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         theatres: d.theatres.filter((t) => roleIn(t.id)).map((t) => t.name),
         comments: d.comments.filter((c) => c.authorId === p.id),
         messagesSent: d.messages.filter((m) => m.from === p.id).map((m) => ({ to: person(m.to)?.username, body: m.body, sentAt: m.createdAt })),
+        daysVisited: d.visits[p.id] ?? [], arrivedFrom: d.arrivals[p.id] ?? null,
       }, null, 2);
     }),
     deleteAccount: write(() => {
@@ -305,6 +343,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const avatar = person(id)?.avatar;
       if (avatar?.startsWith('file:')) delete d.files[avatar.slice(5)];
       const without = (rows: { a: string; b: string; at: string }[]) => rows.filter((r) => r.a !== id && r.b !== id);
+      delete d.visits[id]; delete d.arrivals[id];
       Object.assign(d, {
         me: null,
         collections: d.collections.filter((c) => !mine.has(c.id)), items: d.items.filter((i) => !mine.has(i.collectionId)),
@@ -503,6 +542,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       if (on) notify(w.ownerId, 'picked', { system: true, workId: id, text: d.theatres.find((t) => t.id === w.theatreId)?.name ?? 'KALA' });
       else d.notifications = d.notifications.filter((n) => !(n.kind === 'picked' && n.workId === id));
     }),
+    launchNumbers: read(() => { needAdmin(); return countLaunch(d, now()); }),
     setFounding: write((id: string, on: boolean) => { needAdmin(); seenPerson(id).isFounding = on; }),
 
     myCollections: read((workId?: string) => d.collections.filter((c) => c.ownerId === need().id).sort(by((c) => c.createdAt))

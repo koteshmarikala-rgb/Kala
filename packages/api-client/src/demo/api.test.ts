@@ -146,3 +146,25 @@ it('shows members-only videos to members alone', async () => {
   await as('sara');
   expect((await api.videos()).map((v) => v.id)).toEqual(['chai-loop', 'strings']);
 });
+
+it('counts who comes back and who arrived from a shared link, for moderators only', async () => {
+  await as('arjun');
+  expect(await code(api.launchNumbers())).toBe('not_allowed');
+  await as('kala_team');
+  const before = await api.launchNumbers();
+  await api.signIn('new@example.com', '/');
+  await api.completeOnboarding({ role: 'enthusiast', displayName: 'New', username: 'newcomer', bio: '', city: '', showCity: false, disciplines: ['Music'], interests: ['a', 'b', 'c', 'd', 'e'], adult: true, terms: true });
+  await api.recordArrival('challenge');
+  await api.recordArrival('direct'); // Only the first answer counts.
+  await api.recordVisit();
+  now += 3 * DAY;
+  await api.recordVisit(); await api.recordVisit();
+  await as('kala_team');
+  await api.recordVisit(); // Moderators aren't counted.
+  const early = await api.launchNumbers();
+  expect(early.viewers.joined).toBe(before.viewers.joined + 1);
+  expect(early.viewers.back7).toEqual(before.viewers.back7); // Too soon to say.
+  expect(early.shared).toEqual({ n: before.shared.n + 1, of: before.shared.of + 1 });
+  now += 5 * DAY;
+  expect((await api.launchNumbers()).viewers.back7).toEqual({ n: before.viewers.back7.n + 1, of: before.viewers.back7.of + 1 });
+});

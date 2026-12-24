@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { DISCIPLINES, INTERESTS, ROLES, type Discipline, type Role } from '@kala/types';
 import { username as usernameRule } from '@kala/schemas';
 import { track } from '@kala/analytics';
-import { api, useAct, useSession } from '../lib/api';
+import { api, recordArrival, useAct, useSession } from '../lib/api';
 import { People } from '../components/cards';
 import { Button, Check, Chip, Field, Load, Page, Title } from '../components/ui';
 
@@ -50,6 +50,7 @@ function Steps({ who, onDone }: { who: string; onDone: () => void }) {
       return joined;
     });
     if (!p) return set({ step: 3 });
+    recordArrival();
     track('sign_up', { method: 'email' });
     track('onboarding_complete', { role: p.role, disciplines: p.disciplines.join(','), interests_count: p.interests.length });
     try { localStorage.removeItem(DRAFT); } catch { /* storage refused */ }

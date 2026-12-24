@@ -13,6 +13,7 @@ export function Moderation() {
   return (
     <Page narrow>
       <Title sub="The most serious reports come first. Anything past its target time is marked overdue.">Moderation</Title>
+      <p className="-mt-3 mb-7"><Link to="/admin/numbers" className="inline-flex min-h-11 items-center font-medium text-green underline">See the launch numbers</Link></p>
       <Load q={q}>{(rs) => rs.length ? <ul className="space-y-4">{rs.map((r) => (
         <li key={r.id} className="rounded-2xl border border-line bg-surface p-5">
           <div className="flex gap-4">

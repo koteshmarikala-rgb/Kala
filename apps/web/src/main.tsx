@@ -22,6 +22,7 @@ import { Messages } from './pages/Messages';
 import { Watch } from './pages/Watch';
 import { Settings } from './pages/Settings';
 import { Moderation } from './pages/Moderation';
+import { Numbers } from './pages/Numbers';
 import { Legal } from './pages/Legal';
 import './index.css';
 
@@ -75,6 +76,7 @@ const routes = [{
       { path: '/notifications', element: <Notifications /> },
       { path: '/settings', element: <Settings /> },
       { path: '/admin', element: <Moderation /> },
+      { path: '/admin/numbers', element: <Numbers /> },
     ] },
     { path: '*', element: <Lost /> },
   ],

@@ -1,4 +1,4 @@
-import type { Challenge, Collection, Comment, ConnectionReason, Profile, ReportReason, ReportTarget, Theatre, TheatreRole, Work } from '@kala/types';
+import type { Arrival, Challenge, Collection, Comment, ConnectionReason, Profile, ReportReason, ReportTarget, Theatre, TheatreRole, Work } from '@kala/types';
 import type { RawNotification } from '@kala/business-logic';
 
 export type ProfileRow = Omit<Profile, 'avatarUrl'> & { email: string; avatar: string | null };
@@ -37,6 +37,9 @@ export interface Data {
   messages: MessageRow[];
   notifications: RawNotification[];
   reports: ReportRow[];
+  /** Days each person used KALA, such as 2027-01-18. */
+  visits: Record<string, string[]>;
+  arrivals: Record<string, Arrival>;
   files: Record<string, Blob>;
 }
 
@@ -48,7 +51,7 @@ export const memoryStore = (): Store => {
 };
 
 /** Keeps demo data in this browser. If storage is refused, the demo still works until reload. */
-export function browserStore(name = 'kala-demo-v3'): Store {
+export function browserStore(name = 'kala-demo-v4'): Store {
   const open = () => new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('data');

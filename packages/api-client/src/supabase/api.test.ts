@@ -380,6 +380,34 @@ describe.skipIf(!url)('Supabase', () => {
     await ana.api.setBlocked(ben.id, false);
   });
 
+  it('counts launch numbers without showing anyone’s days', async () => {
+    const before = await mod.api.launchNumbers(), flo = await join('flo'), day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    await flo.api.recordArrival('theatre'); await flo.api.recordArrival('direct'); // Only the first answer counts.
+    await flo.api.recordVisit(); await flo.api.recordVisit(); await mod.api.recordVisit();
+    for (const who of [flo.api, visitor]) expect(await code(who.launchNumbers())).toBe('not_allowed');
+    expect(await code(visitor.recordVisit())).toBe('not_allowed');
+    for (const t of ['visits', 'arrivals']) for (const db of [flo.db, mod.db, visitorDb]) {
+      expect((await db.from(t).select()).error, t).toBeTruthy();
+      expect((await db.from(t).insert({ user_id: flo.id })).error, t).toBeTruthy();
+    }
+    const joined = await mod.api.launchNumbers();
+    expect(joined.creators.joined).toBe(before.creators.joined + 1);
+    expect(joined.shared).toEqual({ n: before.shared.n + 1, of: before.shared.of + 1 });
+    expect(joined.weeks).toHaveLength(8);
+    expect(new Date(joined.weeks[0]!.start).getUTCDay()).toBe(5);
+    expect(joined.weeks[0]!.active).toBe(before.weeks[0]!.active + 1); // The moderator's visit isn't counted.
+    expect(joined.creators.back7).toEqual(before.creators.back7); // Too soon to say.
+    // Pretend they joined 10 days ago: a visit today is outside the first week, so they didn't come back in time.
+    await root.from('profiles').update({ terms_accepted_at: day(10) }).eq('id', flo.id);
+    expect((await mod.api.launchNumbers()).creators.back7).toEqual({ n: before.creators.back7.n, of: before.creators.back7.of + 1 });
+    await root.from('profiles').update({ terms_accepted_at: day(40) }).eq('id', flo.id);
+    expect((await mod.api.launchNumbers()).creators.back30).toEqual({ n: before.creators.back30.n + 1, of: before.creators.back30.of + 1 });
+    expect(JSON.parse(await flo.api.exportData())).toMatchObject({ arrivedFrom: 'theatre', daysVisited: [expect.any(String)] });
+    await flo.api.recordArrival('work'); // Joined too long ago to say.
+    await flo.api.deleteAccount();
+    expect((await mod.api.launchNumbers()).creators.joined).toBe(before.creators.joined);
+  });
+
   it('deletes an account with its files', async () => {
     const eve = await join('eve'), w = await share(eve, 'Gone soon');
     await eve.api.setAvatar(jpg);

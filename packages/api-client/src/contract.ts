@@ -1,5 +1,5 @@
 import type {
-  ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, HomeSections, NotificationKind,
+  Arrival, ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, HomeSections, LaunchNumbers, NotificationKind,
   NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, TheatreCard, TheatreDetail, TheatreRole, VideoCard, WorkCard, WorkDetail,
 } from '@kala/types';
 import type {
@@ -33,6 +33,10 @@ export interface KalaApi {
   signOut(): Promise<void>;
   usernameAvailable(name: string): Promise<boolean>;
   completeOnboarding(input: OnboardingInput): Promise<Profile>;
+  /** Notes that the caller used KALA today. Safe to repeat. */
+  recordVisit(): Promise<void>;
+  /** Notes how someone who just joined found KALA. Only the first answer counts. */
+  recordArrival(via: Arrival): Promise<void>;
   updateProfile(patch: ProfileUpdate): Promise<void>;
   setAvatar(image: Blob | null): Promise<void>;
   setNotificationMuted(kind: NotificationKind, muted: boolean): Promise<void>;
@@ -119,6 +123,8 @@ export interface KalaApi {
   report(type: ReportTarget, id: string, f: ReportFields): Promise<void>;
   reports(): Promise<ReportView[]>;
   resolveReport(id: string, action: 'dismiss' | 'hide'): Promise<void>;
+  /** Moderators only. */
+  launchNumbers(): Promise<LaunchNumbers>;
   setFounding(personId: string, founding: boolean): Promise<void>;
   setFeatured(collectionId: string, featured: boolean): Promise<void>;
 }

@@ -2,7 +2,8 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Rea
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 import { browserStore, createDemoApi, createSupabaseApi, type DemoApi, type KalaApi } from '@kala/api-client';
-import { KalaError, type ChallengeCard } from '@kala/types';
+import { KalaError, type ChallengeCard, type SharedKind } from '@kala/types';
+import { indiaDay } from '@kala/business-logic';
 import { track } from '@kala/analytics';
 
 export const isSingleFile = import.meta.env.MODE === 'singlefile';
@@ -15,6 +16,44 @@ const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key } = import.meta.env;
 /** Demo tools (switching person, reset). Null when the app is connected to Supabase. */
 export const demo: DemoApi | null = url && key && !isSingleFile ? null : createDemoApi(browserStore());
 export const api: KalaApi = demo ?? createSupabaseApi(url!, key!, { siteUrl: window.location.origin });
+
+// Links shared from KALA end in ?from=<what was shared>. Remember it until the visitor joins, and tidy the address.
+const ARRIVAL = 'kala-arrival';
+const readArrival = () => { try { const [kind, at] = (localStorage.getItem(ARRIVAL) ?? '').split(' '); return kind && Date.now() - Number(at) < 30 * 86_400_000 ? (kind as SharedKind) : null; } catch { return null; } };
+let arrival = readArrival();
+if (!isSingleFile) {
+  const here = new URL(window.location.href), from = here.searchParams.get('from');
+  if (from && ['work', 'collection', 'challenge', 'theatre'].includes(from)) {
+    arrival = from as SharedKind;
+    try { localStorage.setItem(ARRIVAL, `${from} ${Date.now()}`); } catch { /* storage refused */ }
+    here.searchParams.delete('from');
+    window.history.replaceState(window.history.state, '', here);
+  }
+}
+/** The emailed sign-in link may open in another browser, so it carries how the visitor arrived. */
+export const keepArrival = (path: string) => (arrival && !isSingleFile ? `${path}?from=${arrival}` : path);
+/** Counting never gets in anyone's way: if it fails, the person carries on. */
+export const recordArrival = () => {
+  api.recordArrival(arrival ?? 'direct').catch(() => {});
+  arrival = null;
+  try { localStorage.removeItem(ARRIVAL); } catch { /* storage refused */ }
+};
+/** Counts a member's visit once a day, also when a tab left open is looked at again the next day. */
+export function useVisits(member?: string) {
+  useEffect(() => {
+    if (!member) return;
+    let last = '';
+    const look = () => {
+      const today = indiaDay(Date.now());
+      if (document.visibilityState !== 'visible' || last === today) return;
+      last = today;
+      api.recordVisit().catch(() => { last = ''; });
+    };
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [member]);
+}
 
 export const messageOf = (e: unknown) => (e instanceof KalaError ? e.message : 'Something went wrong. Please try again.');
 
@@ -70,9 +109,9 @@ export function useGate() {
 /** Sends a link through the phone's share sheet, or copies it on a computer. */
 export function useShare() {
   const { say } = useAct();
-  return async (what: 'work' | 'collection' | 'challenge' | 'theatre', path: string, title: string) => {
+  return async (what: SharedKind, path: string, title: string) => {
     if (isSingleFile) return say('Links can be shared in the live app, not in this demo.');
-    const url = window.location.origin + path;
+    const url = `${window.location.origin}${path}?from=${what}`;
     if (typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
       try { await navigator.share({ title: `${title} on KALA`, url }); track('share_link', { what, method: 'share' }); } catch { /* closed without sharing */ }
       return;

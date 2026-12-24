@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } fr
 import { useQuery } from '@tanstack/react-query';
 import { Bell, Compass, House, Layers, MessageCircle, Play, Plus, ShieldCheck, Theater, UsersRound } from 'lucide-react';
 import type { DemoApi } from '@kala/api-client';
-import { api, demo, plural, useAct, useSession } from '../lib/api';
+import { api, demo, plural, useAct, useSession, useVisits } from '../lib/api';
 import { Avatar, Button, ButtonLink, Dialog } from './ui';
 
 const Badge = ({ n, className = '' }: { n?: number; className?: string }) => (n ? <span className={`absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[13px] font-semibold text-white ${className}`}>{n > 9 ? '9+' : n}</span> : null);
@@ -38,6 +38,7 @@ export function Shell({ embedded }: { embedded?: boolean }) {
   const writing = useLocation().pathname.startsWith('/messages'); // Messages fill the screen, so there's no footer.
   const messages = badges?.messages ?? 0, requests = badges?.requests ?? 0;
   const member = !!me?.onboarded;
+  useVisits(member ? me.id : undefined);
   const mine = `/u/${me?.username}`;
   return (
     <div style={{ '--demo-bar': demo ? '44px' : '0px' } as CSSProperties} className={`min-h-dvh ${!member ? '' : writing ? 'pb-16 md:pb-0' : 'pb-20 md:pb-0'}`}>
