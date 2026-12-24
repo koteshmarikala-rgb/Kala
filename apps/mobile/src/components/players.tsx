@@ -8,12 +8,12 @@ import { C } from '../theme';
 import { T } from './text';
 import { Picture } from './ui';
 
-const Big = ({ children }: { children: React.ReactNode }) => <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(32,32,31,0.8)', alignItems: 'center', justifyContent: 'center' }}>{children}</View>;
+const Big = ({ children }: { children: React.ReactNode }) => <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(18,14,36,0.8)', alignItems: 'center', justifyContent: 'center' }}>{children}</View>;
 
 /** Shows a still until it's tapped. Nothing downloads before that, to save people's data. */
 export function Video({ uri, poster, width, height, title, autoPlay, onPlay }: { uri: string; poster: string | null; width: number; height: number; title: string; autoPlay?: boolean; onPlay?: () => void }) {
   const [on, setOn] = useState(!!autoPlay), screen = useWindowDimensions();
-  const frame = { width: '100%', aspectRatio: Math.max(width / height || 16 / 9, (screen.width - 32) / (screen.height * 0.62)), borderRadius: 12, overflow: 'hidden', backgroundColor: '#171a18' } as const;
+  const frame = { width: '100%', aspectRatio: Math.max(width / height || 16 / 9, (screen.width - 32) / (screen.height * 0.62)), borderRadius: 12, overflow: 'hidden', backgroundColor: '#0c0919' } as const;
   useEffect(() => { if (on) onPlay?.(); }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
   if (on) return <View style={frame}><Playing uri={uri} title={title} /></View>;
   return (
@@ -53,9 +53,9 @@ export function Sound({ uri, title }: { uri: string; title: string }) {
   const part = now.duration ? Math.min(1, now.currentTime / now.duration) : 0;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, backgroundColor: C.surface }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${now.playing ? 'Pause' : 'Play'} ${title}`} onPress={press} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}>{now.playing ? <Pause size={22} color="#fff" fill="#fff" /> : <Play size={22} color="#fff" fill="#fff" />}</Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${now.playing ? 'Pause' : 'Play'} ${title}`} onPress={press} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.main, alignItems: 'center', justifyContent: 'center' }}>{now.playing ? <Pause size={22} color={C.night} fill={C.night} /> : <Play size={22} color={C.night} fill={C.night} />}</Pressable>
       <Pressable accessibilityLabel="Move to another moment" onLayout={(e) => setWide(e.nativeEvent.layout.width)} onPress={(e) => { if (now.duration) player.seekTo((e.nativeEvent.locationX / wide) * now.duration); }} style={{ flex: 1, height: 44, justifyContent: 'center' }}>
-        <View pointerEvents="none" style={{ height: 5, borderRadius: 3, backgroundColor: C.line }}><View style={{ height: 5, borderRadius: 3, width: `${part * 100}%`, backgroundColor: C.green }} /></View>
+        <View pointerEvents="none" style={{ height: 5, borderRadius: 3, backgroundColor: C.line }}><View style={{ height: 5, borderRadius: 3, width: `${part * 100}%`, backgroundColor: C.main }} /></View>
       </Pressable>
       <T size={14} color={C.muted}>{clock(now.currentTime)}{now.duration ? ` / ${clock(now.duration)}` : ''}</T>
     </View>

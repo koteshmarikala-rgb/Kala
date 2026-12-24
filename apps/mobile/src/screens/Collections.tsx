@@ -18,7 +18,7 @@ export function MyCollections() {
   return (
     <>
       <Button wide look="soft" icon={Plus} label="New collection" onPress={() => setCreating(true)} style={{ marginBottom: 24 }} />
-      <Load q={q}>{(cs) => cs.length ? <CollectionList cs={cs} owner={false} /> : <Empty title="Make your first collection" action={<Button label="Browse works" onPress={() => nav.navigate('Start', { screen: 'Discover', params: { tab: 'works' } })} />}>Find a few works you love, then put them in order.</Empty>}</Load>
+      <Load q={q}>{(cs) => cs.length ? <CollectionList cs={cs} owner={false} /> : <Empty title="Make your first collection" action={<Button label="Browse works" onPress={() => nav.navigate('Discover', { tab: 'works' })} />}>Find a few works you love, then put them in order.</Empty>}</Load>
       {creating && <Sheet title="New collection" onClose={() => setCreating(false)}><CollectionForm submit="Create collection" onSubmit={async (f) => { const id = await act(() => api.createCollection(f)); if (id) { track('collection_create', { source: 'page' }); setCreating(false); nav.push('Collection', { id }); } }} /></Sheet>}
     </>
   );
@@ -48,11 +48,11 @@ function Detail({ c, mine, admin, visitor }: { c: CollectionDetail; mine: boolea
         {mine && <><IconButton label="Edit collection" icon={Pencil} onPress={() => setOpen('edit')} /><IconButton label="Delete collection" icon={Trash2} onPress={() => setOpen('delete')} /></>}
         {admin && c.isPublic && <Button look="soft" icon={Star} label={c.featured ? 'Stop featuring' : 'Feature'} onPress={() => act(() => api.setFeatured(c.id, !c.featured), c.featured ? 'No longer featured.' : 'Now featured.')} />}
       </Row>
-      {!order.length && <Empty title="Nothing here yet" action={mine ? <Button label="Find works to add" onPress={() => nav.navigate('Start', { screen: 'Discover', params: { tab: 'works' } })} /> : undefined} />}
+      {!order.length && <Empty title="Nothing here yet" action={mine ? <Button label="Find works to add" onPress={() => nav.navigate('Discover', { tab: 'works' })} /> : undefined} />}
       {mine && order.length > 1 && <T color={C.muted} style={{ marginBottom: 14 }}>Use the arrows to rank. Your favourite goes first.</T>}
       <View style={{ gap: 12 }}>{order.map((w, i) => (
         <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, padding: 12 }}>
-          <T size={i ? 24 : 40} w={600} center color={i ? C.ink : C.terracotta} maxFontSizeMultiplier={1.1} style={{ width: i > 8 ? 34 : 28 }}>{i + 1}</T>
+          <T size={i ? 24 : 40} w={600} center color={i ? C.ink : C.main} maxFontSizeMultiplier={1.1} style={{ width: i > 8 ? 34 : 28 }}>{i + 1}</T>
           <Pressable accessibilityRole="link" accessibilityLabel={w.title} onPress={() => nav.push('Work', { id: w.id })} style={{ width: i ? 80 : 112, height: i ? 80 : 112, borderRadius: 4, overflow: 'hidden' }}><Cover work={w} mini /></Pressable>
           <View style={{ flex: 1 }}><T size={i ? 17 : 20} w={600} numberOfLines={2}>{w.title}</T><T color={C.muted} numberOfLines={1}>{w.owner.displayName}</T>
             {mine && <View style={{ flexDirection: 'row', marginLeft: -12 }}><IconButton label={`Move ${w.title} up`} icon={ArrowUp} disabled={!i} onPress={() => move(i, i - 1)} /><IconButton label={`Move ${w.title} down`} icon={ArrowDown} disabled={i === order.length - 1} onPress={() => move(i, i + 1)} /><IconButton label={`Remove ${w.title}`} icon={X} onPress={() => act(() => api.setInCollection(c.id, w.id, false), 'Removed.')} /></View>}</View>

@@ -1,9 +1,13 @@
 import type { KalaApi } from '@kala/api-client/contract';
-import { createDemoApi, memoryStore, type DemoApi } from '@kala/api-client/demo';
+import type { DemoApi } from '@kala/api-client/demo';
+import { previewApi } from './preview';
 
 // In a browser the app is only a preview with sample people. The real website is apps/web.
 export const SITE = 'https://kala-dusky.vercel.app';
-export const demo: DemoApi | null = createDemoApi(memoryStore());
-export const api: KalaApi = demo;
+const preview = previewApi();
+export const demo: DemoApi | null = preview;
+export const api: KalaApi = preview;
 export const finishSignIn = async (_url: string): Promise<string | null> => null;
 export { sampleFace } from './faces';
+export { Guide } from './guide';
+export { moodOf, sampleEmail, SampleMap, samplePiece, samplePlaces } from './preview';

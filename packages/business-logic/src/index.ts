@@ -4,3 +4,4 @@ export * from './notifications';
 export * from './days';
 export * from './legal';
 export * from './star';
+export * from './suggest';

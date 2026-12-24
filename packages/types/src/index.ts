@@ -65,6 +65,12 @@ export const NOTIFICATION_KINDS = {
 } as const;
 export type NotificationKind = keyof typeof NOTIFICATION_KINDS;
 
+/** A like with a word. The order is the order people see. */
+export const FEELINGS = {
+  moved: 'Moved me', smile: 'Made me smile', calm: 'Calmed me', think: 'Made me think', create: 'Makes me want to create',
+} as const;
+export type Feeling = keyof typeof FEELINGS;
+
 export type FileKind = 'image' | 'audio' | 'video';
 /** "text" is a written piece, which has no file. */
 export type MediaKind = FileKind | 'text';
@@ -104,6 +110,8 @@ export interface Work {
   width: number;
   height: number;
   noAiTraining: boolean;
+  /** The artist would like to hear what works and what to try. */
+  wantsFeedback: boolean;
   ownershipConfirmed: boolean;
   hidden: boolean;
   /** The words of a written piece, and empty for everything else. Cards carry only the start. */
@@ -131,6 +139,12 @@ export interface WorkCard extends Work {
   thumbUrl: string | null;
   likeCount: number;
   liked: boolean;
+  /** The caller's own. Null for a plain like, or none. */
+  feeling: Feeling | null;
+  /** The artist wrote what it means to them. */
+  hasMeaning: boolean;
+  /** The caller has said what they saw in it. */
+  answered: boolean;
   collected: boolean;
   reason?: string;
 }
@@ -150,7 +164,17 @@ export interface WorkDetail extends WorkCard {
   mediaUrl: string | null;
   original: WorkCard | null;
   interpretations: WorkCard[];
+  /** Most felt first. */
+  feelings: { feeling: Feeling; count: number }[];
+  /** What it means to the artist. Null when they haven't said, and until the caller has said what they saw. */
+  meaning: string | null;
+  /** What the caller saw. It's a comment that answers one question, so it's deleted and reported as one. */
+  myView: CommentView | null;
+  /** What others saw. Empty until the caller has answered; the artist always sees them. */
+  views: CommentView[];
+  viewCount: number;
   comments: CommentView[];
+  /** Leaves out views and the replies to them. */
   commentCount: number;
   inCollections: CollectionCard[];
   moreByOwner: WorkCard[];
@@ -347,6 +371,11 @@ export interface TheatreDetail extends TheatreCard {
   /** Empty for visitors who aren't signed in. */
   people: { person: Profile; role: TheatreRole }[];
 }
+
+/** Someone to meet or somewhere to belong. A person comes with a hello to send through requestConnection. */
+export type Suggestion =
+  | { kind: 'person'; person: ArtistCard; why: string; reason: ConnectionReason; hello: string }
+  | { kind: 'theatre'; theatre: TheatreCard; why: string };
 
 export interface InterpretationPair { original: WorkCard; answer: WorkCard }
 

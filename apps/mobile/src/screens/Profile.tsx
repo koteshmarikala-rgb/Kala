@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { Armchair, Ban, Brush, Ellipsis, Flag, Layers, MessageCircle, Mic, Settings2, Star, Trophy } from 'lucide-react-native';
 import { BADGES, STAGE_ROLES, type Badge, type ProfileDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, useAct, useGate, useScreenQuery, useSession } from '../lib/app';
-import { useNav, type Props, type Tabs as TabScreens } from '../lib/nav';
+import { useNav, type Props } from '../lib/nav';
 import { C } from '../theme';
 import { MyCollections } from './Collections';
 import { CollectionList, Crest, FollowButton, Rail, Wall, WorkTile } from '../components/cards';
@@ -17,8 +16,8 @@ export function Profile({ route: { params: { username } } }: Props<'Profile'>) {
   const { data: me } = useSession(), q = useScreenQuery({ queryKey: ['profile', username, me?.id], queryFn: () => api.profile(username) });
   return <Page><Load q={q}>{(p) => <Detail p={p} />}</Load></Page>;
 }
-/** The last tab: the member's own page. */
-export function Me({ route }: BottomTabScreenProps<TabScreens, 'Me'>) {
+/** The member's own page, behind their picture in the lobby. */
+export function Me({ route }: Props<'Me'>) {
   const { data: me } = useSession(), q = useScreenQuery({ queryKey: ['profile', me?.username, me?.id], queryFn: () => api.profile(me!.username), enabled: !!me });
   return <Page><Load q={q}>{(p) => <Detail p={p} asked={route.params?.tab} />}</Load></Page>;
 }
@@ -39,8 +38,8 @@ function Detail({ p, asked }: { p: ProfileDetail; asked?: 'works' | 'collections
         <Heading center size={28} style={{ marginTop: 6 }}>{p.displayName}</Heading>
         <T center color={C.muted}>{[p.role === 'organisation' ? 'Art organisation' : '', ...roles, p.city].filter(Boolean).join(', ')}</T>
         {!!p.bio && <T center size={17} style={{ marginTop: 4 }}>{p.bio}</T>}
-        {p.mutuals.length > 0 && <T center color={C.green}>You both know {names}{extra > 0 && ` and ${extra} more`}</T>}
-        {!p.isMe && !!p.reasons[0] && <T center color={C.green}>{p.reasons[0]}</T>}
+        {p.mutuals.length > 0 && <T center color={C.main}>You both know {names}{extra > 0 && ` and ${extra} more`}</T>}
+        {!p.isMe && !!p.reasons[0] && <T center color={C.main}>{p.reasons[0]}</T>}
         {p.isMe && <View style={{ flexDirection: 'row', alignSelf: 'stretch', marginVertical: 10 }}><Count n={p.connectionCount} of={p.connectionCount === 1 ? 'connection' : 'connections'} /><Count n={p.followerCount} of={p.followerCount === 1 ? 'follower' : 'followers'} /><Count n={p.followingCount} of="following" /></View>}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch', marginTop: p.isMe ? 0 : 12 }}>{p.isMe ? <Button look="quiet" icon={Settings2} label="Edit profile and settings" onPress={() => nav.navigate('Settings')} style={{ flex: 1 }} /> : <>
           <FollowButton person={p} source="profile" look="primary" wide />
@@ -55,12 +54,12 @@ function Detail({ p, asked }: { p: ProfileDetail; asked?: 'works' | 'collections
       <Tabs tabs={[['works', 'Works'], ['collections', 'Collections'], ['about', 'About']]} now={tab} onChange={setTab} />
       {tab === 'works' && <>
         {p.spotlight.length > 0 && <View style={{ marginBottom: 28 }}><T size={20} w={600} style={{ marginBottom: 10 }}>Spotlight</T><Rail width={250}>{p.spotlight.map((w) => <WorkTile key={w.id} work={w} height={250} />)}</Rail></View>}
-        {p.works.length ? <Wall works={p.works} /> : <Empty title={p.isMe ? 'Share your first work' : 'Nothing shared yet'} action={p.isMe ? <Button label="Share something" onPress={() => nav.navigate('Start', { screen: 'Create' })} /> : undefined}>{p.isMe ? 'A picture, a song, a film or a few words.' : looks ? 'Here to watch, and that counts.' : undefined}</Empty>}
+        {p.works.length ? <Wall works={p.works} /> : <Empty title={p.isMe ? 'Share your first work' : 'Nothing shared yet'} action={p.isMe ? <Button label="Share something" onPress={() => nav.navigate('Share')} /> : undefined}>{p.isMe ? 'A picture, a song, a film or a few words.' : looks ? 'Here to watch, and that counts.' : undefined}</Empty>}
       </>}
       {tab === 'collections' && (p.isMe ? <MyCollections /> : p.collections.length ? <CollectionList cs={p.collections} owner={false} /> : <Empty title="No collections yet" />)}
       {tab === 'about' && <View style={{ marginTop: -26 }}>
         {(p.badges.length > 0 || p.wins.length > 0 || p.isMe) && <>{heading('Badges')}
-          {p.wins.map((w) => <Pressable key={w.work.id} accessibilityRole="link" onPress={() => nav.push('Work', { id: w.work.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 }}><View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ink }}><Trophy size={22} color={C.marigold} /></View><View style={{ flex: 1 }}><T w={600}>{w.votes !== null ? 'Audience’s choice' : 'Picked'}</T><T color={C.muted}>{w.challenge.title}</T></View></Pressable>)}
+          {p.wins.map((w) => <Pressable key={w.work.id} accessibilityRole="link" onPress={() => nav.push('Work', { id: w.work.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 }}><View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft }}><Trophy size={22} color={C.main} /></View><View style={{ flex: 1 }}><T w={600}>{w.votes !== null ? 'Audience’s choice' : 'Picked'}</T><T color={C.muted}>{w.challenge.title}</T></View></Pressable>)}
           {(Object.keys(BADGES) as Badge[]).filter((b) => p.badges.includes(b)).map((b) => <BadgeRow key={b} b={b} />)}
           {!p.badges.length && !p.wins.length && <T color={C.muted}>Your first one is close. Watching counts as much as making.</T>}
           {p.isMe && <Go onPress={() => setOpen('badges')} style={{ paddingVertical: 10 }}>How badges are earned</Go>}</>}
@@ -71,7 +70,7 @@ function Detail({ p, asked }: { p: ProfileDetail; asked?: 'works' | 'collections
         {heading('Username')}<T>@{p.username}</T>
         {/^https?:\/\//.test(p.link) && <>{heading('Link')}<Go numberOfLines={1} onPress={() => { Linking.openURL(p.link).catch(() => {}); }}>{p.link.replace(/^https?:\/\//, '')}</Go></>}
       </View>}
-      {open === 'badges' && <Sheet title="How badges are earned" onClose={close}><View><View style={{ flexDirection: 'row', gap: 14, paddingVertical: 8 }}><Trophy size={24} color={C.green} /><View style={{ flex: 1 }}><T w={600}>Challenge winner</T><T color={C.muted}>Picked by the people running a challenge, or voted for by its audience</T></View></View>{(Object.keys(BADGES) as Badge[]).map((b) => <BadgeRow key={b} b={b} earned={p.badges.includes(b)} />)}</View></Sheet>}
+      {open === 'badges' && <Sheet title="How badges are earned" onClose={close}><View><View style={{ flexDirection: 'row', gap: 14, paddingVertical: 8 }}><Trophy size={24} color={C.main} /><View style={{ flex: 1 }}><T w={600}>Challenge winner</T><T color={C.muted}>Picked by the people running a challenge, or voted for by its audience</T></View></View>{(Object.keys(BADGES) as Badge[]).map((b) => <BadgeRow key={b} b={b} earned={p.badges.includes(b)} />)}</View></Sheet>}
       {open === 'menu' && <Menu title={p.displayName} onClose={close} items={[
         ...(me?.isAdmin ? [{ label: p.isFounding ? 'Remove founding member' : 'Make founding member', icon: Star, onPress: () => act(() => api.setFounding(p.id, !p.isFounding), p.isFounding ? 'No longer a founding member.' : 'Now a founding member.') }] : []),
         { label: 'Report', icon: Flag, onPress: () => gate(() => setOpen('report')) }, { label: 'Block', icon: Ban, danger: true, onPress: () => gate(() => setOpen('block')) },
@@ -84,4 +83,4 @@ function Detail({ p, asked }: { p: ProfileDetail; asked?: 'works' | 'collections
 }
 
 const BadgeRow = ({ b, earned = true }: { b: Badge; earned?: boolean }) => { const I = ICONS[b]; return (
-  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 }}><View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: earned ? C.marigold : C.line }}><I size={22} color={C.ink} /></View><View style={{ flex: 1 }}><T w={600}>{BADGES[b][0]}</T><T color={C.muted}>{BADGES[b][1]}</T></View></View>); };
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 }}><View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: earned ? C.main : C.line }}><I size={22} color={earned ? C.night : C.muted} /></View><View style={{ flex: 1 }}><T w={600}>{BADGES[b][0]}</T><T color={C.muted}>{BADGES[b][1]}</T></View></View>); };

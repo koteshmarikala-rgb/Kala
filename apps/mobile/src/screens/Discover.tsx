@@ -1,19 +1,18 @@
 import { useDeferredValue, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { keepPreviousData } from '@tanstack/react-query';
 import { Search as Glass } from 'lucide-react-native';
 import { DISCIPLINES } from '@kala/types';
 import type { Search } from '@kala/api-client/contract';
 import { api, useScreenQuery, useSession } from '../lib/app';
-import type { Tabs } from '../lib/nav';
+import type { Props } from '../lib/nav';
 import { C } from '../theme';
 import { CollectionList, People, VideoTile, Wall } from '../components/cards';
 import { Button, Chip, Empty, Input, Load, Page, Select, Tabs as UiTabs } from '../components/ui';
 
 const TABS = [['works', 'Works'], ['videos', 'Videos'], ['artists', 'People'], ['collections', 'Collections']] as const;
 
-export function Discover({ route }: BottomTabScreenProps<Tabs, 'Discover'>) {
+export function Discover({ route }: Props<'Discover'>) {
   const { data: me } = useSession(), asked = route.params;
   const [tab, setTab] = useState<(typeof TABS)[number][0]>(asked?.tab ?? 'works'), [q, setQ] = useState(asked?.q ?? ''), [discipline, setDiscipline] = useState(''), [city, setCity] = useState('');
   // A tag or a "See all" elsewhere in the app brings its own search.

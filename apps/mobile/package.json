@@ -10,6 +10,7 @@
     "build:demo": "node scripts/build-demo.mjs"
   },
   "dependencies": {
+    "@expo-google-fonts/anek-telugu": "^0.4.1",
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo/metro-runtime": "~58.0.19",
     "@kala/analytics": "workspace:*",
@@ -17,7 +18,6 @@
     "@kala/business-logic": "workspace:*",
     "@kala/schemas": "workspace:*",
     "@kala/types": "workspace:*",
-    "@react-navigation/bottom-tabs": "^7.24.0",
     "@react-navigation/elements": "^2.9.49",
     "@react-navigation/native": "^7.5.5",
     "@react-navigation/native-stack": "^7.22.0",

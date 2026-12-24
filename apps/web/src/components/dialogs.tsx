@@ -52,10 +52,11 @@ export function CollectSheet({ work, onClose }: { work: WorkCard; onClose: () =>
   );
 }
 
-export function ConnectDialog({ person, source, onClose }: { person: Profile; source: string; onClose: () => void }) {
+/** `note` is a hello written for them. They can change every word before it goes. */
+export function ConnectDialog({ person, source, reason: why = CONNECTION_REASONS[0], note: hello = '', onClose }: { person: Profile; source: string; reason?: ConnectionReason; note?: string; onClose: () => void }) {
   const { act } = useAct();
-  const [reason, setReason] = useState<ConnectionReason>(CONNECTION_REASONS[0]);
-  const [note, setNote] = useState('');
+  const [reason, setReason] = useState<ConnectionReason>(why);
+  const [note, setNote] = useState(hello);
   return (
     <Dialog title={`Connect with ${person.displayName}`} onClose={onClose}>
       <form className="space-y-4" onSubmit={async (e) => {
@@ -66,7 +67,7 @@ export function ConnectDialog({ person, source, onClose }: { person: Profile; so
         <fieldset><legend className="mb-1 font-medium">Why are you reaching out?</legend>
           {CONNECTION_REASONS.map((r) => <label key={r} className="flex min-h-11 cursor-pointer items-center gap-3"><input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} className="size-5 accent-green" />{r}</label>)}
         </fieldset>
-        <Field label="A short note (optional)" hint={`${300 - note.length} characters left`}>{(id) => <textarea id={id} className="field" rows={4} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Say what you noticed in their work." />}</Field>
+        <Field label="A short note (optional)" hint={`${300 - note.length} characters left`}>{(id) => <textarea id={id} className="field" rows={hello ? 6 : 4} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Say what you noticed in their work." />}</Field>
         <Button type="submit" className="w-full">Send request</Button>
       </form>
     </Dialog>

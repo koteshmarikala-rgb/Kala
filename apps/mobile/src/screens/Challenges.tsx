@@ -9,7 +9,7 @@ import { C } from '../theme';
 import { ChallengePanel, ChallengeRows, Chosen, Rail, VoteButton, Wall, Ways, WinnerTile, WorkLink } from '../components/cards';
 import { ChallengeForm } from '../components/dialogs';
 import { Go, Heading, T } from '../components/text';
-import { Button, Confirm, Empty, IconButton, Load, Menu, Page, Row, Section, Sheet, Title } from '../components/ui';
+import { Button, Confirm, Empty, IconButton, Load, Menu, Page, Row, Section, Sheet } from '../components/ui';
 
 export function Challenges() {
   const { data: me } = useSession(), { act } = useAct(), nav = useNav(), [creating, setCreating] = useState(false);
@@ -17,7 +17,7 @@ export function Challenges() {
   const { data: winners } = useScreenQuery({ queryKey: ['winners', me?.id], queryFn: () => api.winners() });
   return (
     <Page>
-      <Title sub="One idea, and everyone’s own answer to it.">Challenges</Title>
+      <T size={18} style={{ marginBottom: 18 }}>One idea, and everyone’s own answer to it.</T>
       {me?.isAdmin && <Row style={{ marginBottom: 24 }}><Button icon={Plus} label="New challenge" onPress={() => setCreating(true)} /></Row>}
       <Load q={q}>{(cs) => {
         const of = (s: ChallengeCard['state']) => cs.filter((c) => c.state === s), open = of('open');
@@ -54,7 +54,7 @@ function Detail({ c }: { c: ChallengeDetail }) {
   return (
     <>
       <View style={{ gap: 8, marginBottom: 28 }}>
-        <T w={500} color="#9c3c1e">{c.featured ? 'Challenge of the week' : 'Challenge'}{c.theatre && <> at <Go color="#9c3c1e" onPress={() => nav.push('Theatre', { id: c.theatre!.id })}>{c.theatre.name}</Go></>}, {timing(c)}</T>
+        <T w={500} color={C.main}>{c.featured ? 'Challenge of the week' : 'Challenge'}{c.theatre && <> at <Go color={C.main} onPress={() => nav.push('Theatre', { id: c.theatre!.id })}>{c.theatre.name}</Go></>}, {timing(c)}</T>
         <Heading size={34}>{c.title}</Heading>
         {!!c.brief && <T size={18}>{c.brief}</T>}
         <View style={{ marginTop: 4 }}><Ways c={c} /></View>
@@ -64,7 +64,7 @@ function Detail({ c }: { c: ChallengeDetail }) {
           {(c.canManage || me?.isAdmin) && <IconButton label="More about this challenge" icon={Ellipsis} onPress={() => setOpen('menu')} />}
         </View>
       </View>
-      {c.voting && c.works.length > 0 && <View style={{ borderRadius: 14, backgroundColor: C.greenSoft, padding: 16, gap: 4, marginBottom: 28 }}>
+      {c.voting && c.works.length > 0 && <View style={{ borderRadius: 14, backgroundColor: C.soft, padding: 16, gap: 4, marginBottom: 28 }}>
         <T size={18} w={600}>{c.canEnter ? c.myVote ? 'You’ve voted' : 'Vote for your favourite' : 'Members are voting'}</T>
         <T>{c.canEnter ? 'You have one vote, and it can move until voting closes' : 'Join the theatre to vote. Voting closes'} {closes(c)}. {c.voterCount ? `${plural(c.voterCount, 'person has', 'people have')} voted. ` : ''}The result stays secret until then.</T></View>}
       {c.example && running && <View style={{ marginBottom: 32 }}><WorkLink work={c.example} over="For example" under={`by ${c.example.owner.displayName}`} /></View>}

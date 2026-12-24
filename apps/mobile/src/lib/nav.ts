@@ -1,15 +1,14 @@
-import { createNavigationContainerRef, useNavigation, type NavigatorScreenParams } from '@react-navigation/native';
+import { createNavigationContainerRef, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 
-export type Tabs = {
-  Home: undefined;
-  Discover: { tab?: 'artists' | 'works' | 'videos' | 'collections'; q?: string } | undefined;
-  Create: undefined;
-  Theatres: undefined;
-  Me: { tab?: 'works' | 'collections' } | undefined;
-};
 export type Screens = {
-  Start: NavigatorScreenParams<Tabs> | undefined;
+  /** `fresh` is a piece the member has just added, and `theatre` whose canvas it's on. */
+  Start: { fresh?: string; theatre?: string } | undefined;
+  Meet: undefined;
+  Discover: { tab?: 'artists' | 'works' | 'videos' | 'collections'; q?: string } | undefined;
+  Me: { tab?: 'works' | 'collections' } | undefined;
+  /** One room of a theatre. */
+  Room: { id: string; room: 'works' | 'clubs' | 'notices' | 'challenges' | 'people' };
   SignIn: undefined;
   Work: { id: string; collect?: boolean; comment?: boolean };
   Collection: { id: string };
@@ -24,11 +23,10 @@ export type Screens = {
   Connections: undefined;
   Notifications: { tab?: 'you' | 'around' | 'news' } | undefined;
   Settings: undefined;
-  Share: { challenge?: string; interpret?: string; theatre?: string } | undefined;
+  Share: { challenge?: string; interpret?: string; theatre?: string; /** Straight after joining. */ first?: boolean } | undefined;
   Legal: { page: string };
   Moderation: undefined;
 };
 export type Props<K extends keyof Screens> = NativeStackScreenProps<Screens, K>;
-/** Screens inside the tabs use this too: what they don't know themselves goes up to the stack. */
 export const useNav = () => useNavigation<NativeStackNavigationProp<Screens>>();
 export const navigator = createNavigationContainerRef<Screens>();

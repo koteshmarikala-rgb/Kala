@@ -1,10 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ConnectionView, NotificationView } from '@kala/types';
+import type { ConnectionView, Feeling, NotificationView } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useSession } from '../lib/api';
 import { Avatar, Button, ButtonLink, Empty, Load, Page, Title } from '../components/ui';
+import { Suggestions } from '../components/Suggestions';
 import { Section } from './Home';
 
 const Person = ({ c, children }: { c: ConnectionView; children: ReactNode }) => (
@@ -27,10 +28,13 @@ export function Connections() {
         <Section title="Waiting for an answer" show={d.outgoing.length}><ul className="space-y-3">{d.outgoing.map((c) => <Person key={c.id} c={c}><Button look="quiet" onClick={() => act(() => api.removeConnection(c.id), 'Request withdrawn.')}>Withdraw</Button></Person>)}</ul></Section>
         <Section title={plural(d.connected.length, 'connection')} show={d.connected.length}><ul className="space-y-3">{d.connected.map((c) => <Person key={c.id} c={{ ...c, note: '' }}><ButtonLink look="soft" to={`/messages/${c.person.username}`}>Message</ButtonLink><ButtonLink look="quiet" to={`/u/${c.person.username}`}>See their work</ButtonLink><Button look="bare" onClick={() => act(() => api.removeConnection(c.id), 'Connection ended.')}>End connection</Button></Person>)}</ul></Section>
         {!d.incoming.length && !d.outgoing.length && !d.connected.length && <Empty title="No connections yet">Connect with people you meet on Discover.<div className="mt-4"><ButtonLink to="/discover">Discover people</ButtonLink></div></Empty>}
+        <Suggestions title="People and places that fit you" className="mt-12" />
       </>}</Load>
     </Page>
   );
 }
+
+const FELT: Record<Feeling, string> = { moved: 'moved them', smile: 'made them smile', calm: 'calmed them', think: 'made them think', create: 'makes them want to create' };
 
 export function sentence(n: NotificationView): { text: ReactNode; to: string } {
   const who = [...new Set(n.actors.map((a) => a.displayName))];
@@ -39,7 +43,7 @@ export function sentence(n: NotificationView): { text: ReactNode; to: string } {
   const b = <strong>{names}</strong>, t = <>“{n.work?.title}”</>;
   switch (n.kind) {
     case 'follow': return { text: <>{b} followed you</>, to: first };
-    case 'like': return { text: <>{b} liked {t}</>, to: work };
+    case 'like': { const felt = n.actors.length === 1 && FELT[n.text as Feeling]; return { text: felt ? <>{b} says {t} {felt}</> : <>{b} liked {t}</>, to: work }; }
     case 'collect': return { text: <>{b} added {t} to a collection</>, to: work };
     case 'comment': return { text: <>{b} commented on {t}: {n.text}</>, to: work };
     case 'interpretation': return { text: <>{b} interpreted “{n.text}” with {t}</>, to: work };

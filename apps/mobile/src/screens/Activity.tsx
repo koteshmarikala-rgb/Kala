@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ConnectionView, NotificationView } from '@kala/types';
+import type { Feeling, ConnectionView, NotificationView } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useScreenQuery, useSession } from '../lib/app';
 import { useNav, type Props } from '../lib/nav';
@@ -33,7 +33,7 @@ export function Connections() {
         <Section title="Requests for you" show={d.incoming.length}><List>{d.incoming.map((c) => <Person key={c.id} c={c}><Button label="Accept" onPress={() => answer(c, true)} /><Button look="quiet" label="Decline" onPress={() => answer(c, false)} /></Person>)}</List></Section>
         <Section title="Waiting for an answer" show={d.outgoing.length}><List>{d.outgoing.map((c) => <Person key={c.id} c={c}><Button look="quiet" label="Withdraw" onPress={() => act(() => api.removeConnection(c.id), 'Request withdrawn.')} /></Person>)}</List></Section>
         <Section title={plural(d.connected.length, 'connection')} show={d.connected.length}><List>{d.connected.map((c) => <Person key={c.id} c={c} note={false}><Button look="soft" label="Message" onPress={() => nav.push('Conversation', { username: c.person.username })} /><Button look="bare" label="End connection" onPress={() => act(() => api.removeConnection(c.id), 'Connection ended.')} /></Person>)}</List></Section>
-        {!d.incoming.length && !d.outgoing.length && !d.connected.length && <Empty title="No connections yet" action={<Button label="Discover people" onPress={() => nav.navigate('Start', { screen: 'Discover', params: { tab: 'artists' } })} />}>Connect with people you meet on Discover.</Empty>}
+        {!d.incoming.length && !d.outgoing.length && !d.connected.length && <Empty title="No connections yet" action={<Button label="Discover people" onPress={() => nav.navigate('Discover', { tab: 'artists' })} />}>Connect with people you meet on Discover.</Empty>}
       </>}</Load>
     </Page>
   );
@@ -46,7 +46,7 @@ export function sentence(n: NotificationView): { text: ReactNode; go: (nav: Retu
   const b = <T w={700}>{names}</T>, t = n.work ? THING[n.work.mediaKind] : 'work'; // The picture beside it shows which.
   switch (n.kind) {
     case 'follow': return { text: <>{b} followed you</>, go: person };
-    case 'like': return { text: <>{b} liked your {t}</>, go: work };
+    case 'like': { const f = n.text as Feeling, your = `Your ${t}`; return { text: f === 'moved' ? <>{your} moved {b}</> : f === 'smile' ? <>{your} made {b} smile</> : f === 'calm' ? <>{your} calmed {b}</> : f === 'think' ? <>{your} made {b} think</> : f === 'create' ? <>{your} makes {b} want to create</> : <>{b} liked your {t}</>, go: work }; }
     case 'collect': return { text: <>{b} collected your {t}</>, go: work };
     case 'comment': return { text: <>{b} commented: “{n.text}”</>, go: work };
     case 'interpretation': return { text: <>{b} made something from “{n.text}”</>, go: work };
@@ -78,7 +78,7 @@ function ForYou() {
   return (
     <>
       <Load q={q}>{(ns) => ns.length ? <Dated items={ns} at={(n) => n.createdAt}>{(n) => { const s = sentence(n); return (
-        <Pressable accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 14, padding: 10, marginHorizontal: -10, marginBottom: 2, backgroundColor: n.read ? 'transparent' : C.greenSoft }}>
+        <Pressable accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 14, padding: 10, marginHorizontal: -10, marginBottom: 2, backgroundColor: n.read ? 'transparent' : C.soft }}>
           {n.actors[0] && <Avatar person={n.actors[0]} size={52} />}<View style={{ flex: 1 }}><T size={17} numberOfLines={3}>{s.text}</T><T size={14} color={C.muted}>{ago(n.createdAt)}</T></View>
           {n.work && <View style={{ width: 58, height: 58, borderRadius: 8, overflow: 'hidden' }}><Cover work={n.work} mini /></View>}
         </Pressable>); }}</Dated> : <Empty title="Nothing new">When someone responds to you or your work, you’ll see it here.</Empty>}</Load>

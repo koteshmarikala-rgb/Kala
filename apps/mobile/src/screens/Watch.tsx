@@ -20,7 +20,7 @@ export function Watch({ navigation, route: { params } }: Props<'Watch'>) {
     <View style={{ flex: 1, backgroundColor: '#0f0f10' }}>
       {focused && <StatusBar style="light" />}
       <Load q={q}>{(vs) => vs.length ? <Reel videos={vs} first={params?.v} /> : (
-        <View style={{ flex: 1, justifyContent: 'center', padding: 32, gap: 16, alignItems: 'center' }}><T center size={24} w={600} color="#fff">The screen is free</T><T center color="rgba(255,255,255,0.75)">Nobody has shared a video yet. Yours can be the first, up to 60 seconds long.</T><Button look="gold" label="Share a video" onPress={() => gate(() => nav.push('Share'))} /></View>)}</Load>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 32, gap: 16, alignItems: 'center' }}><T center size={24} w={600} color="#fff">The screen is free</T><T center color="rgba(255,255,255,0.75)">Nobody has shared a video yet. Yours can be the first, up to 60 seconds long.</T><Button look="primary" label="Share a video" onPress={() => gate(() => nav.push('Share'))} /></View>)}</Load>
       <View style={{ position: 'absolute', left: 4, top: inset.top + 6 }}><IconButton label="Go back" icon={ArrowLeft} color="#fff" onPress={() => (navigation.canGoBack() ? navigation.goBack() : nav.popTo('Start'))} /></View>
     </View>
   );

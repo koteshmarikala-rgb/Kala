@@ -1,66 +1,45 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { useQuery } from '@tanstack/react-query';
-import { Bell, CircleUser, Compass, House, MessageCircle, Plus, ShieldCheck, Theater } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
+import { LayoutDashboard, MapPin, Plus } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api, plural, useSession, useVisits } from '../lib/app';
-import { navigator, useNav, type Tabs } from '../lib/nav';
-import { C, F } from '../theme';
-import { Logo } from '../components/Logo';
-import { IconButton, type Icon } from '../components/ui';
-import { Landing } from './Landing';
-import { MeetPeople, Onboarding } from './Onboarding';
+import { useSession, useVisits } from '../lib/app';
+import { navigator, useNav, type Props } from '../lib/nav';
+import { C } from '../theme';
+import { T } from '../components/text';
+import type { Icon } from '../components/ui';
+import { Around } from './Around';
 import { Home } from './Home';
-import { Discover } from './Discover';
-import { Share } from './Share';
-import { Theatres } from './Theatres';
-import { Me } from './Profile';
+import { Landing } from './Landing';
+import { FindPlace, Onboarding } from './Onboarding';
 
-const Tab = createBottomTabNavigator<Tabs>();
-const ICONS: Record<keyof Tabs, Icon> = { Home: House, Discover: Compass, Create: Plus, Theatres: Theater, Me: CircleUser };
-
-/** What the app opens on: the welcome page, joining, or the five tabs. */
-export function Start() {
-  const { data: me } = useSession(), inset = useSafeAreaInsets(), [meeting, setMeeting] = useState(false), member = me?.onboarded ? me.id : undefined;
+/** What the app opens on: the welcome page, joining, or its two places. */
+export function Start({ route }: Props<'Start'>) {
+  const { data: me } = useSession(), nav = useNav(), [makes, setMakes] = useState<boolean | null>(null), member = me?.onboarded ? me.id : undefined;
   useVisits(member);
   // After signing in or out, whatever was open belonged to someone else.
   const who = me === undefined ? undefined : me?.id ?? null, [was, setWas] = useState(who);
   useEffect(() => { if (who !== was) { setWas(who); if (was !== undefined && navigator.isReady() && navigator.canGoBack()) navigator.navigate('Start', undefined, { pop: true }); } }, [who, was]);
   if (me === undefined) return <View style={{ flex: 1, backgroundColor: C.canvas }} />;
   if (!me) return <Landing />;
-  if (meeting) return <MeetPeople onDone={() => setMeeting(false)} />;
-  if (!me.onboarded) return <Onboarding key={me.id} who={me.id} onDone={() => setMeeting(true)} />;
-  return (
-    <Tab.Navigator key={me.id} screenOptions={({ route }) => ({
-      header: () => <TopBar />, tabBarActiveTintColor: C.green, tabBarInactiveTintColor: C.muted, tabBarLabelStyle: { fontFamily: F[500], fontSize: 13 }, tabBarAllowFontScaling: false,
-      tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.line, height: 66 + inset.bottom, paddingTop: 4 }, sceneStyle: { backgroundColor: C.canvas },
-      tabBarIcon: ({ color }) => { const I = ICONS[route.name]; return route.name === 'Create' ? <View style={s.create}><I size={20} color="#fff" /></View> : <I size={25} color={color} />; },
-    })}>
-      <Tab.Screen name="Home" component={Home} /><Tab.Screen name="Theatres" component={Theatres} /><Tab.Screen name="Create" component={CreateTab} /><Tab.Screen name="Discover" component={Discover} /><Tab.Screen name="Me" component={Me} />
-    </Tab.Navigator>
-  );
+  if (!me.onboarded) return <Onboarding key={me.id} who={me.id} onDone={setMakes} />;
+  // Straight after joining: a theatre first, then a first piece for those who came to show one.
+  if (makes !== null) return <FindPlace onDone={() => { if (makes) nav.navigate('Share', { first: true }); setMakes(null); }} />;
+  return <Places key={me.id} asked={route.params} />;
 }
-const CreateTab = () => <Share />;
 
-function TopBar() {
-  const { data: me } = useSession(), nav = useNav(), inset = useSafeAreaInsets();
-  const { data: b } = useQuery({ queryKey: ['badges'], queryFn: () => api.badges(), refetchInterval: 30_000 });
-  if (!me) return null;
-  const waiting = (b?.messages ?? 0) + (b?.requests ?? 0); // Connection requests are at the top of the inbox.
+function Places({ asked }: { asked: Props<'Start'>['route']['params'] }) {
+  const [now, setNow] = useState<'canvas' | 'around'>('canvas'), [theatre, setTheatre] = useState<string | null>(null), nav = useNav(), inset = useSafeAreaInsets(), [seen, setSeen] = useState(asked);
+  // Coming back from adding a piece: show the canvas it's on.
+  if (asked !== seen) { setSeen(asked); if (asked?.theatre) { setNow('canvas'); setTheatre(asked.theatre); } }
+  const place = (key: typeof now, label: string, I: Icon) => (
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: now === key }} onPress={() => setNow(key)} style={{ flex: 1, flexDirection: 'row', gap: 8, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: now === key ? '#fff' : 'transparent' }}><I size={20} color={now === key ? C.night : '#d8d1ea'} /><T w={600} color={now === key ? C.night : '#d8d1ea'} maxFontSizeMultiplier={1.15}>{label}</T></Pressable>);
   return (
-    <View style={[s.top, { paddingTop: inset.top }]}>
-      <View style={{ height: 58, flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ flex: 1 }}><Logo height={27} /></View>
-        {me.isAdmin && <IconButton label={`Moderation, ${plural(b?.reports ?? 0, 'open report')}`} icon={ShieldCheck} badge={b?.reports} onPress={() => nav.navigate('Moderation')} />}
-        <IconButton label={`Messages, ${waiting} new`} icon={MessageCircle} badge={waiting} onPress={() => nav.navigate('Messages')} />
-        <IconButton label={`Activity, ${b?.notifications ?? 0} new`} icon={Bell} badge={b?.notifications} onPress={() => nav.navigate('Notifications', { tab: 'you' })} />
+    <View style={{ flex: 1, backgroundColor: C.canvas }}>
+      {now === 'canvas' ? <Home chosen={theatre} onChoose={setTheatre} fresh={asked?.fresh} /> : <Around />}
+      <View style={{ position: 'absolute', left: 14, right: 14, bottom: Math.max(16, inset.bottom + 6), flexDirection: 'row', gap: 10 }}>
+        <View accessibilityRole="tablist" style={{ flex: 1, height: 68, borderRadius: 34, padding: 5, flexDirection: 'row', backgroundColor: '#30285c' }}>{place('canvas', 'Canvas', LayoutDashboard)}{place('around', 'Around', MapPin)}</View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add your piece" onPress={() => nav.navigate('Share', theatre && theatre !== 'all' ? { theatre } : undefined)} style={{ height: 68, borderRadius: 34, paddingLeft: 17, paddingRight: 23, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: C.main }}><Plus size={24} color={C.night} /><T size={17} w={700} color={C.night} maxFontSizeMultiplier={1.15}>Add</T></Pressable>
       </View>
     </View>
   );
 }
-
-const s = StyleSheet.create({
-  top: { backgroundColor: C.canvas, borderBottomWidth: 1, borderBottomColor: C.line, paddingLeft: 16, paddingRight: 14 },
-  create: { width: 46, height: 30, borderRadius: 15, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
-});

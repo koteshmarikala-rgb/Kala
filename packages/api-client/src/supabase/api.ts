@@ -1,9 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { KalaError, type ErrorCode, type Profile } from '@kala/types';
-import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, type RawNotification } from '@kala/business-logic';
+import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, suggest, type RawNotification } from '@kala/business-logic';
 import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { ChallengeFields, TheatreFields } from '@kala/schemas';
-import type { ArtistCard, HomeSections, NotificationView, ReportView, WorkCard } from '@kala/types';
+import type { ArtistCard, HomeSections, NotificationView, ReportView, TheatreCard, WorkCard } from '@kala/types';
 import type { KalaApi, Search } from '../contract';
 
 const LINK_SECONDS = 3600;
@@ -176,6 +176,10 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     discoverCollections: (s) => collections(s),
     notInterested: (id) => mark('not_interested', 'user_id', 'person_id', id, true),
 
+    async suggestions() {
+      const [me, people, theatres] = await Promise.all([call<Profile>('me'), artists({}, 6), get<TheatreCard[]>('theatres')]);
+      return suggest(me, people, theatres);
+    },
     videos: () => get('videos'),
     work: (id) => get('work_page', { work: id }),
     async createWork({ file, thumb, width, height, seconds, ...fields }) {
@@ -190,8 +194,9 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
         done(await db.from('works').insert({
           id, title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, media_kind, width, height,
           no_ai_training: f.noAiTraining, ownership_confirmed: f.ownershipConfirmed, media_path, thumb_path,
-          body: file ? '' : f.body, theatre_id: f.theatreId, members_only: f.membersOnly ?? false, challenge_id: f.challengeId, interprets_id: f.interpretsId,
+          body: file ? '' : f.body, theatre_id: f.theatreId, members_only: f.membersOnly ?? false, challenge_id: f.challengeId, interprets_id: f.interpretsId, wants_feedback: f.wantsFeedback ?? false,
         }));
+        if (f.meaning) try { await call('set_meaning', { work: id, words: f.meaning }); } catch (e) { await db.from('works').delete().eq('id', id); throw e; }
       } catch (e) {
         if (sent.length) await db.storage.from('works').remove(sent); // Leave no half-saved work behind.
         throw e;
@@ -200,7 +205,8 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     },
     async updateWork(id, fields) {
       const f = check(workFields, fields);
-      done(await db.from('works').update({ title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, no_ai_training: f.noAiTraining, body: f.body, members_only: f.membersOnly }).eq('id', id));
+      done(await db.from('works').update({ title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, no_ai_training: f.noAiTraining, body: f.body, members_only: f.membersOnly, wants_feedback: f.wantsFeedback }).eq('id', id));
+      if (f.meaning !== undefined) await call('set_meaning', { work: id, words: f.meaning });
     },
     async deleteWork(id) {
       const gone = done(await db.from('works').delete().eq('id', id).eq('owner_id', await uid()).select('media_path, thumb_path')) as { media_path: string | null; thumb_path: string | null }[] | null;
@@ -209,6 +215,8 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     },
     unlinkInterpretation: (work) => call('unlink_interpretation', { work }),
     setLiked: (id, on) => mark('likes', 'user_id', 'work_id', id, on),
+    setFeeling: (work, how) => call('set_feeling', { work, how }),
+    async shareView(work_id, body) { done(await db.from('comments').insert({ work_id, body: check(commentBody, body), is_view: true })); },
     async addComment(work_id, body, parentId) { done(await db.from('comments').insert({ work_id, body: check(commentBody, body), parent_id: parentId ?? null })); },
     async deleteComment(id) { done(await db.from('comments').delete().eq('id', id)); },
 

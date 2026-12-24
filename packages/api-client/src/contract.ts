@@ -1,6 +1,6 @@
 import type {
-  Arrival, ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, Happenings, HomeSections, LaunchNumbers, NotificationKind,
-  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, TheatreCard, TheatreDetail, TheatreRole, Update, VideoCard, Win, WorkCard, WorkDetail,
+  Arrival, ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, Feeling, Happenings, HomeSections, LaunchNumbers, NotificationKind,
+  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, Suggestion, TheatreCard, TheatreDetail, TheatreRole, Update, VideoCard, Win, WorkCard, WorkDetail,
 } from '@kala/types';
 import type {
   ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, ReportFields, TheatreFields, UpdateFields, WorkFields,
@@ -62,6 +62,9 @@ export interface KalaApi {
   discoverCollections(s: Search): Promise<CollectionCard[]>;
   notInterested(personId: string): Promise<void>;
 
+  /** Up to three people or theatres that fit the caller. */
+  suggestions(): Promise<Suggestion[]>;
+
   /** Newest first. Visitors can see these too. */
   videos(): Promise<VideoCard[]>;
 
@@ -70,6 +73,10 @@ export interface KalaApi {
   updateWork(id: string, fields: WorkFields): Promise<void>;
   deleteWork(id: string): Promise<void>;
   setLiked(workId: string, liked: boolean): Promise<void>;
+  /** A like with a word, so it counts as one. Null takes the like back. */
+  setFeeling(workId: string, feeling: Feeling | null): Promise<void>;
+  /** What the caller sees in someone else's work, once for each work. It opens the artist's meaning and what others saw. */
+  shareView(workId: string, body: string): Promise<void>;
   addComment(workId: string, body: string, parentId?: string): Promise<void>;
   deleteComment(id: string): Promise<void>;
 

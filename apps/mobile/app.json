@@ -6,8 +6,8 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "backgroundColor": "#f7f5f0",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#120e24",
     "ios": {
       "bundleIdentifier": "com.koteshmarikala.kala",
       "supportsTablet": false,
@@ -19,7 +19,7 @@
       "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"]
     },
     "plugins": [
-      ["expo-splash-screen", { "image": "./assets/splash.png", "imageWidth": 160, "backgroundColor": "#f7f5f0" }],
+      ["expo-splash-screen", { "image": "./assets/splash.png", "imageWidth": 160, "backgroundColor": "#120e24" }],
       ["expo-image-picker", { "photosPermission": "KALA opens your photos so that you can choose a picture or a video to share.", "cameraPermission": "KALA uses the camera when you take a photo to share.", "microphonePermission": false }],
       ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
       ["expo-video", { "supportsBackgroundPlayback": false, "supportsPictureInPicture": false }],

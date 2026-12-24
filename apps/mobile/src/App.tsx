@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
+import { AnekTelugu_600SemiBold } from '@expo-google-fonts/anek-telugu/600SemiBold';
 import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
 import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
-import { DefaultTheme, NavigationContainer, type LinkingOptions } from '@react-navigation/native';
+import { DarkTheme, NavigationContainer, type LinkingOptions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
@@ -13,21 +14,23 @@ import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft } from 'lucide-react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KalaError } from '@kala/types';
-import { ActProvider, demo, useAct, useSession } from './lib/app';
-import { finishSignIn } from './lib/backend';
+import { ActProvider, useAct, useSession } from './lib/app';
+import { finishSignIn, Guide } from './lib/backend';
 import { navigator, type Screens } from './lib/nav';
-import { C } from './theme';
+import { C, F } from './theme';
 import { Start } from './screens/Start';
 import { SignIn, trouble } from './screens/Landing';
 import { Work } from './screens/Work';
 import { Collection } from './screens/Collections';
 import { Challenge, Challenges } from './screens/Challenges';
-import { Theatre, Theatres } from './screens/Theatres';
-import { Profile } from './screens/Profile';
+import { Room, Theatre, Theatres } from './screens/Theatres';
+import { Me, Profile } from './screens/Profile';
+import { Meet } from './screens/Meet';
+import { Discover } from './screens/Discover';
 import { Watch } from './screens/Watch';
 import { Conversation, Messages } from './screens/Messages';
 import { Connections, Notifications } from './screens/Activity';
-import { Legal, Moderation, Preview, Settings } from './screens/Settings';
+import { Legal, Moderation, Settings } from './screens/Settings';
 import { Share } from './screens/Share';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -40,7 +43,9 @@ const linking: LinkingOptions<Screens> = {
   filter: (url) => !url.startsWith('kala://signin'),
   config: { initialRouteName: 'Start', screens: { Work: 'w/:id', Collection: 'c/:id', Challenges: 'challenges', Challenge: 'challenges/:id', AllTheatres: 'theatres', Theatre: { path: 'theatres/:id', alias: ['theatres/:id/join/:code'] }, Profile: 'u/:username', Watch: 'watch', Legal: 'legal/:page' } },
 };
-const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: C.green, background: C.canvas, card: C.canvas, text: C.ink, border: C.line } };
+const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, primary: C.main, background: C.canvas, card: C.canvas, text: C.ink, border: C.line } };
+
+const ROOM: Record<Screens['Room']['room'], string> = { works: 'All works', clubs: 'Clubs', notices: 'Notice board', challenges: 'Challenges', people: 'People' };
 
 function Main() {
   const { isPending } = useSession(), { say } = useAct();
@@ -61,12 +66,13 @@ function Main() {
   return (
     <NavigationContainer ref={navigator} theme={theme} linking={Platform.OS === 'web' ? undefined : linking} documentTitle={{ enabled: false }}>
       <Stack.Navigator initialRouteName="Start" screenOptions={({ navigation }) => ({
-        title: '', headerShadowVisible: false, headerTintColor: C.ink, headerStyle: { backgroundColor: C.canvas }, contentStyle: { backgroundColor: C.canvas }, headerBackButtonDisplayMode: 'minimal',
-        ...(Platform.OS === 'web' ? { headerLeft: () => <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={{ padding: 14 }}><ArrowLeft size={22} color={C.ink} /></Pressable> } : null),
+        title: '', headerShadowVisible: false, headerTintColor: C.ink, headerTitleAlign: 'left', headerTitleStyle: { fontFamily: F.head, fontSize: 24 }, headerStyle: { backgroundColor: C.canvas }, animation: 'fade_from_bottom', contentStyle: { backgroundColor: C.canvas }, headerBackButtonDisplayMode: 'minimal',
+        ...(Platform.OS === 'web' ? { headerLeft: ({ tintColor }) => <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={{ padding: 14 }}><ArrowLeft size={22} color={tintColor} /></Pressable> } : null),
       })}>
         <Stack.Screen name="Start" component={Start} options={{ headerShown: false }} />
-        <Stack.Screen name="SignIn" component={SignIn} /><Stack.Screen name="Work" component={Work} /><Stack.Screen name="Collection" component={Collection} />
-        <Stack.Screen name="Challenges" component={Challenges} /><Stack.Screen name="Challenge" component={Challenge} /><Stack.Screen name="AllTheatres" component={Theatres} /><Stack.Screen name="Theatre" component={Theatre} />
+        <Stack.Screen name="SignIn" component={SignIn} /><Stack.Screen name="Work" component={Work} /><Stack.Screen name="Meet" component={Meet} /><Stack.Screen name="Collection" component={Collection} />
+        <Stack.Screen name="Discover" component={Discover} options={{ title: 'Search' }} /><Stack.Screen name="Me" component={Me} /><Stack.Screen name="Challenges" component={Challenges} options={{ title: 'Challenges' }} /><Stack.Screen name="Challenge" component={Challenge} />
+        <Stack.Screen name="AllTheatres" component={Theatres} options={{ title: 'Theatres' }} /><Stack.Screen name="Theatre" component={Theatre} /><Stack.Screen name="Room" component={Room} options={({ route }) => ({ title: ROOM[route.params.room] })} />
         <Stack.Screen name="Profile" component={Profile} /><Stack.Screen name="Watch" component={Watch} options={{ headerShown: false }} /><Stack.Screen name="Messages" component={Messages} /><Stack.Screen name="Conversation" component={Conversation} />
         <Stack.Screen name="Connections" component={Connections} /><Stack.Screen name="Notifications" component={Notifications} /><Stack.Screen name="Settings" component={Settings} /><Stack.Screen name="Share" component={Share} />
         <Stack.Screen name="Legal" component={Legal} /><Stack.Screen name="Moderation" component={Moderation} />
@@ -76,11 +82,11 @@ function Main() {
 }
 
 export function App() {
-  const [ready, failed] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold });
+  const [ready, failed] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, AnekTelugu_600SemiBold });
   if (!ready && !failed) return null;
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={client}><ActProvider><StatusBar style="auto" /><View style={{ flex: 1 }}>{demo && <Preview />}<Main /></View></ActProvider></QueryClientProvider>
+      <QueryClientProvider client={client}><ActProvider><StatusBar style="light" /><View style={{ flex: 1 }}>{Guide && <Guide />}<Main /></View></ActProvider></QueryClientProvider>
     </SafeAreaProvider>
   );
 }

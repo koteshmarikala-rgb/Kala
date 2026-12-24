@@ -20,10 +20,10 @@ export function Messages() {
   return (
     <Page>
       <Title>Messages</Title>
-      {!!badges?.requests && <Pressable accessibilityRole="link" onPress={() => nav.navigate('Connections')} style={{ borderRadius: 12, backgroundColor: C.marigold, padding: 14, marginBottom: 14 }}><T w={500}>{plural(badges.requests, 'person wants', 'people want')} to connect with you</T></Pressable>}
+      {!!badges?.requests && <Pressable accessibilityRole="link" onPress={() => nav.navigate('Connections')} style={{ borderRadius: 12, backgroundColor: C.main, padding: 14, marginBottom: 14 }}><T w={500} color={C.night}>{plural(badges.requests, 'person wants', 'people want')} to connect with you</T></Pressable>}
       <Load q={q}>{(cards) => {
         const shown = cards.filter((c) => `${c.person.displayName} ${c.person.username}`.toLocaleLowerCase().includes(term));
-        if (!cards.length) return <Empty title="No conversations yet" action={<Button label="Find people" onPress={() => nav.navigate('Start', { screen: 'Discover', params: { tab: 'artists' } })} />}>You can write to people once you’re connected.</Empty>;
+        if (!cards.length) return <Empty title="No conversations yet" action={<Button label="Find people" onPress={() => nav.navigate('Discover', { tab: 'artists' })} />}>You can write to people once you’re connected.</Empty>;
         return <>
           {cards.length > 5 && <Input accessibilityLabel="Search people" placeholder="Search people" autoCorrect={false} value={find} onChangeText={setFind} />}
           {shown.map((c) => (
@@ -31,7 +31,7 @@ export function Messages() {
               <Avatar person={c.person} size={48} />
               <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><T w={c.unread ? 700 : 600} numberOfLines={1} style={{ flex: 1 }}>{c.person.displayName}</T>{c.last && <T size={14} color={C.muted}>{ago(c.last.createdAt)}</T>}</View>
                 <T numberOfLines={1} w={c.unread ? 500 : 400} color={c.unread ? C.ink : C.muted}>{c.last ? `${c.last.mine ? 'You: ' : ''}${c.last.body}` : 'Say hello'}</T></View>
-              {c.unread > 0 && <View accessibilityLabel={`${c.unread} new`} style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}><T size={13} w={600} color="#fff" maxFontSizeMultiplier={1}>{c.unread}</T></View>}
+              {c.unread > 0 && <View accessibilityLabel={`${c.unread} new`} style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: C.main, alignItems: 'center', justifyContent: 'center' }}><T size={13} w={600} color="#fff" maxFontSizeMultiplier={1}>{c.unread}</T></View>}
             </Pressable>))}
           {!shown.length && <T center color={C.muted} style={{ padding: 24 }}>Nobody by that name.</T>}
         </>;
@@ -62,16 +62,16 @@ export function Conversation({ route: { params: { username } }, navigation }: Pr
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={header} style={{ flex: 1, backgroundColor: C.surface }}>
       {list.length ? <FlatList inverted data={list} keyExtractor={(m) => m.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16 }} onEndReached={() => { if (hasMore && !q.isPlaceholderData) setMost(most + STEP); }}
-        ListFooterComponent={hasMore ? <ActivityIndicator color={C.green} style={{ margin: 12 }} /> : undefined}
+        ListFooterComponent={hasMore ? <ActivityIndicator color={C.main} style={{ margin: 12 }} /> : undefined}
         renderItem={({ item: m, index }) => {
           const before = list[index + 1], newDay = !before || dayOf(before.createdAt) !== dayOf(m.createdAt), close = !newDay && before.mine === m.mine;
           return (
             <View>
               {newDay && <T size={14} center color={C.muted} style={{ marginVertical: 14 }}>{dayName(m.createdAt)}</T>}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: m.mine ? 'flex-end' : 'flex-start', marginTop: close ? 3 : 10 }}>
-                <View accessible accessibilityLabel={`${m.mine ? 'You' : person.displayName}: ${m.body}`} style={{ maxWidth: '80%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: m.mine ? C.green : '#f0eee8', [m.mine ? 'borderBottomRightRadius' : 'borderBottomLeftRadius']: 6 }}>
-                  <T selectable color={m.mine ? '#fff' : C.ink}>{m.body}</T>
-                  <T size={12} color={m.mine ? 'rgba(255,255,255,0.75)' : C.muted} style={{ textAlign: m.mine ? 'right' : 'left' }}>{new Date(m.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</T>
+                <View accessible accessibilityLabel={`${m.mine ? 'You' : person.displayName}: ${m.body}`} style={{ maxWidth: '80%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: m.mine ? C.main : C.soft, [m.mine ? 'borderBottomRightRadius' : 'borderBottomLeftRadius']: 6 }}>
+                  <T selectable color={m.mine ? C.night : C.ink}>{m.body}</T>
+                  <T size={12} color={m.mine ? 'rgba(23,18,46,0.75)' : C.muted} style={{ textAlign: m.mine ? 'right' : 'left' }}>{new Date(m.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</T>
                 </View>
                 {!m.mine && <IconButton label="Report this message" icon={SmallFlag} onPress={() => setReporting(m)} />}
               </View>
@@ -96,7 +96,7 @@ function Compose({ to }: { to: Profile }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 10 }}>
       <Input accessibilityLabel={`Write to ${to.displayName}`} multiline maxLength={2000} placeholder="Write a message" value={body} onChangeText={setBody} style={{ flex: 1, maxHeight: 140 }} />
-      <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!body.trim() || busy} onPress={send} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.green, opacity: !body.trim() || busy ? 0.5 : 1 }}>{busy ? <ActivityIndicator color="#fff" /> : <Send size={20} color="#fff" />}</Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!body.trim() || busy} onPress={send} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.main, opacity: !body.trim() || busy ? 0.5 : 1 }}>{busy ? <ActivityIndicator color="#fff" /> : <Send size={20} color="#fff" />}</Pressable>
     </View>
   );
 }

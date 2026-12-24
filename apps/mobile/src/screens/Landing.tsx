@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, demo, useAct, useScreenQuery, useSession } from '../lib/app';
+import { sampleEmail } from '../lib/backend';
 import { useNav, type Props } from '../lib/nav';
 import { C } from '../theme';
 import { Check } from 'lucide-react-native';
 import { Logo } from '../components/Logo';
-import { Cover } from '../components/cards';
+import { asPieces, Quilt } from '../components/canvas';
 import { Go, Heading, T } from '../components/text';
 import { Button, Field, Input, Notice, Page, Row, Title } from '../components/ui';
 
@@ -16,28 +17,24 @@ export function LegalLinks() {
   return <Row style={{ justifyContent: 'center', columnGap: 18 }}>{LEGAL.map(([page, label]) => <T key={page} accessibilityRole="link" size={15} color={C.muted} onPress={() => nav.navigate('Legal', { page })} style={{ paddingVertical: 8 }}>{label}</T>)}</Row>;
 }
 
-const WALL_FROM = 6; // With fewer works than this, the logo's own art fills the stage.
-const PROMISES = ['Free to join, whether you make things or love what others make.', 'Your work stays yours. KALA never trains AI on it.', 'Real people read every report.'];
+const PROMISES = ['Free, whether you make things or love what others make.', 'Your work stays yours. KALA never trains AI on it.', 'Real people read every report.'];
 
-/** One screen: what KALA is, a way in, and two things to look at first. */
+/** The first thing a visitor sees: a real canvas, what KALA is, and one way in. */
 export function Landing() {
-  const nav = useNav(), inset = useSafeAreaInsets(), { act } = useAct(), { data } = useScreenQuery({ queryKey: ['featured'], queryFn: () => api.featured() }), hung = data?.works.filter((w) => w.thumbUrl) ?? [];
-  const tall = Math.min(380, Math.max(220, useWindowDimensions().height * 0.38));
+  const nav = useNav(), inset = useSafeAreaInsets(), { width, height } = useWindowDimensions(), { data } = useScreenQuery({ queryKey: ['featured'], queryFn: () => api.featured() }), works = data?.works ?? [], tall = Math.max(300, height * 0.5);
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.canvas }} contentContainerStyle={{ paddingBottom: inset.bottom + 24 }}>
-      <View style={{ height: tall + inset.top, backgroundColor: '#231b52', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-        {hung.length >= WALL_FROM ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', gap: 5 }}>{[0, 1, 2].map((col) => <View key={col} style={{ flex: 1, gap: 5, marginTop: col === 1 ? -60 : 0 }}>{hung.slice(0, 9).filter((_, i) => i % 3 === col).map((w) => <View key={w.id} style={{ height: 170, overflow: 'hidden' }}><Cover work={w} mini /></View>)}</View>)}</View>
-          : data && <View style={{ marginTop: inset.top }}><Logo square height={Math.min(tall - 60, 260)} /></View>}
+      <View style={{ height: tall + inset.top, overflow: 'hidden', alignItems: 'center', justifyContent: works.length < 6 ? 'center' : 'flex-start', backgroundColor: '#231b52' }}>
+        {works.length >= 6 ? <Quilt pieces={asPieces(works.filter((w) => w.thumbUrl || w.mediaKind === 'text'))} wide={width} max={tall + inset.top} onOpen={(p) => nav.push('Work', { id: p.id })} /> : data && <Logo square height={Math.min(tall - 60, 260)} />}
       </View>
-      <View style={{ padding: 24, gap: 12 }}>
-        <Logo height={38} />
-        <Heading size={36} style={{ marginTop: 8 }}>A theatre for creativity</Heading>
-        <T size={18} color={C.muted}>Share what you make, or enjoy what others make, with your university, your city and your friends.</T>
-        <Button wide label="Join or sign in" onPress={() => nav.navigate('SignIn')} style={{ minHeight: 54, borderRadius: 27, marginTop: 10 }} />
-        <View style={{ flexDirection: 'row', gap: 10 }}><Button look="quiet" label="Theatres" style={{ flex: 1 }} onPress={() => nav.navigate('AllTheatres')} /><Button look="quiet" label="Watch" style={{ flex: 1 }} onPress={() => nav.navigate('Watch')} /></View>
-        {demo && <Button look="soft" wide label="Look around as Ananya" onPress={() => act(() => demo!.actAs('ananya'), 'You are now Ananya, a sample photographer.')} />}
-        <View style={{ gap: 10, marginTop: 20 }}>{PROMISES.map((p) => <View key={p} style={{ flexDirection: 'row', gap: 10 }}><Check size={20} color={C.green} /><T style={{ flex: 1 }}>{p}</T></View>)}</View>
-        <View style={{ marginTop: 16 }}><LegalLinks /></View>
+      <View style={{ padding: 22, gap: 12 }}>
+        <Logo height={34} />
+        <Heading size={36} style={{ lineHeight: 41, marginTop: 4 }}>Make it. Feel it. Say what you saw.</Heading>
+        <T size={18} color={C.muted}>Every day, people here make one artwork together. Add your piece, or tell someone what theirs means to you.</T>
+        <Button big wide label="Join or sign in" onPress={() => nav.navigate('SignIn')} style={{ marginTop: 6 }} />
+        <Button look="quiet" big wide label="See the theatres" onPress={() => nav.navigate('AllTheatres')} />
+        <View style={{ gap: 10, marginTop: 14 }}>{PROMISES.map((p) => <View key={p} style={{ flexDirection: 'row', gap: 10 }}><Check size={20} color={C.main} /><T style={{ flex: 1 }}>{p}</T></View>)}</View>
+        <View style={{ marginTop: 10 }}><LegalLinks /></View>
       </View>
     </ScrollView>
   );
@@ -47,7 +44,7 @@ export function Landing() {
 export const trouble: { text: string | null } = { text: null };
 
 export function SignIn({ navigation: nav }: Props<'SignIn'>) {
-  const [email, setEmail] = useState(''), [sent, setSent] = useState(''), [busy, setBusy] = useState(false), [problem] = useState(trouble.text);
+  const [email, setEmail] = useState(sampleEmail), [sent, setSent] = useState(''), [busy, setBusy] = useState(false), [problem] = useState(trouble.text);
   const { act } = useAct(), { data: me } = useSession();
   useEffect(() => { trouble.text = null; }, []);
   useEffect(() => { if (me && nav.canGoBack()) nav.popTo('Start'); }, [me, nav]);

@@ -2,7 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Rea
 import { AppState, Platform, Share, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { focusManager, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
-import { KalaError, type ChallengeCard, type SharedKind } from '@kala/types';
+import { type HomeSections, type WorkCard, KalaError, type ChallengeCard, type SharedKind } from '@kala/types';
 import { indiaDay } from '@kala/business-logic';
 import { track } from '@kala/analytics';
 import { api, demo, SITE } from './backend';
@@ -50,11 +50,11 @@ export const useAct = () => use(ActContext);
 export function Toast() {
   const { toast } = useAct();
   if (!toast) return null;
-  return <View pointerEvents="none" style={s.toastArea}><View accessibilityLiveRegion="polite" style={s.toast}><T color={C.canvas}>{toast}</T></View></View>;
+  return <View pointerEvents="none" style={s.toastArea}><View accessibilityLiveRegion="polite" style={s.toast}><T color={C.night}>{toast}</T></View></View>;
 }
 const s = StyleSheet.create({
   toastArea: { position: 'absolute', left: 16, right: 16, bottom: 104, alignItems: 'center', zIndex: 50 },
-  toast: { backgroundColor: C.ink, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 12 },
+  toast: { backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 18, paddingVertical: 12 },
 });
 
 export const useSession = () => useQuery({ queryKey: ['session'], queryFn: () => api.session() });
@@ -117,6 +117,11 @@ export function closes(c: Pick<ChallengeCard, 'votingEndsAt'>) {
   const days = Math.round((new Date(c.votingEndsAt).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
   return days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `on ${date(c.votingEndsAt)}`;
 }
+/** What's on the Stage: new work from the member's own theatres and people first, then what suits their taste. */
+export const onStage = (h: HomeSections): WorkCard[] => {
+  const near = [...h.fromTheatres, ...h.following].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return [...new Map([...near, ...h.forYou, ...h.newArtists, ...h.trending].map((w) => [w.id, w])).values()];
+};
 export function ago(at: string) {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
   if (m < 1) return 'just now';

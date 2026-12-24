@@ -1,4 +1,4 @@
-import type { ConnectionReason, Discipline, Role } from '@kala/types';
+import type { ConnectionReason, Discipline, Feeling, Role } from '@kala/types';
 import { DAY, HOUR, indiaDay } from '@kala/business-logic';
 import { TERMS_VERSION } from '@kala/schemas';
 import { ART } from './art';
@@ -65,6 +65,23 @@ const LIKES: Record<string, string> = {
   dusk: 'ananya arjun sara kavya', monsoon: 'imran arjun ravi vikram kavya', kolam: 'sara meher arjun', arches: 'imran arjun studio', veena: 'kavya ravi', mask: 'kavya sara arjun',
   chai: 'ravi meher arjun', portrait: 'ananya arjun', dancer: 'vikram lakshmi ananya', poem: 'kavya sara vikram', wires: 'arjun', kites: 'ravi lakshmi', film: 'sara', pots: 'sara studio arjun', night: 'ananya', windows: 'ananya arjun',
 };
+/** How some of those people felt. */
+const FELT: Record<string, string> = {
+  dusk: 'arjun:calm sara:create kavya:moved', monsoon: 'imran:create arjun:moved ravi:moved vikram:smile', kolam: 'sara:calm meher:create', arches: 'imran:think arjun:moved studio:calm', veena: 'kavya:create ravi:calm',
+  chai: 'ravi:smile meher:smile arjun:smile', dancer: 'vikram:moved lakshmi:create', poem: 'kavya:moved sara:moved', kites: 'ravi:smile lakshmi:smile', portrait: 'arjun:moved', mask: 'sara:smile',
+};
+/** What the work means to the artist. People read it after they've said what they saw. */
+const MEANINGS: Record<string, string> = {
+  dusk: 'It’s about my father coming home. He was never late, so this was the minute the house changed.',
+  monsoon: 'I was thinking about how strangers become careful with each other when it rains. The second umbrella isn’t mine, and I never saw whose it was.',
+  arches: 'The visitor is my grandmother. She used to sell flowers at the gate and had never once walked in.',
+  kolam: 'Something you make knowing it will be walked on. I find that restful.',
+  veena: 'I made it for a friend who couldn’t sleep.',
+  chai: 'My sister and I opened a shop. This was the meeting.',
+  poem: 'It’s about my grandfather, who forgot our names before he forgot the rain.',
+  portrait: 'She’s my first teacher. I wanted her to look the way she does just before she corrects you.',
+  pots: 'I nearly stopped making pots that week.',
+};
 const FOLLOWS = 'ananya>arjun ananya>vikram imran>ananya arjun>ananya arjun>imran kavya>vikram kavya>lakshmi sara>imran sara>meher ravi>ananya vikram>kavya lakshmi>kavya studio>ananya meher>sara';
 const COMMENTS: [id: string, work: string, by: string, hours: number, text: string, parent?: string][] = [
   ['m1', 'monsoon', 'imran', 30, 'The yellow umbrella is doing all the work. I’d love to paint this.'],
@@ -74,6 +91,14 @@ const COMMENTS: [id: string, work: string, by: string, hours: number, text: stri
   ['m5', 'poem', 'kavya', 12, 'I read this one out loud before practice.'],
   ['m6', 'dancer', 'vikram', 20, 'I have a piece in this tempo, if you want to try it.'],
   ['m7', 'chai', 'arjun', 60, 'The plan was discussed. It was a bad plan.'],
+];
+const VIEWS: [id: string, work: string, by: string, hours: number, text: string][] = [
+  ['v1', 'monsoon', 'kavya', 26, 'Someone waiting for a person who’s late, and forgiving them already.'],
+  ['v2', 'monsoon', 'arjun', 16, 'A city that gets quieter when it should get louder.'],
+  ['v3', 'arches', 'imran', 70, 'A person made small by something they built.'],
+  ['v4', 'dusk', 'kavya', 33, 'The minute before everyone is called in for dinner.'],
+  ['v5', 'dusk', 'arjun', 21, 'A house pretending to be asleep.'],
+  ['v6', 'poem', 'sara', 10, 'An old love letter that got wet.'],
 ];
 const CONNECTIONS: [string, string, ConnectionReason, string, 'pending' | 'accepted', number][] = [
   ['ananya', 'arjun', 'I like your work', '', 'accepted', 20],
@@ -106,7 +131,7 @@ export function seed(now: number): Data {
     const { tone, clip, body = '', challenge = null, theatre = null, membersOnly = false, picked = false, interprets = null } = more;
     const a = ART[art];
     return {
-      id: art, ownerId, title, description, discipline, tags, mediaKind: body ? 'text' : clip ? 'video' : tone ? 'audio' : 'image', body, challengeId: challenge, theatreId: theatre, membersOnly, picked, interpretsId: interprets, width: clip?.[0] ?? a?.w ?? 800, height: clip?.[1] ?? a?.h ?? 800, noAiTraining: true,
+      id: art, ownerId, title, description, discipline, tags, mediaKind: body ? 'text' : clip ? 'video' : tone ? 'audio' : 'image', body, challengeId: challenge, theatreId: theatre, membersOnly, picked, interpretsId: interprets, width: clip?.[0] ?? a?.w ?? 800, height: clip?.[1] ?? a?.h ?? 800, noAiTraining: true, meaning: MEANINGS[art], wantsFeedback: ['monsoon', 'weave', 'film', 'lane', 'dusk'].includes(art),
       ownershipConfirmed: true, hidden: false, createdAt: ago(days * DAY - 3 * HOUR), media: body ? null : clip ? `clip:${art}` : tone ? `tone:${tone}` : `art:${art}`, thumb: clip ? `poster:${art}` : a ? `art:${art}` : null,
     };
   });
@@ -141,17 +166,19 @@ export function seed(now: number): Data {
       .map((x, i) => { const [a, b, role] = x.split('>') as [string, string, 'member' | 'director']; return { a, b, role, at: ago(b === 'drums' ? (8 - i) * HOUR + 2 * DAY : (20 - 4 * i) * DAY > DAY ? (20 - 4 * i) * DAY : (i + 1) * DAY) }; }),
     collections: COLLECTIONS.map(([id, ownerId, title, description, , isPublic = true, featured = false], i) => ({ id, ownerId, title, description, isPublic, featured, createdAt: ago((4 + i) * DAY) })),
     items: COLLECTIONS.flatMap(([collectionId, , , , ids], c) => ids.map((workId, position) => ({ collectionId, workId, position, at: ago((c + position + 0.5) * DAY) }))),
-    likes: Object.entries(LIKES).flatMap(([b, who]) => who.split(' ').map((a, i) => ({ a, b, at: ago((i * 1.6 + 0.4) * DAY) }))),
+    likes: Object.entries(LIKES).flatMap(([b, who]) => who.split(' ').map((a, i) => ({ a, b, at: ago((i * 1.6 + 0.4) * DAY), feeling: FELT[b]?.split(' ').find((f) => f.startsWith(`${a}:`))?.split(':')[1] as Feeling | undefined }))),
     follows: FOLLOWS.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, at: ago((i + 1) * DAY) }; }),
     spotlight: 'ananya>arches ananya>monsoon ananya>dancer arjun>arches arjun>dusk arjun>veena kavya>dancer ravi>poem ravi>monsoon'.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, at: ago((20 - i) * HOUR) }; }),
     blocks: [], dismissed: [],
-    comments: COMMENTS.map(([id, workId, authorId, hours, body, parentId = null]) => ({ id, workId, authorId, body, parentId, createdAt: ago(hours * HOUR) })),
+    comments: [...COMMENTS.map(([id, workId, authorId, hours, body, parentId = null]) => ({ id, workId, authorId, body, parentId, createdAt: ago(hours * HOUR) })),
+      ...VIEWS.map(([id, workId, authorId, hours, body]) => ({ id, workId, authorId, body, parentId: null, createdAt: ago(hours * HOUR), isView: true }))],
     connections: CONNECTIONS.map(([from, to, reason, text, status, days], i) => ({ id: `k${i}`, from, to, reason, note: text, status, createdAt: ago(days * DAY), respondedAt: status === 'accepted' ? ago(days * DAY - HOUR) : null })),
     messages: MESSAGES.map(([from, to, hours, body], i) => ({ id: `s${i}`, from, to, body, createdAt: ago(hours * HOUR), read: hours > 20 })),
     notifications: [
       note(1, 'comment', 'ravi', 9, 'monsoon', COMMENTS[2]![4]),
       note(2, 'connection_request', 'imran', 24, null, CONNECTIONS[3]![3]),
-      note(3, 'like', 'imran', 10, 'monsoon'), note(4, 'like', 'arjun', 10.1, 'monsoon'), note(5, 'like', 'kavya', 10.2, 'monsoon'),
+      note(3, 'like', 'arjun', 10, 'monsoon', 'moved'), note(4, 'like', 'imran', 10.1, 'monsoon', 'create'), note(5, 'like', 'kavya', 10.2, 'monsoon'),
+      note(10, 'comment', 'arjun', 16, 'monsoon', VIEWS[1]![4]),
       note(6, 'follow', 'studio', 30), note(7, 'follow', 'ravi', 30.1),
       note(8, 'collect', 'imran', 50, 'arches'), note(9, 'interpretation', 'ravi', 21, 'poem', 'First rain, second umbrella'),
     ],

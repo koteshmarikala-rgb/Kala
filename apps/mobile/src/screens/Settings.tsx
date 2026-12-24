@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Share, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { useQuery } from '@tanstack/react-query';
 import { DISCIPLINES, INTERESTS, NOTIFICATION_KINDS, REPORT_REASONS, STAGE_ROLES, type NotificationKind, type Profile, type Severity, type StageRole } from '@kala/types';
 import { LEGAL_TEXT } from '@kala/business-logic';
-import { ago, api, demo, flip, useAct, useScreenQuery, useSession } from '../lib/app';
+import { ago, api, flip, useAct, useScreenQuery, useSession } from '../lib/app';
 import { chooseAvatar } from '../lib/media';
 import { useNav, type Props } from '../lib/nav';
 import { C } from '../theme';
@@ -54,7 +53,7 @@ function Form({ me }: { me: Profile }) {
   );
 }
 
-const SHADE: Record<Severity, [string, string]> = { critical: [C.danger, '#fff'], high: [C.terracotta, C.ink], medium: [C.marigold, C.ink], low: [C.line, C.ink] };
+const SHADE: Record<Severity, [string, string]> = { critical: [C.terracotta, '#fff'], high: [C.danger, C.night], medium: [C.main, C.night], low: [C.line, C.ink] };
 export function Moderation() {
   const { data: me } = useSession(), { act } = useAct(), nav = useNav();
   const q = useScreenQuery({ queryKey: ['reports', me?.id], queryFn: () => api.reports(), enabled: !!me?.isAdmin });
@@ -73,22 +72,7 @@ export function Moderation() {
   );
 }
 
-/** Sample people to be, in the preview only. */
-export function Preview() {
-  const { data: me } = useSession(), { act } = useAct(), [open, setOpen] = useState(false);
-  const { data: people } = useQuery({ queryKey: ['people'], queryFn: () => demo!.people() });
-  return (
-    <>
-      <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ backgroundColor: C.ink, paddingHorizontal: 16, height: 38, flexDirection: 'row', alignItems: 'center', gap: 12 }}><T size={14} color={C.canvas} numberOfLines={1} style={{ flex: 1 }}>{me?.displayName ? `Preview. You are ${me.displayName}` : 'Preview with sample people'}</T><T size={14} w={500} color={C.canvas} style={{ textDecorationLine: 'underline' }}>Switch person</T></Pressable>
-      {open && <Sheet title="Be someone else" onClose={() => setOpen(false)}>
-        <View>{people?.map((p) => <Pressable key={p.id} accessibilityRole="button" onPress={() => { setOpen(false); act(() => demo!.actAs(p.id), `You are now ${p.displayName}.`); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}><Avatar person={p} /><View style={{ flex: 1 }}><T w={600}>{p.displayName}</T><T color={C.muted} numberOfLines={1}>{p.isAdmin ? 'Moderator' : p.disciplines.join(', ')}</T></View></Pressable>)}</View>
-        <Button look="quiet" wide label="Be a new visitor" onPress={() => { setOpen(false); act(() => api.signOut()); }} />
-      </Sheet>}
-    </>
-  );
-}
-
 export function Legal({ route: { params } }: Props<'Legal'>) {
   const { title, body } = LEGAL_TEXT[params.page as keyof typeof LEGAL_TEXT] ?? LEGAL_TEXT.guidelines;
-  return <Page><Title>{title}</Title><Notice>Draft. A lawyer still needs to review this before KALA opens to the public.</Notice><View style={{ gap: 14 }}>{body.map((b) => <View key={b} style={{ flexDirection: 'row', gap: 12 }}><T size={17} color={C.green}>•</T><T size={17} style={{ flex: 1 }}>{b}</T></View>)}</View></Page>;
+  return <Page><Title>{title}</Title><Notice>Draft. A lawyer still needs to review this before KALA opens to the public.</Notice><View style={{ gap: 14 }}>{body.map((b) => <View key={b} style={{ flexDirection: 'row', gap: 12 }}><T size={17} color={C.main}>•</T><T size={17} style={{ flex: 1 }}>{b}</T></View>)}</View></Page>;
 }

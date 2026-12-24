@@ -15,6 +15,8 @@ export interface Events {
   collection_add: Record<string, never>;
   follow: { source: 'discover' | 'profile' | 'work' | 'onboarding' };
   like: Record<string, never>;
+  feeling: { feeling: string };
+  view_share: { from: 'work' | 'home' };
   comment: { is_reply: boolean };
   message_send: Record<string, never>;
   video_play: { discipline: string };

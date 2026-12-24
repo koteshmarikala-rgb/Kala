@@ -3,7 +3,7 @@ import { DISCIPLINES, type Discipline } from '@kala/types';
 import type { WorkFields } from '@kala/schemas';
 import { Check, Field } from './ui';
 
-export type WorkDraft = { title: string; description: string; discipline: Discipline | ''; tags: string; noAiTraining: boolean; body: string };
+export type WorkDraft = { title: string; description: string; discipline: Discipline | ''; tags: string; noAiTraining: boolean; body: string; meaning: string; wantsFeedback: boolean };
 export const toFields = ({ body, ...d }: WorkDraft, written: boolean): WorkFields =>
   ({ ...d, discipline: d.discipline as Discipline, tags: d.tags.split(',').map((t) => t.trim()).filter((t) => t.replace('#', '')), ...(written ? { body } : {}) });
 
@@ -19,13 +19,21 @@ export const WordsInput = ({ draft, set }: Inputs) => (
 
 /** `only` limits the art forms, for a challenge that asks for certain ones. */
 export function WorkInputs({ draft, set, only }: Inputs & { only?: Discipline[] }) {
+  const [open] = useState(!!draft.description || !!draft.tags); // Folded for a new work, so that sharing takes a minute.
   return (
     <>
       <Field label="Title">{(id) => <input id={id} className="field" maxLength={120} value={draft.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
-      <Field label="The story behind it (optional)">{(id) => <textarea id={id} className="field" rows={3} maxLength={2000} value={draft.description} onChange={(e) => set({ description: e.target.value })} />}</Field>
       <Field label="Art form">{(id) => <select id={id} className="field" value={draft.discipline} onChange={(e) => set({ discipline: e.target.value as Discipline })}><option value="" disabled>Choose one</option>{(only ?? DISCIPLINES).map((d) => <option key={d}>{d}</option>)}</select>}</Field>
-      <Field label="Tags" hint="Separate with commas, up to 10. Tags are how people with the same taste find you.">{(id) => <input id={id} className="field" value={draft.tags} onChange={(e) => set({ tags: e.target.value })} placeholder="monsoon, street photography" />}</Field>
-      <Check checked={draft.noAiTraining} onChange={(noAiTraining) => set({ noAiTraining })}>Mark this work “No AI training”</Check>
+      <Field label="What it means to you (optional)" hint="People read this after they’ve said what they saw, so nobody’s view is spoiled.">{(id) => <textarea id={id} className="field" rows={3} maxLength={1000} value={draft.meaning} onChange={(e) => set({ meaning: e.target.value })} />}</Field>
+      <Check checked={draft.wantsFeedback} onChange={(wantsFeedback) => set({ wantsFeedback })}>I’d like feedback: what works, and what to try</Check>
+      <details open={open} className="group rounded-2xl border border-line px-4">
+        <summary className="flex min-h-12 cursor-pointer items-center font-medium">Story, tags and AI training</summary>
+        <div className="space-y-5 pt-1 pb-5">
+          <Field label="The story behind it (optional)">{(id) => <textarea id={id} className="field" rows={3} maxLength={2000} value={draft.description} onChange={(e) => set({ description: e.target.value })} />}</Field>
+          <Field label="Tags (optional)" hint="Separate with commas, up to 10. Tags are how people with the same taste find you.">{(id) => <input id={id} className="field" value={draft.tags} onChange={(e) => set({ tags: e.target.value })} placeholder="monsoon, street photography" />}</Field>
+          <Check checked={draft.noAiTraining} onChange={(noAiTraining) => set({ noAiTraining })}>Mark this work “No AI training”</Check>
+        </div>
+      </details>
     </>
   );
 }
