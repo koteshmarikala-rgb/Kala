@@ -40,15 +40,16 @@ export function Connections() {
 }
 
 const THING = { image: 'picture', video: 'video', audio: 'song', text: 'writing' } as const;
-export function sentence(n: NotificationView): { text: ReactNode; go: (nav: ReturnType<typeof useNav>) => void } {
+/** `me` tells a response to your own work from an answer to what you said. */
+export function sentence(n: NotificationView, me?: string): { text: ReactNode; go: (nav: ReturnType<typeof useNav>) => void } {
   const who = [...new Set(n.actors.map((a) => a.displayName))], names = who.length <= 2 ? who.join(' and ') : `${who[0]} and ${who.length - 1} others`;
   const work = (nav: ReturnType<typeof useNav>) => { if (n.work) nav.push('Work', { id: n.work.id }); }, person = (nav: ReturnType<typeof useNav>) => { if (n.actors[0]) nav.push('Profile', { username: n.actors[0].username }); };
   const b = <T w={700}>{names}</T>, t = n.work ? THING[n.work.mediaKind] : 'work'; // The picture beside it shows which.
   switch (n.kind) {
     case 'follow': return { text: <>{b} followed you</>, go: person };
-    case 'like': { const f = n.text as Feeling, your = `Your ${t}`; return { text: f === 'moved' ? <>{your} moved {b}</> : f === 'smile' ? <>{your} made {b} smile</> : f === 'calm' ? <>{your} calmed {b}</> : f === 'think' ? <>{your} made {b} think</> : f === 'create' ? <>{your} makes {b} want to create</> : <>{b} liked your {t}</>, go: work }; }
+    case 'like': { const f = n.text as Feeling, your = `Your ${t}`; return { text: who.length > 1 ? <>{b} felt something in your {t}</> : f === 'moved' ? <>{your} moved {b}</> : f === 'smile' ? <>{your} made {b} smile</> : f === 'calm' ? <>{your} calmed {b}</> : f === 'think' ? <>{your} made {b} think</> : f === 'create' ? <>{your} makes {b} want to create</> : <>{b} liked your {t}</>, go: work }; }
     case 'collect': return { text: <>{b} collected your {t}</>, go: work };
-    case 'comment': return { text: <>{b} commented: “{n.text}”</>, go: work };
+    case 'comment': return { text: n.work?.ownerId === me ? <>{b} on your {t}: “{n.text}”</> : <>{b} answered you: “{n.text}”</>, go: work };
     case 'interpretation': return { text: <>{b} made something from “{n.text}”</>, go: work };
     case 'picked': return { text: <><T w={700}>{n.text}</T> picked your {t}</>, go: work };
     case 'connection_request': return { text: <>{b} would like to connect</>, go: (nav) => nav.navigate('Connections') };
@@ -80,7 +81,7 @@ function ForYou() {
   useEffect(() => { if (q.data && !marked.current) { marked.current = true; api.markNotificationsRead().then(() => client.invalidateQueries({ queryKey: ['badges'] }), () => {}); } }, [q.data, client]);
   return (
     <>
-      <Load q={q}>{(ns) => ns.length ? <Dated items={ns} at={(n) => n.createdAt}>{(n) => { const s = sentence(n); return (
+      <Load q={q}>{(ns) => ns.length ? <Dated items={ns} at={(n) => n.createdAt}>{(n) => { const s = sentence(n, me?.id); return (
         <Pressable accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 14, padding: 10, marginHorizontal: -10, marginBottom: 2, backgroundColor: n.read ? 'transparent' : C.soft }}>
           {n.actors[0] && <Avatar person={n.actors[0]} size={52} />}<View style={{ flex: 1 }}><T size={17} numberOfLines={3}>{s.text}</T><T size={14} color={C.muted}>{ago(n.createdAt)}</T></View>
           {n.work && <View style={{ width: 58, height: 58, borderRadius: 8, overflow: 'hidden' }}><Cover work={n.work} mini /></View>}

@@ -3,7 +3,7 @@ import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, Check, ChevronDown, ChevronRight, Info, Layers, MessageCircle, Play, Search, Sparkles, Trophy, Users, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ChallengeCard, HomeSections, WorkCard } from '@kala/types';
+import type { ChallengeCard, HomeSections, NotificationView, WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, onStage, plural, useAct, useScreenQuery, useSession } from '../lib/app';
 import { firstStepsHidden, hideFirstSteps } from '../lib/draft';
@@ -79,15 +79,23 @@ function Canvases({ works, challenge, h, theatre, fresh }: { fresh?: string; wor
 
 /** Right after adding a piece. */
 function Landed() {
-  const nav = useNav();
-  return <View style={{ borderRadius: 20, backgroundColor: '#fff', padding: 18, gap: 10, marginBottom: 14 }}><T head size={23} color={C.night}>Your piece is on the canvas</T><T color="#4d4763">You’ll hear when someone says what they felt or saw. Meanwhile, meet three people who fit.</T><Button wide label="Meet them" onPress={() => nav.navigate('Meet')} /></View>;
+  return <View style={{ borderRadius: 20, backgroundColor: '#fff', padding: 18, gap: 10, marginBottom: 14 }}><T head size={23} color={C.night}>Your piece is on the canvas</T><T color="#4d4763">You’ll hear as soon as someone feels something.</T></View>;
+}
+/** One line for each of your works, however many people responded to it. */
+function gather(ns: NotificationView[], me?: string): NotificationView[] {
+  const out: NotificationView[] = [];
+  for (const n of ns) {
+    const same = n.work?.ownerId === me && (n.kind === 'comment' || n.kind === 'like') ? out.find((x) => x.work?.id === n.work!.id && (x.kind === 'comment' || x.kind === 'like')) : undefined;
+    if (!same) out.push({ ...n }); else { same.actors = [...new Map([...same.actors, ...n.actors].map((p) => [p.id, p])).values()]; if (same.kind === 'like') Object.assign(same, { kind: 'comment', text: n.text }); }
+  }
+  return out;
 }
 /** What came back since the last visit, first thing on the way in. */
 function Latest() {
-  const { data: me } = useSession(), nav = useNav(), { act } = useAct(), q = useScreenQuery({ queryKey: ['notifications', me?.id], queryFn: () => api.notifications(), refetchInterval: 30_000 }), news = (q.data ?? []).filter((n) => !n.read);
+  const { data: me } = useSession(), nav = useNav(), { act } = useAct(), q = useScreenQuery({ queryKey: ['notifications', me?.id], queryFn: () => api.notifications(), refetchInterval: 30_000 }), news = gather((q.data ?? []).filter((n) => !n.read), me?.id);
   if (!news.length) return null;
-  return <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>{news.slice(0, 2).map((n) => { const s = sentence(n); return (
-    <Pressable key={n.id} accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); act(() => api.markNotificationsRead()); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, backgroundColor: C.soft, padding: 12 }}>{n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<T size={17} numberOfLines={3} style={{ flex: 1 }}>{s.text}</T><ChevronRight size={22} color={C.main} /></Pressable>); })}
+  return <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>{news.slice(0, 2).map((n) => { const s = sentence(n, me?.id), many = n.kind === 'comment' && n.work?.ownerId === me?.id && n.actors.length > 1; return (
+    <Pressable key={n.id} accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); act(() => api.markNotificationsRead()); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, backgroundColor: C.soft, padding: 12 }}>{n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<T size={17} numberOfLines={3} style={{ flex: 1 }}>{many ? <><T size={17} w={700}>{plural(n.actors.length, 'person', 'people')}</T> responded to {n.work!.title === 'Untitled' ? 'your piece' : `“${n.work!.title}”`}</> : s.text}</T><ChevronRight size={22} color={C.main} /></Pressable>); })}
     {news.length > 2 && <Button look="bare" wide label={`See all ${news.length}`} onPress={() => nav.navigate('Notifications', { tab: 'you' })} />}</View>;
 }
 /** The other ways to enjoy KALA, always in the same place. */
