@@ -1,0 +1,86 @@
+name: Phone apps
+
+# Builds the Android and iOS apps, opens each on a virtual phone, and puts the Android file on the "app-test" release.
+on:
+  push:
+    branches: [main, claude/project-thread-8qrj7h]
+    paths: [apps/mobile/**, packages/**, pnpm-lock.yaml, .github/workflows/apps.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+env:
+  EXPO_NO_TELEMETRY: 1
+  CI: 1
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @kala/mobile typecheck
+      - name: Build
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/kala.apk"
+          ls -la "$GITHUB_WORKSPACE/kala.apk"
+      - name: Let the virtual phone use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Open it on a virtual phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash apps/mobile/scripts/try-android.sh kala.apk shots
+      - name: Publish the Android file and pictures
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view app-test >/dev/null 2>&1 || gh release create app-test --prerelease --target "$GITHUB_SHA" --title "KALA for Android, test version" --notes "For trying KALA on an Android phone before it is in the Play Store."
+          if [ "${{ job.status }}" = success ]; then gh release upload app-test kala.apk --clobber; fi
+          ls shots/* >/dev/null 2>&1 && gh release upload app-test shots/* --clobber || true
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Build for the simulator
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+          set -o pipefail
+          xcodebuild -workspace KALA.xcworkspace -scheme KALA -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO | tee xcode.log | grep -E "error:|warning: unre|BUILD|\*\*" || { tail -80 xcode.log; exit 1; }
+      - name: Open it on a virtual iPhone
+        run: bash apps/mobile/scripts/try-ios.sh apps/mobile/ios/build/Build/Products/Release-iphonesimulator/KALA.app shots
+      - name: Publish the pictures
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view app-test >/dev/null 2>&1 || sleep 1
+          gh release view app-test >/dev/null 2>&1 || gh release create app-test --prerelease --target "$GITHUB_SHA" --title "KALA for Android, test version" --notes "For trying KALA on an Android phone before it is in the Play Store." || true
+          ls shots/* >/dev/null 2>&1 && gh release upload app-test shots/* --clobber || true
