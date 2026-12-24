@@ -123,6 +123,10 @@ export function useShare() {
   };
 }
 
+/** A date input's value, in the viewer's own time zone, and back again. */
+export const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const at = (date: string, time: string) => (date ? new Date(`${date}T${time}`).toISOString() : '');
+
 const date = (at: string) => new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 /** When a challenge opens or closes, counted in the viewer's own days. */
 export function timing(c: Pick<ChallengeCard, 'state' | 'startsAt' | 'endsAt'>) {

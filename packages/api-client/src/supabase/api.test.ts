@@ -649,6 +649,81 @@ describe.skipIf(!url)('Supabase', () => {
     if (s.kind === 'person') { await zed.api.requestConnection(s.person.id, { reason: s.reason, note: s.hello }); expect((await zed.api.connections()).outgoing).toHaveLength(1); }
   });
 
+  it('carries a university from one photograph to a showcase', async () => {
+    const [kav, ravi, laks, out] = await Promise.all([join('kav'), join('ravi'), join('laks'), join('out')]);
+    const home = { kind: 'university' as const, about: '', city: '', needsInvite: false };
+    const uni = await kav.api.createTheatre({ ...home, name: `Musi ${stamp}`, visibility: 'public' });
+    await ravi.api.joinTheatre(uni); await laks.api.joinTheatre(uni);
+    const make = (p: Person, title: string, more: Partial<NewWork> = {}) => p.api.createWork({ title, description: '', discipline: 'Photography', tags: [], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, theatreId: uni, ...more });
+
+    // Photo, poem, then a song made by two people.
+    const photo = await make(kav, 'Lane'), poem = await make(ravi, 'Lines', { interpretsId: photo, discipline: 'Literature and poetry', file: null, thumb: null, body: 'Rain, twice.' });
+    expect(await code(ravi.api.askMaker(poem, laks.id))).toBe('not_allowed'); // Not connected yet.
+    await ravi.api.requestConnection(laks.id, ask);
+    await laks.api.respondConnection((await laks.api.connections()).incoming[0]!.id, true);
+    const song = await make(ravi, 'Song', { interpretsId: photo, withIds: [laks.id] });
+    expect(await ravi.api.work(song)).toMatchObject({ makers: [], asked: [{ id: laks.id }] });
+    expect(await laks.api.work(song)).toMatchObject({ askedToMake: true, asked: [], isMaker: false });
+    expect((await visitor.work(song)).makers).toEqual([]);
+    expect((await laks.api.notifications())[0]).toMatchObject({ kind: 'maker_request', work: { id: song } });
+    expect((await out.db.from('work_makers').select()).data ?? []).toEqual([]);
+    expect(await code(out.api.answerMaker(song, true))).toBe('not_available');
+    await laks.api.answerMaker(song, true);
+    expect((await visitor.work(song)).makers.map((p) => p.id)).toEqual([laks.id]);
+    expect((await laks.api.profile(laks.name)).works.map((w) => w.id)).toContain(song);
+    expect((await ravi.api.notifications()).some((n) => n.kind === 'maker_accepted')).toBe(true);
+    expect((await laks.api.work(song)).isMaker).toBe(true);
+    expect(await code(laks.api.shareView(song, 'Mine too'))).toBe('not_allowed');
+    expect((await laks.db.from('works').update({ title: 'Mine' }).eq('id', song).select()).data).toEqual([]);
+
+    // The theatre curates together.
+    const c = await ravi.api.createCollection({ title: 'One rain', description: '', isPublic: false, theatreId: uni }, photo);
+    await laks.api.setInCollection(c, song, true); await kav.api.setInCollection(c, poem, true);
+    expect(await code(out.api.createCollection({ title: 'No', description: '', isPublic: true, theatreId: uni }))).not.toBe('ok');
+    await out.api.setInCollection(c, photo, true).catch(() => {});
+    const seen = await visitor.collection(c);
+    expect(seen).toMatchObject({ isPublic: true, theatre: { id: uni }, canAdd: false, canManage: false, count: 3 });
+    expect(seen.addedBy[song]).toMatchObject({ id: laks.id });
+    await laks.api.setInCollection(c, photo, false).catch(() => {});
+    expect((await visitor.collection(c)).works).toHaveLength(3); // Members take out only what they added.
+    expect(await laks.api.collection(c)).toMatchObject({ canAdd: true, canManage: false });
+    expect((await laks.api.myCollections()).map((x) => x.id)).toContain(c);
+
+    // A director turns it into a showcase.
+    const day = 86_400_000, soon = new Date(Date.now() + day).toISOString(), now = new Date(Date.now() - 1000).toISOString();
+    const show = { title: 'One rain, many hands', statement: 'Walk in.', opensAt: soon, closesAt: null, rooms: [photo, poem, song].map((workId) => ({ workId, label: 'Look' })) };
+    expect(await code(laks.api.saveShowcase(uni, show))).toBe('not_allowed');
+    expect(await code(out.api.saveShowcase(uni, show))).toBe('not_allowed');
+    const id = await kav.api.saveShowcase(uni, show);
+    expect(await code(visitor.showcase(id))).toBe('not_available');
+    expect((await visitor.work(photo)).showcases).toEqual([]);
+    expect((await kav.api.theatre(uni)).showcases).toHaveLength(1);
+    await kav.api.saveShowcase(uni, { ...show, opensAt: now }, id);
+    const walk = await visitor.showcase(id);
+    expect(walk).toMatchObject({ state: 'open', count: 3, canManage: false });
+    expect(walk.rooms.map((r) => r.work.id)).toEqual([photo, poem, song]);
+    expect(walk.rooms[1]!.work.body).toBe('Rain, twice.');
+    expect(await open(walk.rooms[0]!.mediaUrl!)).toBe(200);
+    expect((await visitor.showcases()).map((s) => s.id)).toContain(id);
+    expect((await visitor.work(song)).showcases).toEqual([{ id, title: show.title }]);
+    expect((await laks.api.notifications()).filter((n) => n.kind === 'showcase')).toHaveLength(1);
+    expect((await visitorDb.from('showcases').delete().eq('id', id)).error).toBeTruthy();
+    await out.api.deleteShowcase(id).catch(() => {}); await out.api.leaveShowcase(id, song).catch(() => {});
+    expect((await visitor.showcase(id)).count).toBe(3);
+    await ravi.api.leaveShowcase(id, poem);
+    expect((await visitor.showcase(id)).rooms.map((r) => r.work.id)).toEqual([photo, song]);
+
+    // Closing the theatre's doors closes its collection and its showcase too.
+    await kav.api.updateTheatre(uni, { ...home, name: `Musi ${stamp}`, visibility: 'members' });
+    expect(await code(visitor.collection(c))).toBe('not_available');
+    expect(await code(visitor.showcase(id))).toBe('not_available');
+    expect((await laks.api.showcase(id)).count).toBe(2);
+    await laks.api.removeMaker(song, laks.id);
+    expect((await ravi.api.work(song)).makers).toEqual([]);
+    await ravi.api.deleteAccount(); // The collection outlives whoever started it.
+    expect((await kav.api.collection(c)).title).toBe('One rain');
+  }, 30000);
+
   it('deletes an account with its files', async () => {
     const eve = await join('eve'), w = await share(eve, 'Gone soon');
     await eve.api.setAvatar(jpg);

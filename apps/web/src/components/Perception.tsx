@@ -16,7 +16,7 @@ const name = (w: WorkDetail) => firstName(w.owner);
 export function Feelings({ w }: { w: WorkDetail }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate();
   const count = (f: Feeling) => w.feelings.find((x) => x.feeling === f)?.count ?? 0;
-  if (w.ownerId === me?.id) return w.feelings.length ? (
+  if (w.ownerId === me?.id || w.isMaker) return w.feelings.length ? (
     <section className="mb-6"><h2 className="mb-3 text-xl font-semibold">What people felt</h2>
       <ul className="flex flex-wrap gap-2">{w.feelings.map(({ feeling, count: n }) => { const Icon = ICONS[feeling]; return <li key={feeling} className="flex min-h-11 items-center gap-2 rounded-full bg-marigold px-4"><Icon size={18} aria-hidden />{FEELINGS[feeling]}<span className="font-semibold tabular-nums">{n}</span></li>; })}</ul></section>
   ) : null;
@@ -43,10 +43,11 @@ export function Perception({ w, one, onAddMeaning, from = 'work' }: { w: WorkDet
   const [body, setBody] = useState(''), box = useRef<HTMLTextAreaElement>(null);
   const others = w.viewCount - (w.myView ? 1 : 0);
 
-  if (w.ownerId === me?.id) return (
+  if (w.isMaker && !w.meaning && !w.views.length) return null;
+  if (w.ownerId === me?.id || w.isMaker) return (
     <section className="mb-6 rounded-2xl bg-ink p-5 text-white sm:p-6">
-      <h2 className="text-xl font-semibold">What it means to you</h2>
-      {w.meaning ? <p className="mt-2 text-lg break-words whitespace-pre-line">{w.meaning}</p> : <p className="mt-2 text-white/75">Write a few lines. People read them after they’ve said what they saw, so nobody’s view is spoiled.</p>}
+      {(w.meaning || !w.isMaker) && <h2 className="text-xl font-semibold">What it means to {w.isMaker ? name(w) : 'you'}</h2>}
+      {w.meaning ? <p className="mt-2 text-lg break-words whitespace-pre-line">{w.meaning}</p> : !w.isMaker && <p className="mt-2 text-white/75">Write a few lines. People read them after they’ve said what they saw, so nobody’s view is spoiled.</p>}
       {onAddMeaning && <Button look="bare" className="mt-3 border border-white/50 !text-white hover:!bg-white/10" onClick={onAddMeaning}>{w.meaning ? 'Change it' : 'Add your meaning'}</Button>}
       {w.views.length > 0 && one ? <><h2 className="mt-7 border-t border-white/20 pt-5 text-xl font-semibold">{plural(w.views.length, 'person', 'people')} told you what they saw</h2><div className="-mx-2 mt-3 rounded-xl bg-surface px-4 pt-1 pb-4 text-ink sm:mx-0">{w.views.map(one)}</div></>
         : <p className="mt-5 border-t border-white/20 pt-4 text-white/75">What people see in it will appear here.</p>}

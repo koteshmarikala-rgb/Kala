@@ -42,3 +42,9 @@ export function suggest(me: Profile, artists: ArtistCard[], theatres: TheatreCar
   const places = Math.min(groups.length, Math.max(1, 3 - people.length));
   return [...people.slice(0, 3 - places), ...groups.slice(0, places)];
 }
+
+/** Everyone a work is by, as words: "Kavya, Ravi and Lakshmi". The owner comes first. */
+export function credit(w: { owner: Profile; makers: Profile[] }): string {
+  const names = [w.owner, ...w.makers].map((p) => p.displayName);
+  return names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}

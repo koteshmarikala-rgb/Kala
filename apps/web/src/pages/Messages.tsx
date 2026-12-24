@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Flag, Search, Send } from 'lucide-react';
+import { ArrowLeft, Brush, Flag, Search, Send } from 'lucide-react';
 import type { ConversationCard, Message, Profile } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useSession } from '../lib/api';
@@ -79,6 +79,7 @@ function Thread({ username }: { username: string }) {
     <>
       <header className="flex items-center gap-2 border-b border-line px-2 py-2.5 md:px-5">
         {back}<Link to={`/u/${person!.username}`} className="flex min-w-0 items-center gap-3"><Avatar person={person!} size={42} /><span className="min-w-0"><span className="block truncate font-semibold">{person!.displayName}</span><span className="block truncate text-[15px] text-muted">{[person!.disciplines[0], person!.city].filter(Boolean).join(', ')}</span></span></Link>
+        {canSend && <ButtonLink look="soft" to={`/upload?with=${person!.username}`} aria-label={`Share something you made with ${person!.displayName}`} className="ml-auto shrink-0 !px-4"><Brush size={18} /><span className="max-sm:hidden">Share a joint work</span></ButtonLink>}
       </header>
       <div ref={list} role="log" aria-label={`Messages with ${person!.displayName}`} tabIndex={0} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 md:px-6">
         {hasMore && <div className="mb-4 text-center"><Button look="quiet" onClick={earlier}>Show earlier messages</Button></div>}

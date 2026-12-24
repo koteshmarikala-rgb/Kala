@@ -50,6 +50,9 @@ export function sentence(n: NotificationView): { text: ReactNode; to: string } {
     case 'picked': return { text: <><strong>{n.text}</strong> picked {t}</>, to: work };
     case 'connection_request': return { text: <>{b} would like to connect: {n.text}</>, to: '/connections' };
     case 'connection_accepted': return { text: <>You’re now connected with {b}</>, to: first };
+    case 'maker_request': return { text: <>{b} asked you to put your name on {t}</>, to: work };
+    case 'maker_accepted': return { text: <>{b} put their name on {t} with you</>, to: work };
+    case 'showcase': return { text: <>{b} put {t} in a showcase: <strong>{n.text}</strong></>, to: work };
     case 'content_hidden': return { text: n.text, to: work };
     case 'report_outcome': return { text: n.text, to: '/legal/guidelines' };
   }

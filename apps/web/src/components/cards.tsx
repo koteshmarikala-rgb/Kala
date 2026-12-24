@@ -7,6 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api, plural, takes, timing, useAct, useGate, useSession } from '../lib/api';
 import { Avatar, Button, ButtonLink, Founding, IconButton } from './ui';
 import { CollectSheet, ConnectDialog } from './dialogs';
+import { Names } from './together';
+import { credit } from '@kala/business-logic';
 
 /** `mini` is for places too small for words. */
 export function Cover({ work, className = '', mini }: { work: WorkCard; className?: string; mini?: boolean }) {
@@ -45,7 +47,7 @@ export function WorkTile({ work, crop, below }: { work: WorkCard; crop?: boolean
       <div className="mt-3 flex items-start gap-1">
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold tracking-normal"><Link to={`/w/${work.id}`}>{work.title}</Link>{work.membersOnly && <Lock size={14} aria-label="Members only" className="ml-1.5 inline text-muted" />}</h3>
-          <Link to={`/u/${work.owner.username}`} className="block truncate text-muted hover:text-ink">{work.owner.displayName}</Link>
+          <p className={work.makers.length ? 'line-clamp-2 text-muted' : 'truncate text-muted'}><Names w={work} /></p>
         </div>
         <div className="-mt-1.5 -mr-2 flex shrink-0">
           <LikeButton work={work} />
@@ -118,8 +120,8 @@ export function CollectionTile({ c, showOwner = true, position = 0 }: { c: Colle
           {rest.map((u, i) => <img key={i} src={u} alt="" loading="lazy" className={`h-full min-h-0 w-full object-cover ${rest.length === 1 ? 'row-span-2' : ''}`} />)}
         </span>
       </Link>
-      <h3 className="mt-3 flex items-center gap-2 text-lg leading-snug font-semibold"><Link to={`/c/${c.id}`}>{c.title}</Link>{!c.isPublic && <Lock size={16} aria-label="Private" className="shrink-0 text-muted" />}</h3>
-      <p className="text-muted">{plural(c.count, 'work')}{showOwner && <>, ranked by <Link to={`/u/${c.owner.username}`} className="hover:text-ink">{c.owner.displayName}</Link></>}</p>
+      <h3 className="mt-3 flex items-center gap-2 text-lg leading-snug font-semibold"><Link to={`/c/${c.id}`}>{c.title}</Link>{!c.isPublic && <Lock size={16} aria-label={c.theatre ? 'Members only' : 'Private'} className="shrink-0 text-muted" />}</h3>
+      <p className="text-muted">{plural(c.count, 'work')}{c.theatre ? <>, curated by <Link to={`/theatres/${c.theatre.id}`} className="hover:text-ink">{c.theatre.name}</Link></> : showOwner && <>, ranked by <Link to={`/u/${c.owner.username}`} className="hover:text-ink">{c.owner.displayName}</Link></>}</p>
       {c.reason && <p className="text-[15px] text-green">{c.reason}</p>}
     </article>
   );
@@ -163,7 +165,7 @@ export function ChallengePanel({ c, inside, stacked, week }: { c: ChallengeCard;
         </div>
       </div>
       {week && c.example ? <Link to={`/w/${c.example.id}`} className="relative block h-80 md:h-full md:min-h-96 [&>*:first-child]:absolute [&>*:first-child]:inset-0 [&>*:first-child]:size-full [&>*:first-child]:object-cover">
-        <Cover work={c.example} /><span className="absolute inset-x-3 bottom-3 rounded-xl bg-surface px-4 py-3"><span className="block text-[15px] text-muted">For example</span><span className="block font-semibold break-words">{c.example.title}, by {c.example.owner.displayName}</span></span>
+        <Cover work={c.example} /><span className="absolute inset-x-3 bottom-3 rounded-xl bg-surface px-4 py-3"><span className="block text-[15px] text-muted">For example</span><span className="block font-semibold break-words">{c.example.title}, by {credit(c.example)}</span></span>
       </Link> : c.covers.length > 0 && <Link to={`/challenges/${c.id}`} tabIndex={-1} aria-hidden className={`grid h-48 auto-cols-fr grid-flow-col gap-1 ${stacked ? '' : 'md:h-full md:min-h-80'}`}>
         {c.covers.map((u, i) => <span key={i} className="relative block"><img src={u} alt="" className="absolute inset-0 size-full object-cover" /></span>)}
       </Link>}
@@ -187,10 +189,10 @@ export const ChallengeTile = ({ c }: { c: ChallengeCard }) => (
 /** Works chosen in challenges that are over. */
 export const WinnerTile = ({ w: { work, challenge, picked, votes } }: { w: Win }) => (
   <article className="min-w-0">
-    <Link to={`/w/${work.id}`} aria-label={`${work.title} by ${work.owner.displayName}`} className="hang block h-64 overflow-hidden rounded-[4px] [&>*]:h-full [&>*]:object-cover"><Cover work={work} /></Link>
+    <Link to={`/w/${work.id}`} aria-label={`${work.title} by ${credit(work)}`} className="hang block h-64 overflow-hidden rounded-[4px] [&>*]:h-full [&>*]:object-cover"><Cover work={work} /></Link>
     <p className="mt-3 flex flex-wrap gap-1.5"><Chosen picked={picked} votes={votes} by={work.theatre?.name} /></p>
     <h3 className="mt-1.5 truncate text-lg font-semibold"><Link to={`/w/${work.id}`}>{work.title}</Link></h3>
-    <p className="truncate text-muted"><Link to={`/u/${work.owner.username}`} className="hover:text-ink">{work.owner.displayName}</Link>, in <Link to={`/challenges/${challenge.id}`} className="underline underline-offset-2 hover:text-ink">{challenge.title}</Link></p>
+    <p className="truncate text-muted"><Names w={work} />, in <Link to={`/challenges/${challenge.id}`} className="underline underline-offset-2 hover:text-ink">{challenge.title}</Link></p>
   </article>
 );
 export const Chosen = ({ picked, votes, by }: { picked: boolean; votes: number | null; by?: string }) => <>
@@ -209,7 +211,7 @@ export function PinButton({ work }: { work: WorkCard }) {
 /** One vote for each challenge. Voting again elsewhere moves it. */
 export function VoteButton({ c, work, className = '' }: { c: Pick<ChallengeCard, 'id' | 'voting' | 'canEnter' | 'myVote'>; work: WorkCard; className?: string }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), mine = c.myVote === work.id;
-  if (!c.voting || !c.canEnter || work.ownerId === me?.id) return null;
+  if (!c.voting || !c.canEnter || [work.owner, ...work.makers].some((p) => p.id === me?.id)) return null;
   const vote = () => gate(async () => { if (await act(async () => { await api.castVote(c.id, mine ? null : work.id); return true; }, mine ? 'Vote taken back.' : c.myVote ? 'Your vote moved here.' : 'Voted. You can change it until voting closes.') && !mine) track('challenge_vote', {}); });
   return <Button look={mine ? 'primary' : 'quiet'} aria-pressed={mine} aria-label={mine ? `Take back your vote for ${work.title}` : `Vote for ${work.title}`} className={className} onClick={vote}><Vote size={18} />{mine ? 'Your vote' : 'Vote'}</Button>;
 }
@@ -221,7 +223,7 @@ export function PairTile({ pair: { original, answer } }: { pair: InterpretationP
     <article>
       <div className="hang grid grid-cols-2 gap-1 overflow-hidden rounded-[4px]">{half(original)}{half(answer)}</div>
       <h3 className="mt-3 text-lg leading-snug font-semibold">{original.discipline === answer.discipline ? original.discipline : `${original.discipline}, answered with ${answer.discipline.toLowerCase()}`}</h3>
-      <p className="text-muted"><Link to={`/u/${answer.owner.username}`} className="text-ink hover:underline">{answer.owner.displayName}</Link> interpreted <Link to={`/w/${original.id}`} className="text-ink hover:underline">“{original.title}”</Link> by {original.owner.displayName}</p>
+      <p className="text-muted"><Names w={answer} className="text-ink hover:underline" /> interpreted <Link to={`/w/${original.id}`} className="text-ink hover:underline">“{original.title}”</Link> by {credit(original)}</p>
     </article>
   );
 }
@@ -234,7 +236,7 @@ export const VideoTile = ({ v }: { v: VideoCard }) => (
       <span className="absolute right-3 bottom-3 flex size-11 items-center justify-center rounded-full bg-ink/80 text-white"><Play size={20} /></span>
     </Link>
     <h3 className="mt-3 truncate text-lg font-semibold"><Link to={`/watch?v=${v.id}`}>{v.title}</Link></h3>
-    <p className="truncate text-muted"><Link to={`/u/${v.owner.username}`} className="hover:text-ink">{v.owner.displayName}</Link>, {v.discipline.toLowerCase()}</p>
+    <p className="truncate text-muted"><Names w={v} />, {v.discipline.toLowerCase()}</p>
   </article>
 );
 

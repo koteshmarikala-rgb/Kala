@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Armchair, Brush, Layers, Lock, MessageCircle, Mic, Pin, Star, Trophy, X } from 'lucide-react';
 import { BADGES, STAGE_ROLES, type Badge, type ProfileDetail, type WorkCard } from '@kala/types';
+import { Names } from '../components/together';
 import { track } from '@kala/analytics';
 import { api, plural, useAct, useGate, useSession } from '../lib/api';
 import { CollectionTile, Cover, FollowButton, Wall } from '../components/cards';
@@ -105,7 +106,7 @@ function Pinned({ w, by, onRemove }: { w: WorkCard; by: boolean; onRemove?: () =
     <article className="min-w-0">
       <Link to={`/w/${w.id}`} aria-label={`${w.title} by ${w.owner.displayName}`} className="block h-60 overflow-hidden rounded-[4px] text-ink sm:h-64 [&>*]:h-full [&>*]:object-cover"><Cover work={w} /></Link>
       <div className="mt-2 flex items-start gap-2"><div className="min-w-0 flex-1"><h3 className="truncate text-lg font-semibold"><Link to={`/w/${w.id}`}>{w.title}</Link></h3>
-        <p className="truncate text-white/75">{by ? <>By <Link to={`/u/${w.owner.username}`} className="text-marigold underline underline-offset-2">{w.owner.displayName}</Link></> : w.discipline}</p></div>
+        <p className="truncate text-white/75">{by ? <>By <Names w={w} className="text-marigold underline underline-offset-2" /></> : w.discipline}</p></div>
         {onRemove && <IconButton label={`Take ${w.title} out of the spotlight`} className="-mr-2 hover:!bg-white/10" onClick={onRemove}><X size={19} /></IconButton>}</div>
     </article>
   );
