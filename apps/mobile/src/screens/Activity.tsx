@@ -1,13 +1,15 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ConnectionView, NotificationView } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useScreenQuery, useSession } from '../lib/app';
-import { useNav } from '../lib/nav';
+import { useNav, type Props } from '../lib/nav';
 import { C } from '../theme';
-import { Go, T } from '../components/text';
-import { Avatar, Button, Empty, Load, Page, Picture, Row, Section, Title } from '../components/ui';
+import { Cover } from '../components/cards';
+import { ArtsNews, Happened, PostUpdate, Updates } from '../components/news';
+import { Go, Heading, T } from '../components/text';
+import { Avatar, Button, Empty, Load, Page, Row, Section, Tabs, Title } from '../components/ui';
 
 function Person({ c, note = true, children }: { c: ConnectionView; note?: boolean; children: ReactNode }) {
   const nav = useNav();
@@ -37,37 +39,73 @@ export function Connections() {
   );
 }
 
+const THING = { image: 'picture', video: 'video', audio: 'song', text: 'writing' } as const;
 export function sentence(n: NotificationView): { text: ReactNode; go: (nav: ReturnType<typeof useNav>) => void } {
   const who = [...new Set(n.actors.map((a) => a.displayName))], names = who.length <= 2 ? who.join(' and ') : `${who[0]} and ${who.length - 1} others`;
   const work = (nav: ReturnType<typeof useNav>) => { if (n.work) nav.push('Work', { id: n.work.id }); }, person = (nav: ReturnType<typeof useNav>) => { if (n.actors[0]) nav.push('Profile', { username: n.actors[0].username }); };
-  const b = <T w={700}>{names}</T>, t = `“${n.work?.title}”`;
+  const b = <T w={700}>{names}</T>, t = n.work ? THING[n.work.mediaKind] : 'work'; // The picture beside it shows which.
   switch (n.kind) {
     case 'follow': return { text: <>{b} followed you</>, go: person };
-    case 'like': return { text: <>{b} liked {t}</>, go: work };
-    case 'collect': return { text: <>{b} added {t} to a collection</>, go: work };
-    case 'comment': return { text: <>{b} commented on {t}: {n.text}</>, go: work };
-    case 'interpretation': return { text: <>{b} interpreted “{n.text}” with {t}</>, go: work };
-    case 'picked': return { text: <><T w={700}>{n.text}</T> picked {t}</>, go: work };
-    case 'connection_request': return { text: <>{b} would like to connect: {n.text}</>, go: (nav) => nav.navigate('Connections') };
+    case 'like': return { text: <>{b} liked your {t}</>, go: work };
+    case 'collect': return { text: <>{b} collected your {t}</>, go: work };
+    case 'comment': return { text: <>{b} commented: “{n.text}”</>, go: work };
+    case 'interpretation': return { text: <>{b} made something from “{n.text}”</>, go: work };
+    case 'picked': return { text: <><T w={700}>{n.text}</T> picked your {t}</>, go: work };
+    case 'connection_request': return { text: <>{b} would like to connect</>, go: (nav) => nav.navigate('Connections') };
     case 'connection_accepted': return { text: <>You’re now connected with {b}</>, go: person };
     case 'content_hidden': return { text: n.text, go: work };
     case 'report_outcome': return { text: n.text, go: (nav) => nav.navigate('Legal', { page: 'guidelines' }) };
   }
 }
-export function Notifications() {
+const VIEWS = [['you', 'For you'], ['around', 'Around you'], ['news', 'News']] as const;
+/** Everything that happened: to you, in your theatres and city, and what KALA and your theatres announced. */
+export function Notifications({ route }: Partial<Props<'Notifications'>>) {
+  const [view, setView] = useState(route?.params?.tab ?? 'you');
+  return <Page><Heading size={32} style={{ marginBottom: 6 }}>Activity</Heading><Tabs tabs={VIEWS} now={view} onChange={setView} />{view === 'you' ? <ForYou /> : view === 'around' ? <Around /> : <News />}</Page>;
+}
+
+const when = (at: string) => { const d = (new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000; return d < 1 ? 'Today' : d < 2 ? 'Yesterday' : d < 7 ? 'This week' : 'Earlier'; };
+/** Puts "Today", "This week" and "Earlier" between the rows. */
+export function Dated<X extends { id: string }>({ items, at, children }: { items: X[]; at: (x: X) => string; children: (x: X) => ReactNode }) {
+  return <View>{items.map((x, i) => { const now = when(at(x)); return <View key={x.id}>{(!i || when(at(items[i - 1]!)) !== now) && <T size={18} w={600} style={{ marginTop: i ? 22 : 0, marginBottom: 6 }}>{now}</T>}{children(x)}</View>; })}</View>;
+}
+
+function ForYou() {
   const { data: me } = useSession(), client = useQueryClient(), marked = useRef(false), nav = useNav();
   const q = useScreenQuery({ queryKey: ['notifications', me?.id], queryFn: () => api.notifications(), staleTime: 0 });
   // Clears the badge once the list has been seen, and keeps the "new" tint until the next visit.
   useEffect(() => { if (q.data && !marked.current) { marked.current = true; api.markNotificationsRead().then(() => client.invalidateQueries({ queryKey: ['badges'] }), () => {}); } }, [q.data, client]);
   return (
-    <Page>
-      <Title>Notifications</Title>
-      <Load q={q}>{(ns) => ns.length ? <View style={{ gap: 8 }}>{ns.map((n) => { const s = sentence(n); return (
-        <Pressable key={n.id} accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, padding: 14, backgroundColor: n.read ? 'transparent' : C.greenSoft }}>
-          {n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<View style={{ flex: 1 }}><T numberOfLines={3}>{s.text}</T><T size={15} color={C.muted}>{ago(n.createdAt)}</T></View>
-          {n.work?.thumbUrl && <Picture uri={n.work.thumbUrl} style={{ width: 54, height: 54, borderRadius: 4 }} />}
-        </Pressable>); })}</View> : <Empty title="Nothing new">When someone responds to you or your work, you’ll see it here.</Empty>}</Load>
+    <>
+      <Load q={q}>{(ns) => ns.length ? <Dated items={ns} at={(n) => n.createdAt}>{(n) => { const s = sentence(n); return (
+        <Pressable accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 14, padding: 10, marginHorizontal: -10, marginBottom: 2, backgroundColor: n.read ? 'transparent' : C.greenSoft }}>
+          {n.actors[0] && <Avatar person={n.actors[0]} size={52} />}<View style={{ flex: 1 }}><T size={17} numberOfLines={3}>{s.text}</T><T size={14} color={C.muted}>{ago(n.createdAt)}</T></View>
+          {n.work && <View style={{ width: 58, height: 58, borderRadius: 8, overflow: 'hidden' }}><Cover work={n.work} mini /></View>}
+        </Pressable>); }}</Dated> : <Empty title="Nothing new">When someone responds to you or your work, you’ll see it here.</Empty>}</Load>
       <T center style={{ marginTop: 24 }}><Go onPress={() => nav.navigate('Settings')}>Choose what you’re told about</Go></T>
-    </Page>
+    </>
   );
+}
+
+const useHappenings = () => { const { data: me } = useSession(); return useScreenQuery({ queryKey: ['happenings', me?.id], queryFn: () => api.happenings() }); };
+function Around() {
+  const q = useHappenings(), nav = useNav();
+  return <Load q={q}>{(h) => {
+    const all = [...h.activity, ...h.around].filter((x, i, xs) => xs.findIndex((y) => y.id === x.id) === i).sort((a, b) => b.at.localeCompare(a.at));
+    return <>
+      {!h.city && <Row style={{ marginBottom: 20 }}><T color={C.muted}>Add your city to see what’s happening nearby. You choose whether others see it.</T><Button look="quiet" label="Add your city" onPress={() => nav.navigate('Settings')} /></Row>}
+      {all.length ? <Dated items={all} at={(x) => x.at}>{(x) => <Happened items={[x]} />}</Dated> : <Empty title="Quiet for now">New work, challenges and people from your theatres{h.city ? ` and ${h.city}` : ''} show up here.</Empty>}
+    </>;
+  }}</Load>;
+}
+function News() {
+  const { data: me } = useSession(), q = useHappenings(), [open, setOpen] = useState<'update' | 'news' | null>(null);
+  return <>
+    {me?.isAdmin && <Row style={{ marginBottom: 20 }}><Button look="soft" label="Post KALA news" onPress={() => setOpen('update')} /><Button look="quiet" label="Share arts news" onPress={() => setOpen('news')} /></Row>}
+    <Load q={q}>{(h) => h.updates.length || h.news.length ? <>
+      {h.updates.length > 0 && <View style={{ marginBottom: 36 }}><Updates updates={h.updates} /></View>}
+      <Section title="From the arts world" show={h.news.length}><ArtsNews news={h.news} /></Section>
+    </> : <Empty title="No news yet">When your theatres or KALA announce something, it’s here.</Empty>}</Load>
+    {open && <PostUpdate kind={open} onClose={() => setOpen(null)} />}
+  </>;
 }

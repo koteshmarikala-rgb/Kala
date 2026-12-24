@@ -9,18 +9,18 @@ import { C } from '../theme';
 import { Banner, CollectionList, Cover } from '../components/cards';
 import { CollectionForm } from '../components/dialogs';
 import { Heading, T } from '../components/text';
-import { Avatar, Button, Confirm, Empty, IconButton, Load, Page, Row, Sheet, Title } from '../components/ui';
+import { Avatar, Button, Confirm, Empty, IconButton, Load, Page, Row, Sheet } from '../components/ui';
 
-export function Collections() {
+/** On the member's own page. Includes the private ones. */
+export function MyCollections() {
   const { data: me } = useSession(), { act } = useAct(), nav = useNav(), [creating, setCreating] = useState(false);
   const q = useScreenQuery({ queryKey: ['my-collections', me?.id], queryFn: () => api.myCollections() });
   return (
-    <Page>
-      <Title sub="Rank what you love. Your order is what KALA learns from.">Your collections</Title>
-      <Row style={{ marginBottom: 28 }}><Button icon={Plus} label="New collection" onPress={() => setCreating(true)} /></Row>
-      <Load q={q}>{(cs) => cs.length ? <CollectionList cs={cs} owner={false} /> : <Empty title="Make your first collection" action={<Button label="Browse artworks" onPress={() => nav.navigate('Start', { screen: 'Discover', params: { tab: 'works' } })} />}>Find a few works you love, then put them in order.</Empty>}</Load>
+    <>
+      <Button wide look="soft" icon={Plus} label="New collection" onPress={() => setCreating(true)} style={{ marginBottom: 24 }} />
+      <Load q={q}>{(cs) => cs.length ? <CollectionList cs={cs} owner={false} /> : <Empty title="Make your first collection" action={<Button label="Browse works" onPress={() => nav.navigate('Start', { screen: 'Discover', params: { tab: 'works' } })} />}>Find a few works you love, then put them in order.</Empty>}</Load>
       {creating && <Sheet title="New collection" onClose={() => setCreating(false)}><CollectionForm submit="Create collection" onSubmit={async (f) => { const id = await act(() => api.createCollection(f)); if (id) { track('collection_create', { source: 'page' }); setCreating(false); nav.push('Collection', { id }); } }} /></Sheet>}
-    </Page>
+    </>
   );
 }
 

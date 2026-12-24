@@ -1,38 +1,38 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { Flag, Lock, Pencil, Plus, QrCode, Star, Trash2, X } from 'lucide-react-native';
-import { DISCIPLINES, type TheatreCard, type TheatreDetail, type WorkCard } from '@kala/types';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Ellipsis, Flag, Lock, LogOut, Pencil, Plus, QrCode, Star, Trash2, X } from 'lucide-react-native';
+import { DISCIPLINES, type Profile, type TheatreCard, type TheatreDetail, type TheatreRole, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
 import { starOf } from '@kala/business-logic';
 import { api, plural, useAct, useGate, useScreenQuery, useSession } from '../lib/app';
 import { useNav, type Props } from '../lib/nav';
 import { C } from '../theme';
-import { ChallengePanel, ChallengeRows, Cover, place, Rail, TheatreTile, Wall, WorkTile } from '../components/cards';
+import { ChallengePanel, ChallengeRows, Cover, place, Rail, TheatreRow, Wall, WorkTile } from '../components/cards';
 import { ChallengeForm, ReportSheet, TheatreForm } from '../components/dialogs';
 import { Invite } from '../components/Invite';
 import { PostUpdate, Updates } from '../components/news';
 import { Go, Heading, T } from '../components/text';
-import { Avatar, Button, Chip, Chips, Confirm, Empty, IconButton, Input, Load, Notice, Page, Picture, Row, Section, Sheet, Title } from '../components/ui';
+import { Avatar, Button, Chip, Confirm, Empty, IconButton, Input, Load, Menu, Notice, Page, Picture, Pill, Row, Section, Sheet, Tabs } from '../components/ui';
 
-const PALE = 'rgba(255,255,255,0.75)';
+const TABS = [['stage', 'On stage'], ['notices', 'Notices'], ['clubs', 'Clubs'], ['people', 'People']] as const;
 
 export function Theatres() {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), nav = useNav();
   const [creating, setCreating] = useState(false), [find, setFind] = useState('');
   const q = useScreenQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
-  const grid = (ts: TheatreCard[]) => <View style={{ gap: 18 }}>{ts.map((t) => <TheatreTile key={t.id} t={t} />)}</View>;
+  const list = (ts: TheatreCard[]) => <View style={{ marginTop: -10 }}>{ts.map((t) => <TheatreRow key={t.id} t={t} />)}</View>;
   return (
     <Page>
-      <Title sub="A university, a company, a city, a group of friends. Each theatre has its own people, stages and challenges.">Theatres</Title>
-      <Row style={{ marginBottom: 28 }}><Button icon={Plus} label="Open a theatre" onPress={() => gate(() => setCreating(true))} /></Row>
+      <Heading size={32} style={{ marginBottom: 14 }}>Theatres</Heading>
+      <Input accessibilityLabel="Find a theatre" placeholder="Find your university, city or club" value={find} onChangeText={setFind} style={{ marginBottom: 26 }} />
       <Load q={q}>{(all) => {
-        const word = find.trim().toLowerCase(), list = all.filter((t) => `${t.name} ${t.partOf?.name ?? ''} ${place(t)}`.toLowerCase().includes(word)), mine = list.filter((t) => t.role), rest = list.filter((t) => !t.role && (!t.partOf || !!word));
+        const word = find.trim().toLowerCase(), found = all.filter((t) => `${t.name} ${t.partOf?.name ?? ''} ${place(t)}`.toLowerCase().includes(word)), mine = found.filter((t) => t.role), rest = found.filter((t) => !t.role && (!t.partOf || !!word));
         return <>
-          {all.length > 6 && <Input accessibilityLabel="Find a theatre" placeholder="Find a theatre by name or city" value={find} onChangeText={setFind} style={{ marginBottom: 24 }} />}
-          <Section title="Yours" show={mine.length}>{grid(mine)}</Section><Section title={mine.length ? 'More theatres' : 'Find yours'} show={rest.length}>{grid(rest)}</Section>
-          {!list.length && <Empty title={all.length ? 'No theatre matches that' : 'No theatres yet'}>Open the first one for your university, your workplace or your friends.</Empty>}
+          <Section title="Yours" show={mine.length}>{list(mine)}</Section><Section title={mine.length ? 'More to join' : 'Find yours'} show={rest.length}>{list(rest)}</Section>
+          {!found.length && <T center color={C.muted} style={{ marginBottom: 24 }}>{all.length ? 'No theatre matches that yet.' : 'No theatres yet.'}</T>}
         </>;
       }}</Load>
+      <View style={{ borderRadius: 16, backgroundColor: C.greenSoft, padding: 18, gap: 12 }}><T size={17}>Can’t find yours? Open one for your university, workplace or friends.</T><Button icon={Plus} label="Open a theatre" onPress={() => gate(() => setCreating(true))} /></View>
       {creating && <Sheet title="Open a theatre" onClose={() => setCreating(false)}><TheatreForm submit="Open theatre" onSubmit={async (f) => { const id = await act(() => api.createTheatre(f), 'Your theatre is open. You’re its director.'); if (id) { track('theatre_create', { kind: f.kind }); setCreating(false); nav.push('Theatre', { id }); } }} /></Sheet>}
     </Page>
   );
@@ -45,8 +45,8 @@ export function Theatre({ route: { params } }: Props<'Theatre'>) {
 
 function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string }) {
   const { act } = useAct(), gate = useGate(), nav = useNav();
-  const [stage, setStage] = useState(''), [open, setOpen] = useState<'edit' | 'delete' | 'leave' | 'report' | 'challenge' | 'news' | 'invite' | 'star' | 'club' | null>(null), close = () => setOpen(null);
-  const [releasing, setReleasing] = useState<TheatreCard | null>(null), [everything, setEverything] = useState(false);
+  const [stage, setStage] = useState(''), [open, setOpen] = useState<'edit' | 'delete' | 'leave' | 'report' | 'challenge' | 'news' | 'invite' | 'star' | 'club' | 'menu' | null>(null), close = () => setOpen(null);
+  const [releasing, setReleasing] = useState<TheatreCard | null>(null), [tab, setTab] = useState<(typeof TABS)[number][0]>('stage'), [person, setPerson] = useState<{ p: Profile; role: TheatreRole } | null>(null);
   const { data: updates } = useScreenQuery({ queryKey: ['updates', t.id, me], queryFn: () => api.updates(t.id), enabled: t.canWatch });
   const star = starOf(t), what = t.partOf ? 'club' : 'theatre';
   const running = t.challenges.filter((c) => c.state === 'open' && !(star?.kind === 'challenge' && star.challenge.id === c.id)), others = t.challenges.filter((c) => c.state !== 'open');
@@ -54,62 +54,67 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
   const invited = !t.needsInvite || !!code, canJoin = !t.role && invited && (!t.partOf || t.partOf.joined || !t.partOf.needsInvite);
   const join = () => gate(async () => { if (await act(async () => { await api.joinTheatre(t.id, code); return true; }, `Welcome to ${t.name}.`)) track('theatre_join', { kind: t.kind, invited: !!code }); });
   const pick = t.canManage ? (w: WorkCard) => <Button look={w.picked ? 'quiet' : 'soft'} icon={Star} label={w.picked ? 'Unpick' : 'Pick'} accessibilityLabel={`${w.picked ? 'Unpick' : 'Pick'} ${w.title}`} onPress={() => act(() => api.setPicked(w.id, !w.picked), w.picked ? 'No longer picked.' : `Picked. ${w.owner.displayName} is told.`)} style={{ marginTop: 6 }} /> : undefined;
+  const top = star?.kind === 'work' ? star.work.thumbUrl : null, wide = (w: WorkCard) => w.width / (w.height || 1);
+  // The widest picture, because the space is wide. Not the star's own, which is just below, and no words, which read badly when cropped.
+  const first = t.works.filter((w) => w.thumbUrl && w.thumbUrl !== top && w.discipline !== 'Literature and poetry').sort((a, b) => wide(b) - wide(a))[0]?.thumbUrl ?? t.covers[0];
   return (
     <>
-      {t.hidden && <Notice>KALA has hidden this theatre. Only its directors and KALA moderators can see it.</Notice>}
-      <View style={{ borderRadius: 16, backgroundColor: C.ink, padding: 22, marginBottom: 36 }}>
-        {t.partOf && <T color={C.marigold} style={{ marginBottom: 4 }}>A club in <Go color={C.marigold} onPress={() => nav.push('Theatre', { id: t.partOf!.id })}>{t.partOf.name}</Go></T>}
-        {!!(t.partOf ? t.city : place(t)) && <T color={PALE}>{t.partOf ? t.city : place(t)}</T>}{t.visibility === 'members' && <Row style={{ gap: 6 }}><Lock size={14} color={PALE} /><T color={PALE}>Members only</T></Row>}
-        <Heading size={36} color="#fff" style={{ marginTop: 6 }}>{t.name}</Heading>
-        {!!t.about && <T size={18} color="rgba(255,255,255,0.88)" style={{ marginTop: 12 }}>{t.about}</T>}
-        <T color={C.marigold} style={{ marginTop: 12 }}>{plural(t.memberCount, 'member')}</T>
-        <Row style={{ marginTop: 18 }}>
-          {canJoin && <Button look="gold" label={`Join this ${what}`} onPress={join} />}
-          {t.role && <Button look="gold" label="Go on stage" onPress={() => nav.push('Share', { theatre: t.id })} />}
-          {t.role && <Button look="dark" icon={QrCode} label="Invite people" onPress={() => setOpen('invite')} />}
-          {t.role && <Button look="bare" color="#fff" label="Leave" onPress={() => setOpen('leave')} />}
-          {t.canManage && <><IconButton label={`Edit ${what}`} icon={Pencil} color="#fff" onPress={() => setOpen('edit')} /><IconButton label={`Close ${what}`} icon={Trash2} color="#fff" onPress={() => setOpen('delete')} /></>}
-          {t.role !== 'director' && <IconButton label={`Report ${what}`} icon={Flag} color="#fff" onPress={() => gate(() => setOpen('report'))} />}
-        </Row>
-        {canJoin && <T size={15} color={PALE} style={{ marginTop: 14 }}>Come to perform or to watch. {t.partOf && !t.partOf.joined && `You’ll join ${t.partOf.name} too. `}Members can see who else belongs{t.visibility === 'public' && ', and so can anyone signed in to KALA'}. You can leave at any time.</T>}
-        {!t.role && !canJoin && <T size={15} color={PALE} style={{ marginTop: 14 }}>{invited ? `To join this club, join ${t.partOf?.name} first.` : 'To join, ask a member for the invite link.'}</T>}
-        {t.canWatch && star && <View style={{ marginTop: 22 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, marginBottom: 6 }}><Star size={17} color={C.marigold} fill={C.marigold} /><Heading size={17} color="#fff" style={{ flex: 1 }}>Now on stage</Heading>{t.canManage && <Button look="bare" color="#fff" label="Change" onPress={() => setOpen('star')} style={{ marginRight: -14 }} />}</View>
-          {star.kind === 'work' ? <>
-            <Pressable accessibilityRole="link" accessibilityLabel={`${star.work.title} by ${star.work.owner.displayName}`} onPress={() => nav.push('Work', { id: star.work.id })} style={{ height: 270, borderRadius: 4, overflow: 'hidden' }}><Cover work={star.work} /></Pressable>
-            <T size={19} w={600} color="#fff" style={{ marginTop: 10 }}>{star.work.title}</T>
-            <T color={PALE}><T color={PALE} onPress={() => nav.push('Profile', { username: star.work.owner.username })}>{star.work.owner.displayName}</T>, {star.work.discipline.toLowerCase()}</T>
-          </> : <ChallengePanel c={star.challenge} inside />}
-        </View>}
+      {first && <Picture uri={first} top style={{ height: 190, marginHorizontal: -16, marginTop: -20 }} />}
+      {t.hidden && <View style={{ marginTop: 16 }}><Notice>KALA has hidden this theatre. Only its directors and KALA moderators can see it.</Notice></View>}
+      <View style={{ paddingTop: first ? 18 : 0, paddingBottom: 14, gap: 4 }}>
+        {t.partOf && <T color={C.muted}>A club in <Go onPress={() => nav.push('Theatre', { id: t.partOf!.id })}>{t.partOf.name}</Go></T>}
+        <Heading size={32}>{t.name}</Heading>
+        <Row style={{ gap: 6 }}>{t.visibility === 'members' && <Lock size={15} color={C.muted} />}<T color={C.muted}>{[t.partOf ? t.city : place(t), plural(t.memberCount, 'member')].filter(Boolean).join(', ')}{t.visibility === 'members' && ', members only'}</T></Row>
+        {!!t.about && <T size={17} style={{ marginTop: 4 }}>{t.about}</T>}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
+          {canJoin && <Button label={`Join this ${what}`} onPress={join} style={{ flex: 1 }} />}
+          {t.role && <><Button icon={Plus} label="Share here" onPress={() => nav.push('Share', { theatre: t.id })} style={{ flex: 1 }} /><Button look="quiet" icon={QrCode} label="Invite" onPress={() => setOpen('invite')} style={{ flex: 1 }} /></>}
+          {!t.role && !canJoin && <T color={C.muted} style={{ flex: 1 }}>{invited ? `To join this club, join ${t.partOf?.name} first.` : 'To join, ask a member for the invite link.'}</T>}
+          <IconButton label={`More about this ${what}`} icon={Ellipsis} onPress={() => setOpen('menu')} />
+        </View>
+        {canJoin && <T size={14} color={C.muted} style={{ marginTop: 6 }}>{t.partOf && !t.partOf.joined && `You’ll join ${t.partOf.name} too. `}Members can see who else belongs{t.visibility === 'public' && ', and so can anyone signed in to KALA'}.</T>}
       </View>
       {!t.canWatch ? <Empty title={`This ${what} is for its members`}>Join to see what’s on its stages.</Empty> : <>
-        {(running.length > 0 || t.canManage) && <View style={{ gap: 18, marginBottom: 40 }}>{running.map((c) => <ChallengePanel key={c.id} c={c} inside />)}{t.canManage && <Row><Button look="quiet" icon={Plus} label="New challenge" onPress={() => setOpen('challenge')} /></Row>}</View>}
-        <Section title="Notice board" show={updates?.length || t.canManage ? 1 : 0}>
-          {updates?.length ? <View style={{ borderRadius: 16, backgroundColor: C.surface, padding: 18 }}><Updates updates={everything ? updates : updates.slice(0, 3)} inside />{updates.length > 3 && !everything && <Go color={C.ink} onPress={() => setEverything(true)} style={{ paddingTop: 14, paddingBottom: 4 }}>Older notices</Go>}</View> : <T size={17} color={C.muted}>Tell your members about the next meeting, show or idea. It appears on their homepage too.</T>}
-          {t.canManage && <Row style={{ marginTop: 14 }}><Button look="quiet" icon={Plus} label="Post a notice" onPress={() => setOpen('news')} /></Row>}
-        </Section>
-        <Section title="Clubs" show={!t.partOf && (t.clubs.length > 0 || t.role) ? 1 : 0}>
-          {t.clubs.length ? <View style={{ gap: 12 }}>{t.clubs.map((c) => <ClubRow key={c.id} c={c} onRelease={t.canManage ? () => setReleasing(c) : undefined} />)}</View> : <T size={17} color={C.muted}>Dance, film, poetry: smaller groups with a stage of their own. Any member can start one.</T>}
-          {t.role && <Row style={{ marginTop: 14 }}><Button look="quiet" icon={Plus} label="Start a club" onPress={() => setOpen('club')} /></Row>}
-        </Section>
-        <Section title="Audience’s choice" show={t.works.length > 3 ? t.loved.length : 0}>
-          <T size={17} color={C.muted} style={{ marginTop: -10, marginBottom: 14 }}>What people here appreciated most this week.</T>
-          <Rail width={230}>{t.loved.map((w) => <WorkTile key={w.id} work={w} height={230} />)}</Rail>
-        </Section>
-        <Section title="On stage" show={1}>
-          {stages.length > 1 && <View style={{ marginBottom: 20 }}><Chips>{['', ...stages].map((d) => <Chip key={d} label={d || 'Every stage'} on={stage === d} onPress={() => setStage(d)} />)}</Chips></View>}
-          {shown.length ? <Wall key={stage} works={shown} below={pick} /> : <Empty title={stage ? 'Nothing on this stage yet' : 'The stage is empty'} action={t.role ? <Button label="Go on stage" onPress={() => nav.push('Share', { theatre: t.id })} /> : undefined}>{t.role ? 'Share something, or invite the people whose work you’d like to see here.' : 'Come back soon.'}</Empty>}
-        </Section>
-        <Section title="Other challenges" show={others.length}><ChallengeRows cs={others} inside /></Section>
-        <Section title="Members" show={t.people.length}>{t.people.map(({ person: p, role }) => (
-          <View key={p.id} style={{ borderBottomWidth: 1, borderColor: C.line, paddingVertical: 10 }}>
-            <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username: p.username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar person={p} size={44} /><View style={{ flex: 1 }}><T w={600} numberOfLines={1}>{p.displayName}</T><T color={C.muted} numberOfLines={1}>{role === 'director' ? 'Director' : p.disciplines.slice(0, 2).join(', ')}</T></View></Pressable>
-            {t.canManage && p.id !== me && <Row style={{ paddingLeft: 56, columnGap: 18 }}>
-              <Go size={15} color={C.muted} style={{ paddingVertical: 8 }} onPress={() => act(() => api.setTheatreRole(t.id, p.id, role === 'director' ? 'member' : 'director'), role === 'director' ? `${p.displayName} is a member now.` : `${p.displayName} is a director now.`)}>{role === 'director' ? 'Make a member' : 'Make a director'}</Go>
-              {role === 'member' && <Go size={15} color={C.muted} style={{ paddingVertical: 8 }} onPress={() => act(() => api.setTheatreRole(t.id, p.id, 'removed'), `${p.displayName} is no longer a member.`)}>Remove</Go>}
-            </Row>}
-          </View>))}</Section>
+        <Tabs tabs={TABS.filter(([k]) => (k !== 'clubs' || !t.partOf) && (k !== 'people' || t.people.length > 0))} now={tab} onChange={setTab} />
+        {tab === 'stage' && <>
+          {star?.kind === 'work' ? <View style={{ marginBottom: 32 }}>
+            <Pressable accessibilityRole="link" accessibilityLabel={`${star.work.title} by ${star.work.owner.displayName}`} onPress={() => nav.push('Work', { id: star.work.id })}><View style={{ height: 300, borderRadius: 16, overflow: 'hidden' }}><Cover work={star.work} /><View style={{ position: 'absolute', left: 12, top: 12 }}><Pill icon={Star} bg="#f6b022">Now on stage</Pill></View></View>
+              <T size={20} w={600} style={{ marginTop: 10 }}>{star.work.title}</T><T color={C.muted}>{star.work.owner.displayName}</T></Pressable>
+            {t.canManage && <Row style={{ marginTop: 8 }}><Button look="quiet" label="Change" onPress={() => setOpen('star')} /></Row>}
+          </View> : star && <View style={{ marginBottom: 32, gap: 10 }}><ChallengePanel c={star.challenge} inside />{t.canManage && <Row><Button look="quiet" label="Change" onPress={() => setOpen('star')} /></Row>}</View>}
+          {running.length > 0 && <View style={{ gap: 16, marginBottom: 32 }}>{running.map((c) => <ChallengePanel key={c.id} c={c} inside />)}</View>}
+          <Section title="Audience’s choice" show={t.works.length > 3 ? t.loved.length : 0}><Rail width={210}>{t.loved.map((w) => <WorkTile key={w.id} work={w} height={210} />)}</Rail></Section>
+          <Section title="All works" show={1}>
+            {stages.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 18 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>{['', ...stages].map((d) => <Chip key={d} label={d || 'All'} on={stage === d} onPress={() => setStage(d)} />)}</ScrollView>}
+            {shown.length ? <Wall key={stage} works={shown} below={pick} /> : <Empty title={stage ? 'Nothing here yet' : 'The stage is empty'}>{t.role ? 'Share something, or invite the people whose work you’d like to see here.' : 'Come back soon.'}</Empty>}
+          </Section>
+          {t.canManage && <Row style={{ marginBottom: 32 }}><Button look="quiet" icon={Plus} label="New challenge" onPress={() => setOpen('challenge')} /></Row>}
+          <Section title="Other challenges" show={others.length}><ChallengeRows cs={others} inside /></Section>
+        </>}
+        {tab === 'notices' && <>
+          {t.canManage && <Button wide icon={Plus} label="Post a notice" onPress={() => setOpen('news')} style={{ marginBottom: 20 }} />}
+          {updates?.length ? <Updates updates={updates} inside /> : <Empty title="No notices yet">{t.canManage ? 'Tell your members about the next meeting, show or idea. It appears on their homepage too.' : 'Meetings, shows and other news will be here.'}</Empty>}
+        </>}
+        {tab === 'clubs' && <>
+          {t.role && <Button wide icon={Plus} label="Start a club" onPress={() => setOpen('club')} style={{ marginBottom: 12 }} />}
+          {t.clubs.length ? t.clubs.map((c) => <TheatreRow key={c.id} t={c} more={t.canManage ? <IconButton label={`Take ${c.name} off this page`} icon={X} color={C.muted} onPress={() => setReleasing(c)} /> : undefined} />) : <Empty title="No clubs yet">Dance, film, poetry: smaller groups with a stage of their own. Any member can start one.</Empty>}
+        </>}
+        {tab === 'people' && t.people.map(({ person: p, role }) => (
+          <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
+            <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username: p.username })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 }}><Avatar person={p} size={54} /><View style={{ flex: 1 }}><T size={17} w={600} numberOfLines={1}>{p.displayName}</T><T color={C.muted} numberOfLines={1}>{role === 'director' ? 'Director' : p.disciplines.slice(0, 2).join(', ')}</T></View></Pressable>
+            {t.canManage && p.id !== me && <IconButton label={`Manage ${p.displayName}`} icon={Ellipsis} onPress={() => setPerson({ p, role })} />}
+          </View>))}
       </>}
+      {open === 'menu' && <Menu title={t.name} onClose={close} items={[
+        ...(t.canManage ? [{ label: `Edit ${what}`, icon: Pencil, onPress: () => setOpen('edit') }] : []),
+        ...(t.role ? [{ label: 'Leave', icon: LogOut, onPress: () => setOpen('leave') }] : []),
+        ...(t.role !== 'director' ? [{ label: `Report ${what}`, icon: Flag, onPress: () => gate(() => setOpen('report')) }] : []),
+        ...(t.canManage ? [{ label: `Close ${what}`, icon: Trash2, danger: true, onPress: () => setOpen('delete') }] : []),
+      ]} />}
+      {person && <Menu title={person.p.displayName} onClose={() => setPerson(null)} items={[
+        { label: person.role === 'director' ? 'Make a member' : 'Make a director', icon: Star, onPress: () => act(() => api.setTheatreRole(t.id, person.p.id, person.role === 'director' ? 'member' : 'director'), person.role === 'director' ? `${person.p.displayName} is a member now.` : `${person.p.displayName} is a director now.`) },
+        ...(person.role === 'member' ? [{ label: 'Remove', icon: Trash2, danger: true, onPress: () => act(() => api.setTheatreRole(t.id, person.p.id, 'removed'), `${person.p.displayName} is no longer a member.`) }] : []),
+      ]} />}
       {open === 'challenge' && <Sheet title="New challenge" onClose={close}><ChallengeForm theatre={t} submit="Create challenge" onSubmit={async (f) => { const id = await act(() => api.createChallenge(f, t.id)); if (id) { close(); nav.push('Challenge', { id }); } }} /></Sheet>}
       {open === 'news' && <PostUpdate kind="update" theatre={t} onClose={close} />}
       {open === 'invite' && <Invite theatre={t} onClose={close} />}
@@ -121,20 +126,6 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
       {open === 'leave' && <Confirm title={`Leave ${t.name}?`} action="Leave" onClose={close} onYes={() => { close(); act(() => api.leaveTheatre(t.id), 'You’ve left.'); }}>Work you shared here stays here. To take it away, delete it first.{t.clubs.length > 0 && ' You stay in the clubs you’ve joined here until you leave them too.'}{t.needsInvite && ' You’ll need an invite link to come back.'}</Confirm>}
       {open === 'delete' && <Confirm title={`Close this ${what} for good?`} action="Close it" onClose={close} onYes={() => { close(); act(async () => { await api.deleteTheatre(t.id); nav.goBack(); }, 'Closed.'); }}>Its challenges are deleted with it. Public works stay on KALA, and members-only works become visible to their owner alone.{t.clubs.length > 0 && ' Its clubs carry on as theatres of their own.'} This can’t be undone.</Confirm>}
     </>
-  );
-}
-
-function ClubRow({ c, onRelease }: { c: TheatreCard; onRelease?: () => void }) {
-  const nav = useNav();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 16, backgroundColor: C.surface }}>
-      <Pressable accessibilityRole="link" onPress={() => nav.push('Theatre', { id: c.id })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 }}>
-        {c.covers[0] ? <Picture uri={c.covers[0]} style={{ width: 72, height: 72, borderRadius: 12 }} /> : <View style={{ width: 72, height: 72, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ink }}><T size={28} w={600} color={C.marigold} maxFontSizeMultiplier={1}>{[...c.name][0]}</T></View>}
-        <View style={{ flex: 1 }}><T size={18} w={600}>{c.name}</T>{!!c.about && <T color={C.muted} numberOfLines={1}>{c.about}</T>}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{c.visibility === 'members' && <Lock size={13} color={C.green} />}<T size={15} color={C.green}>{c.role === 'director' ? 'You’re a director' : c.role ? 'You’re a member' : plural(c.memberCount, 'member')}</T></View></View>
-      </Pressable>
-      {onRelease && <IconButton label={`Take ${c.name} off this page`} icon={X} color={C.muted} onPress={onRelease} />}
-    </View>
   );
 }
 

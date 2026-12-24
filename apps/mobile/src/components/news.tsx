@@ -61,9 +61,9 @@ export function Happened({ items, inside = false }: { items: Happening[]; inside
   const nav = useNav();
   return <View>{items.map((h) => { const { go, text } = told(h, inside, nav); return (
     <Pressable key={h.id} accessibilityRole="link" onPress={go} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 }}>
-      {h.person ? <Avatar person={h.person} size={40} /> : <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ink }}><Theater size={20} color={C.marigold} /></View>}
-      <View style={{ flex: 1 }}><T numberOfLines={2}>{text}</T><T size={15} color={C.muted}>{ago(h.at)}</T></View>
-      {h.work && <View style={{ width: 54, height: 54, borderRadius: 4, overflow: 'hidden' }}><Cover work={h.work} mini /></View>}
+      {h.person ? <Avatar person={h.person} size={52} /> : <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ink }}><Theater size={20} color={C.marigold} /></View>}
+      <View style={{ flex: 1 }}><T size={17} numberOfLines={3}>{text}</T><T size={14} color={C.muted}>{ago(h.at)}</T></View>
+      {h.work && <View style={{ width: 58, height: 58, borderRadius: 8, overflow: 'hidden' }}><Cover work={h.work} mini /></View>}
     </Pressable>); })}</View>;
 }
 

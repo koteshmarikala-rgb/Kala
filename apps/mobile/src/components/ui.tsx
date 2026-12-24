@@ -7,6 +7,7 @@ import { Check as Tick, ChevronDown, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Profile } from '@kala/types';
 import { messageOf, Toast } from '../lib/app';
+import { sampleFace } from '../lib/backend';
 import { C, F } from '../theme';
 import { Heading, T } from './text';
 
@@ -37,13 +38,14 @@ export const IconButton = ({ label, icon: I, color = C.ink, fill, badge, disable
 );
 
 /** Pictures come from links that change every hour, so they're remembered on the phone by the part that doesn't. */
-export const Picture = ({ uri, label, fit = 'cover', style }: { uri: string; label?: string; fit?: ImageContentFit; style?: StyleProp<ImageStyle> }) =>
-  <Image source={uri.startsWith('http') ? { uri, cacheKey: uri.split('?')[0]! } : { uri }} contentFit={fit} transition={150} accessible={!!label} accessibilityLabel={label} style={style} />;
+export const Picture = ({ uri, label, fit = 'cover', top, style }: { top?: boolean; uri: string; label?: string; fit?: ImageContentFit; style?: StyleProp<ImageStyle> }) =>
+  <Image source={uri.startsWith('http') ? { uri, cacheKey: uri.split('?')[0]! } : { uri }} contentFit={fit} contentPosition={top ? 'top' : 'center'} transition={150} accessible={!!label} accessibilityLabel={label} style={style} />;
 
 const TINTS = ['#315b4c', '#a4502f', '#2f5a78', '#7a4a6d', '#7d6120', '#8c3a3f'];
 export function Avatar({ person, size = 40 }: { person: Profile; size?: number }) {
   const round = { width: size, height: size, borderRadius: size / 2 };
-  if (person.avatarUrl) return <Picture uri={person.avatarUrl} style={round} />;
+  const face = person.avatarUrl ?? sampleFace(person.username);
+  if (face) return <Picture uri={face} style={round} />;
   const tint = TINTS[[...person.id].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length];
   return <View style={[round, s.centre, { backgroundColor: tint }]}><T size={size * 0.42} w={600} color="#fff" maxFontSizeMultiplier={1}>{[...(person.displayName || '?')][0]}</T></View>;
 }
@@ -67,6 +69,16 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       </KeyboardAvoidingView>
     </Modal>
   );
+}
+/** A short list of things to do, behind the three dots. */
+export function Menu({ title, items, onClose }: { title: string; items: { label: string; icon: Icon; onPress: () => void; danger?: boolean }[]; onClose: () => void }) {
+  return <Sheet title={title} onClose={onClose}><View>{items.map(({ label, icon: I, onPress, danger }) => (
+    <Pressable key={label} accessibilityRole="button" onPress={() => { onClose(); onPress(); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56, opacity: pressed ? 0.5 : 1 })}><I size={23} color={danger ? C.danger : C.ink} /><T size={18} color={danger ? C.danger : C.ink}>{label}</T></Pressable>))}</View></Sheet>;
+}
+/** Two to four views of one page, side by side. */
+export function Tabs<K extends string>({ tabs, now, onChange }: { tabs: readonly (readonly [K, string])[]; now: K; onChange: (k: K) => void }) {
+  return <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: C.line, marginHorizontal: -16, paddingHorizontal: 8, marginBottom: 20 }}>{tabs.map(([k, label]) => (
+    <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: now === k }} onPress={() => onChange(k)} style={{ flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', marginBottom: -1, borderBottomWidth: 3, borderColor: now === k ? C.ink : 'transparent' }}><T w={now === k ? 600 : 400} color={now === k ? C.ink : C.muted} numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</T></Pressable>))}</View>;
 }
 export const Confirm = ({ title, children, action, onYes, onClose }: { title: string; children: ReactNode; action: string; onYes: () => void; onClose: () => void }) => (
   <Sheet title={title} onClose={onClose}><T color={C.muted}>{children}</T><Button look="danger" wide label={action} onPress={onYes} /><Button look="bare" wide label="Cancel" onPress={onClose} /></Sheet>

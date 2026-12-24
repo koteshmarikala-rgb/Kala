@@ -3,15 +3,15 @@ import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-n
 
 export type Tabs = {
   Home: undefined;
-  Discover: { tab?: 'artists' | 'works' | 'collections'; q?: string } | undefined;
+  Discover: { tab?: 'artists' | 'works' | 'videos' | 'collections'; q?: string } | undefined;
   Create: undefined;
   Theatres: undefined;
-  Collections: undefined;
+  Me: { tab?: 'works' | 'collections' } | undefined;
 };
 export type Screens = {
   Start: NavigatorScreenParams<Tabs> | undefined;
   SignIn: undefined;
-  Work: { id: string; collect?: boolean };
+  Work: { id: string; collect?: boolean; comment?: boolean };
   Collection: { id: string };
   Challenges: undefined;
   Challenge: { id: string };
@@ -22,7 +22,7 @@ export type Screens = {
   Messages: undefined;
   Conversation: { username: string };
   Connections: undefined;
-  Notifications: undefined;
+  Notifications: { tab?: 'you' | 'around' | 'news' } | undefined;
   Settings: undefined;
   Share: { challenge?: string; interpret?: string; theatre?: string } | undefined;
   Legal: { page: string };

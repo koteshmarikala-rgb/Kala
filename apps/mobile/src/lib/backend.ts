@@ -52,3 +52,5 @@ export async function finishSignIn(url: string): Promise<string | null> {
   const { error } = await client.auth.exchangeCodeForSession(code);
   return error ? 'That link didn’t work here. Ask for a new one in this app, and open it on this phone.' : null;
 }
+/** Only the preview has sample people to draw. */
+export const sampleFace = (_username: string): string | null => null;
