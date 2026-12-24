@@ -1,13 +1,15 @@
 import type {
   Arrival, ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, Feeling, Happenings, HomeSections, LaunchNumbers, NotificationKind,
-  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, Suggestion, TheatreCard, TheatreDetail, TheatreRole, Update, VideoCard, Win, WorkCard, WorkDetail,
+  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, ShowcaseCard, ShowcaseDetail, Suggestion, TheatreCard, TheatreDetail, TheatreRole, Update, VideoCard, Win, WorkCard, WorkDetail,
 } from '@kala/types';
 import type {
-  ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, ReportFields, TheatreFields, UpdateFields, WorkFields,
+  ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, ReportFields, ShowcaseFields, TheatreFields, UpdateFields, WorkFields,
 } from '@kala/schemas';
 
 /** Send either a file or, for a written piece, `body`. */
 export interface NewWork extends NewWorkFields {
+  /** People to ask to put their names on it too. They need to be connected with the caller. */
+  withIds?: string[];
   file: Blob | null;
   /** Compressed preview for grids. Null for audio and for video without a poster. */
   thumb: Blob | null;
@@ -72,6 +74,11 @@ export interface KalaApi {
   createWork(input: NewWork): Promise<string>;
   updateWork(id: string, fields: WorkFields): Promise<void>;
   deleteWork(id: string): Promise<void>;
+  /** Asks a connection to put their name on the caller's work. It shows once they say yes. */
+  askMaker(workId: string, personId: string): Promise<void>;
+  answerMaker(workId: string, accept: boolean): Promise<void>;
+  /** The owner takes a name off, or a maker takes off their own. */
+  removeMaker(workId: string, personId: string): Promise<void>;
   setLiked(workId: string, liked: boolean): Promise<void>;
   /** A like with a word, so it counts as one. Null takes the like back. */
   setFeeling(workId: string, feeling: Feeling | null): Promise<void>;
@@ -120,6 +127,16 @@ export interface KalaApi {
   /** "removed" also stops someone from joining again. */
   setTheatreRole(id: string, personId: string, role: TheatreRole | 'removed'): Promise<void>;
 
+  /** Showcases open now, newest first. Visitors can see these too. */
+  showcases(): Promise<ShowcaseCard[]>;
+  showcase(id: string): Promise<ShowcaseDetail>;
+  /** For directors. With `id` it changes that one. The artists are told. */
+  saveShowcase(theatreId: string, f: ShowcaseFields, id?: string): Promise<string>;
+  deleteShowcase(id: string): Promise<void>;
+  /** An artist takes their own work down. */
+  leaveShowcase(id: string, workId: string): Promise<void>;
+
+  /** With the ones the caller's theatres curate together. */
   myCollections(workId?: string): Promise<CollectionCard[]>;
   collection(id: string): Promise<CollectionDetail>;
   createCollection(f: CollectionFields, firstWorkId?: string): Promise<string>;

@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { KalaError, type ErrorCode, type Profile } from '@kala/types';
 import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, suggest, type RawNotification } from '@kala/business-logic';
-import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, showcaseFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { ChallengeFields, TheatreFields } from '@kala/schemas';
 import type { ArtistCard, HomeSections, NotificationView, ReportView, TheatreCard, WorkCard } from '@kala/types';
 import type { KalaApi, Search } from '../contract';
@@ -180,7 +180,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     },
     videos: () => get('videos'),
     work: (id) => get('work_page', { work: id }),
-    async createWork({ file, thumb, width, height, seconds, ...fields }) {
+    async createWork({ file, thumb, width, height, seconds, withIds = [], ...fields }) {
       const f = check(newWork, fields), media_kind = file ? checkFile(file, seconds) : 'text', me = await uid(), id = crypto.randomUUID();
       const sent: string[] = [];
       try {
@@ -195,6 +195,8 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
           body: file ? '' : f.body, theatre_id: f.theatreId, members_only: f.membersOnly ?? false, challenge_id: f.challengeId, interprets_id: f.interpretsId, wants_feedback: f.wantsFeedback ?? false,
         }));
         if (f.meaning) try { await call('set_meaning', { work: id, words: f.meaning }); } catch (e) { await db.from('works').delete().eq('id', id); throw e; }
+        // The work is up either way. Someone who can't be asked can be asked again from its page.
+        await Promise.allSettled(withIds.map((person) => call('ask_maker', { work: id, person })));
       } catch (e) {
         if (sent.length) await db.storage.from('works').remove(sent); // Leave no half-saved work behind.
         throw e;
@@ -213,6 +215,9 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     },
     unlinkInterpretation: (work) => call('unlink_interpretation', { work }),
     setLiked: (id, on) => mark('likes', 'user_id', 'work_id', id, on),
+    askMaker: (work, person) => call('ask_maker', { work, person }),
+    answerMaker: (work, accept) => call('answer_maker', { work, accept }),
+    removeMaker: (work, person) => call('remove_maker', { work, person }),
     setFeeling: (work, how) => call('set_feeling', { work, how }),
     async shareView(work_id, body) { done(await db.from('comments').insert({ work_id, body: check(commentBody, body), is_view: true })); },
     async addComment(work_id, body, parentId) { done(await db.from('comments').insert({ work_id, body: check(commentBody, body), parent_id: parentId ?? null })); },
@@ -249,11 +254,16 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     launchNumbers: () => call('launch_numbers'),
     setFounding: (person, founding) => call('set_founding', { person, founding }),
 
+    showcases: () => get('showcases'),
+    showcase: (id) => get('showcase_page', { showcase: id }),
+    saveShowcase(theatre, input, id) { const f = check(showcaseFields, input); return call('save_showcase', { showcase: id ?? null, theatre, new_title: f.title, new_statement: f.statement, opens: f.opensAt, closes: f.closesAt, rooms: f.rooms }); },
+    async deleteShowcase(id) { done(await db.from('showcases').delete().eq('id', id)); },
+    async leaveShowcase(id, workId) { done(await db.from('showcase_works').delete().eq('showcase_id', id).eq('work_id', workId)); },
     myCollections: (workId) => get('my_collections', { work: workId ?? null }),
     collection: (id) => get('collection_page', { collection: id }),
     async createCollection(fields, firstWorkId) {
       const f = check(collectionFields, fields), id = crypto.randomUUID();
-      done(await db.from('collections').insert({ id, title: f.title, description: f.description, is_public: f.isPublic }));
+      done(await db.from('collections').insert({ id, title: f.title, description: f.description, is_public: f.isPublic, theatre_id: f.theatreId }));
       if (firstWorkId) done(await db.from('collection_items').insert({ collection_id: id, work_id: firstWorkId }));
       return id;
     },
