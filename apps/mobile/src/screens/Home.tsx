@@ -9,6 +9,7 @@ import { api, onStage, plural, useAct, useScreenQuery, useSession } from '../lib
 import { firstStepsHidden, hideFirstSteps } from '../lib/draft';
 import { useNav } from '../lib/nav';
 import { C } from '../theme';
+import { Arts, setArt, useArt } from '../components/arts';
 import { asPieces, canvases, Quilt, type Piece } from '../components/canvas';
 import { Crest } from '../components/cards';
 import { Heading, T } from '../components/text';
@@ -56,19 +57,21 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
 }
 const ROW = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70 } as const, DOT = { width: 50, height: 50, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' } as const;
 
-function Canvases({ works, challenge, h, theatre, fresh }: { fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; h: HomeSections; theatre?: string }) {
-  const { width } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), all = canvases(works), inset = useSafeAreaInsets();
+function Canvases({ works: everything, challenge, h, theatre, fresh }: { fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; h: HomeSections; theatre?: string }) {
+  const { width } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), art = useArt(), works = art ? everything.filter((w) => w.discipline === art) : everything, all = canvases(works), inset = useSafeAreaInsets();
   // On a theatre's canvas, only its own.
   const { data: shows } = useScreenQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() }), show = shows?.find((s) => !theatre || s.theatre?.id === theatre);
   const open = (p: Piece) => { if (p.kind === 'work') nav.push('Work', { id: p.work.id }); else if (p.kind === 'challenge') nav.push('Challenge', { id: p.challenge.id }); else nav.push('Share', theatre ? { theatre } : undefined); };
   const first = asPieces(all[0]?.works ?? []);
   if (!all[0]?.works.some((w) => w.ownerId === me?.id)) first.splice(Math.min(3, first.length), 0, { id: 'add', kind: 'add' }); // A space that's waiting, but never has to be filled.
-  if (challenge) first.splice(Math.min(8, first.length), 0, { id: `c-${challenge.id}`, kind: 'challenge', challenge });
+  if (challenge && (!art || !challenge.disciplines.length || challenge.disciplines.includes(art))) first.splice(Math.min(8, first.length), 0, { id: `c-${challenge.id}`, kind: 'challenge', challenge });
   return (
     <View style={{ paddingBottom: inset.bottom + 110 }}>
       <Latest />
+      {(art || new Set(everything.map((w) => w.discipline)).size > 1) && <Arts has={everything.map((w) => w.discipline)} style={{ marginLeft: 16, marginBottom: 12 }} />}
+      {art && !works.length && <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T size={17} color={C.muted}>No {art.toLowerCase()} on this canvas yet.</T><Button look="quiet" label="Show all arts" onPress={() => setArt(null)} /></View>}
       <Quilt pieces={first} wide={width} fresh={fresh} onOpen={open} />
-      <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}<NextStep h={h} />{!all.length && <T center color={C.muted} style={{ marginBottom: 18 }}>Nobody has added anything yet. Your piece can be the first.</T>}</View>
+      <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}<NextStep h={h} />{!everything.length && <T center color={C.muted} style={{ marginBottom: 18 }}>Nobody has added anything yet. Your piece can be the first.</T>}</View>
       {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}
       <More />
       {all.slice(1, most).map((c) => <View key={c.works[0]!.id} style={{ marginTop: 16 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: 16, marginBottom: 12 }}><Heading size={23} style={{ flex: 1 }}>{c.name}</Heading><T color={C.muted}>{plural(c.works.length, 'piece')}</T></View><Quilt pieces={asPieces(c.works)} wide={width} onOpen={open} /></View>)}

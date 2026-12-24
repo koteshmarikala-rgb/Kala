@@ -2,34 +2,43 @@ import { useEffect, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bookmark, Brush, ChevronDown, Ellipsis, Flag, Lock, Pencil, Pin, Send, Trash2, UserMinus, Users, UsersRound } from 'lucide-react-native';
-import type { CommentView, WorkCard, WorkDetail } from '@kala/types';
+import { MOODS, type CommentView, type Discipline, type WorkCard, type WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { firstName } from '@kala/business-logic';
 import { ago, api, plural, useAct, useGate, useScreenQuery, useSession, useShare } from '../lib/app';
-import { moodOf } from '../lib/backend';
 import { useNav, type Props } from '../lib/nav';
 import { C } from '../theme';
+import { Arts, setArt, useArt } from '../components/arts';
 import { CollectionList, Picked, Rail, VoteButton, Wall, WorkLink, WorkTile } from '../components/cards';
 import { CollectSheet, ReportSheet, toFields, WordsInput, WorkInputs, type WorkDraft } from '../components/dialogs';
 import { Dial } from '../components/dial';
 import { BAR, Bar, Beam, Shown } from '../components/shown';
 import { Go, Heading, T } from '../components/text';
+import { PlaceInput } from '../components/places';
 import { MakersSheet, Names } from '../components/together';
 import { Avatar, Button, Check, Confirm, IconButton, Input, Load, Menu, Notice, Page, Row, Section, Sheet } from '../components/ui';
 import { Answers, Feel, Quiet } from '../components/views';
 
+/** On the dial, works that nobody has put a feeling to yet. */
+const UNFELT = 'New';
 type Sheets = 'collect' | 'report' | 'edit' | 'delete' | 'menu' | 'makers' | null;
 /** One work, alone in the light. The dial underneath finds another. */
 export function Work({ route: { params }, navigation }: Props<'Work'>) {
   const { data: me } = useSession(), q = useScreenQuery({ queryKey: ['work', params.id, me?.id], queryFn: () => api.work(params.id) }), w = q.data;
   const { data: others } = useScreenQuery({ queryKey: ['d-works', me?.id, {}], queryFn: () => api.discoverWorks({}) });
-  // By mood where works have one, and by art form otherwise.
-  const kind = w && (moodOf(w.id) ? (x: WorkCard) => moodOf(x.id) : (x: WorkCard) => x.discipline as string), all = w && kind ? [...new Map([w as WorkCard, ...(others ?? [])].map((x) => [x.id, x])).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : [];
-  const words = kind ? [...new Set(all.map(kind).filter((x): x is string => !!x))].sort() : [], now = w && kind ? kind(w)! : '';
+  const art = useArt(), all = w ? [...new Map([w as WorkCard, ...(others ?? [])].map((x) => [x.id, x])).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : [];
+  // By mood once people have felt something, and by art form until then.
+  const moods = all.some((x) => x.mood), kind = (x: WorkCard) => (moods ? (x.mood ? MOODS[x.mood] : UNFELT) : x.discipline as string);
+  // The dial turns through one art form when one is chosen. The work on show always counts, wherever it was opened from.
+  const within = moods && art ? all.filter((x) => x.discipline === art || x.id === w!.id) : all;
+  const words = [...new Set(within.map(kind))].sort((a, b) => Number(a === UNFELT) - Number(b === UNFELT) || a.localeCompare(b)), now = w ? kind(w) : '';
+  const show = (x?: WorkCard) => { if (x && x.id !== w!.id) navigation.setParams({ id: x.id, collect: undefined, comment: undefined }); };
   const turn = (word: string) => {
-    const same = all.filter((x) => kind!(x) === word), next = same[(same.findIndex((x) => x.id === w!.id) + 1) % same.length];
-    if (next && next.id !== w!.id) navigation.setParams({ id: next.id, collect: undefined, comment: undefined });
+    const same = within.filter((x) => kind(x) === word), next = same[(same.findIndex((x) => x.id === w!.id) + 1) % same.length];
+    show(next);
   };
+  // The same mood in the new art form if there is one, and its newest work if not.
+  const choose = (d: Discipline | null) => { setArt(d); if (d && w!.discipline !== d) { const some = all.filter((x) => x.discipline === d); show(some.find((x) => kind(x) === now) ?? some[0]); } };
   // The dial waits until this work has had its moment.
   // The question follows a first feeling, and those who come back later go straight to the meaning.
   const [asking, setAsking] = useState(''), said = !!w && (!!w.myView || (!!w.feeling && asking !== w.id)), unfelt = w && !w.feeling ? w.id : '';
@@ -41,7 +50,7 @@ export function Work({ route: { params }, navigation }: Props<'Work'>) {
     <View style={{ flex: 1, backgroundColor: C.canvas }}>
       <Page key={params.id} bare><Load q={q}>{(x) => <Detail w={x} said={said} asking={asking === x.id} onAsk={(on) => setAsking(on ? x.id : '')} open={open} setOpen={setOpen} comment={params.comment} />}</Load></Page>
       <Bar>{w && <>{full && w.ownerId !== me?.id && <IconButton label={w.collected ? 'Kept in a collection' : 'Keep in a collection'} icon={Bookmark} color={w.collected ? C.main : C.ink} fill={w.collected ? C.main : undefined} onPress={() => gate(() => setOpen('collect'))} />}{full && !w.hidden && <IconButton label="Share" icon={Send} onPress={() => share('work', `/w/${w.id}`, w.title)} />}<IconButton label="Share, keep and more" icon={Ellipsis} onPress={() => setOpen('menu')} /></>}</Bar>
-      {w && !ours && !(asking === w.id && w.feeling && !w.myView) && !w.askedToMake && words.length > 1 && <Dial moods={!!moodOf(w.id)} words={words} now={now} onTurn={turn} />}
+      {w && !ours && !(asking === w.id && w.feeling && !w.myView) && !w.askedToMake && <>{moods && <Arts has={all.map((x) => x.discipline)} onChoose={choose} style={{ alignSelf: 'center', marginVertical: 8 }} />}{words.length > 1 && <Dial moods={moods} words={words} now={now} onTurn={turn} />}</>}
     </View>
   );
 }
@@ -75,6 +84,7 @@ function Detail({ w, said, asking, onAsk, open, setOpen, comment }: { w: WorkDet
           {!!w.description && <T size={17} selectable>{w.description}</T>}
           {w.picked && <Picked work={w} />}
           {(w.theatre || w.membersOnly) && <View style={{ flexDirection: 'row', gap: 6 }}>{w.membersOnly && <View style={{ marginTop: 4 }}><Lock size={15} color={C.ink} /></View>}<T style={{ flex: 1 }}>{w.theatre ? <>{w.membersOnly ? 'Only for members of ' : 'On the canvas at '}<Go onPress={() => nav.push('Theatre', { id: w.theatre!.id })}>{w.theatre.name}</Go></> : 'Its theatre has closed, so only you can see this'}</T></View>}
+          {w.place && <T>Made at <Go onPress={() => nav.push('Place', { id: w.place!.id })}>{w.place.name}</Go></T>}
           {w.showcases.length > 0 && <T>Shown in {w.showcases.map((x, i) => <T key={x.id}>{i > 0 && ', '}<Go onPress={() => nav.push('Showcase', { id: x.id })}>{x.title}</Go></T>)}</T>}
           {w.challenge && <T>Made for <Go onPress={() => nav.push('Challenge', { id: w.challenge!.id })}>{w.challenge.title}</Go></T>}
           <T color={C.muted}>{w.discipline}{w.noAiTraining && '. No AI training.'}</T>
@@ -108,20 +118,21 @@ const Meaning = ({ w, name, onEdit }: { w: WorkDetail; /** The owner's, for some
   name ? !!w.meaning && <Quiet><T size={15} w={600} color={C.muted}>What it means to {name}</T><T head size={20} style={{ lineHeight: 27 }}>{w.meaning}</T></Quiet> : <Pressable accessibilityRole="button" onPress={onEdit}><Quiet><T size={15} w={600} color={C.muted}>What it means to you</T>{w.meaning ? <T head size={20} style={{ lineHeight: 27 }}>{w.meaning}</T> : <T color={C.main} w={600}>Add it. People read it after they’ve said what they saw.</T>}</Quiet></Pressable>;
 
 function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
-  const { act } = useAct(), [busy, setBusy] = useState(false), [membersOnly, setMembersOnly] = useState(w.membersOnly);
+  const { act } = useAct(), [busy, setBusy] = useState(false), [membersOnly, setMembersOnly] = useState(w.membersOnly), [placeId, setPlaceId] = useState(w.place?.id ?? null);
   const [draft, setDraft] = useState<WorkDraft>({ title: w.title, description: w.description, discipline: w.discipline, tags: w.tags.join(', '), noAiTraining: w.noAiTraining, body: w.body, meaning: w.meaning ?? '', wantsFeedback: w.wantsFeedback }), set = (p: Partial<WorkDraft>) => setDraft((d) => ({ ...d, ...p }));
   const { data: theatres } = useScreenQuery({ queryKey: ['theatres', 'edit'], queryFn: () => api.theatres(), enabled: w.membersOnly || !!w.theatreId });
   // In a members-only theatre there's no choice to make.
   const canChoose = (w.membersOnly || !!w.theatreId) && theatres && theatres.find((t) => t.id === w.theatreId)?.visibility !== 'members', written = w.mediaKind === 'text';
   const save = async () => {
     setBusy(true);
-    const ok = await act(async () => { await api.updateWork(w.id, { ...toFields(draft, written), ...(canChoose ? { membersOnly } : {}) }); return true; }, 'Saved.');
+    const ok = await act(async () => { await api.updateWork(w.id, { ...toFields(draft, written), ...(placeId !== (w.place?.id ?? null) ? { placeId } : {}), ...(canChoose ? { membersOnly } : {}) }); return true; }, 'Saved.');
     setBusy(false);
     if (ok) onClose();
   };
   return (
     <Sheet title="Edit work" onClose={onClose}>
       {written && <WordsInput draft={draft} set={set} />}<WorkInputs draft={draft} set={set} />
+      {w.theatreId && <PlaceInput theatreId={w.theatreId} value={placeId} onChange={setPlaceId} />}
       {canChoose && <Check on={membersOnly} onChange={setMembersOnly}>{w.theatre ? `Only members of ${w.theatre.name} can see this` : 'Keep this visible to me alone'}</Check>}
       <Button wide busy={busy} label="Save changes" onPress={save} />
     </Sheet>

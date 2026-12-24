@@ -22,6 +22,7 @@ import { Start } from './screens/Start';
 import { SignIn, trouble } from './screens/Landing';
 import { Work } from './screens/Work';
 import { Collection } from './screens/Collections';
+import { Place } from './screens/Place';
 import { Showcase } from './screens/Showcase';
 import { Challenge, Challenges } from './screens/Challenges';
 import { Room, Theatre, Theatres } from './screens/Theatres';
@@ -73,7 +74,7 @@ function Main() {
         <Stack.Screen name="Start" component={Start} options={{ headerShown: false }} />
         <Stack.Screen name="SignIn" component={SignIn} /><Stack.Screen name="Work" component={Work} options={{ headerShown: false }} /><Stack.Screen name="Meet" component={Meet} /><Stack.Screen name="Collection" component={Collection} /><Stack.Screen name="Showcase" component={Showcase} options={{ headerShown: false }} />
         <Stack.Screen name="Discover" component={Discover} options={{ title: 'Search' }} /><Stack.Screen name="Me" component={Me} /><Stack.Screen name="Challenges" component={Challenges} options={{ title: 'Challenges' }} /><Stack.Screen name="Challenge" component={Challenge} />
-        <Stack.Screen name="AllTheatres" component={Theatres} options={{ title: 'Theatres' }} /><Stack.Screen name="Theatre" component={Theatre} /><Stack.Screen name="Room" component={Room} options={({ route }) => ({ title: ROOM[route.params.room] })} />
+        <Stack.Screen name="AllTheatres" component={Theatres} options={{ title: 'Theatres' }} /><Stack.Screen name="Theatre" component={Theatre} /><Stack.Screen name="Place" component={Place} /><Stack.Screen name="Room" component={Room} options={({ route }) => ({ title: ROOM[route.params.room] })} />
         <Stack.Screen name="Profile" component={Profile} /><Stack.Screen name="Watch" component={Watch} options={{ headerShown: false }} /><Stack.Screen name="Messages" component={Messages} /><Stack.Screen name="Conversation" component={Conversation} />
         <Stack.Screen name="Connections" component={Connections} /><Stack.Screen name="Notifications" component={Notifications} /><Stack.Screen name="Settings" component={Settings} /><Stack.Screen name="Share" component={Share} />
         <Stack.Screen name="Legal" component={Legal} /><Stack.Screen name="Moderation" component={Moderation} />
