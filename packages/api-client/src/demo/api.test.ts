@@ -249,3 +249,48 @@ it('gives profiles roles, a spotlight of three, badges, and theatres only when s
   await api.setPinned('veena', true);
   expect(await api.mySpotlight()).toEqual(['dusk', 'poem', 'veena']);
 });
+
+it('keeps the artist’s meaning and other people’s views closed until someone says what they saw', async () => {
+  await as('meher');
+  let w = await api.work('monsoon');
+  expect(w).toMatchObject({ hasMeaning: true, meaning: null, answered: false, myView: null, views: [], viewCount: 2 });
+  expect(w.comments.some((c) => c.body.includes('forgiving'))).toBe(false);
+  const before = w.commentCount;
+  await api.shareView('monsoon', 'Two people sharing one umbrella too few.');
+  expect(await code(api.shareView('monsoon', 'Again'))).toBe('invalid');
+  w = await api.work('monsoon');
+  expect(w.meaning).toContain('second umbrella');
+  expect(w.views).toHaveLength(2);
+  expect(w.commentCount).toBe(before);
+  await as('ananya');
+  expect((await api.work('monsoon')).views).toHaveLength(3);
+  expect(await code(api.shareView('monsoon', 'Mine'))).toBe('not_allowed');
+  await as('meher');
+  await api.deleteComment(w.myView!.id);
+  expect((await api.work('monsoon')).meaning).toBeNull();
+});
+
+it('counts a feeling as one like, and tells the artist once', async () => {
+  await as('meher');
+  const before = (await api.work('monsoon')).likeCount;
+  await api.setFeeling('monsoon', 'calm');
+  await api.setFeeling('monsoon', 'moved');
+  expect(await api.work('monsoon')).toMatchObject({ likeCount: before + 1, liked: true, feeling: 'moved' });
+  await as('ananya');
+  expect((await api.notifications()).filter((n) => n.kind === 'like').flatMap((n) => n.actors).filter((a) => a.id === 'meher')).toHaveLength(1);
+  await as('meher');
+  await api.setFeeling('monsoon', null);
+  expect(await api.work('monsoon')).toMatchObject({ likeCount: before, liked: false, feeling: null });
+});
+
+it('suggests three people or places that fit, with a hello that can be sent', async () => {
+  await as('ananya');
+  const three = await api.suggestions();
+  expect(three).toHaveLength(3);
+  expect(three.some((s) => s.kind === 'theatre')).toBe(true);
+  const s = three.find((x) => x.kind === 'person')!;
+  if (s.kind !== 'person') return;
+  expect(s.person.connection).toBe('none');
+  await api.requestConnection(s.person.id, { reason: s.reason, note: s.hello });
+  expect((await api.suggestions()).some((x) => x.kind === 'person' && x.person.id === s.person.id)).toBe(false);
+});

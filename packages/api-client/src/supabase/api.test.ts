@@ -602,6 +602,53 @@ describe.skipIf(!url)('Supabase', () => {
     expect(await code(visitor.happenings())).toBe('not_allowed');
   });
 
+  it('opens the artist’s meaning only to people who have said what they saw', async () => {
+    const w = await ana.api.createWork({ title: 'Umbrella', description: '', discipline: 'Photography', tags: [], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, meaning: 'Strangers being careful', wantsFeedback: true });
+    await cy.api.shareView(w, 'Someone waiting');
+    let seen = await ben.api.work(w);
+    expect(seen).toMatchObject({ hasMeaning: true, wantsFeedback: true, answered: false, meaning: null, myView: null, views: [], viewCount: 1, comments: [], commentCount: 0 });
+    expect(await visitor.work(w)).toMatchObject({ meaning: null, views: [], viewCount: 1 });
+    expect((await ben.db.from('meanings').select()).error).toBeTruthy();
+    expect((await ana.db.from('meanings').select()).error).toBeTruthy();
+    expect(await code(ben.api.updateWork(w, { title: 'x', description: '', discipline: 'Photography', tags: [], noAiTraining: true, meaning: 'Mine' }))).toBe('not_allowed');
+    expect(await code(ana.api.shareView(w, 'My own'))).toBe('not_allowed');
+    expect(await code(visitor.shareView(w, 'Hello'))).toBe('not_allowed');
+    await ben.api.shareView(w, 'A small kindness');
+    expect(await code(ben.api.shareView(w, 'Again'))).toBe('invalid');
+    seen = await ben.api.work(w);
+    expect(seen).toMatchObject({ meaning: 'Strangers being careful', answered: true, commentCount: 0 });
+    expect(seen.myView!.body).toBe('A small kindness');
+    expect(seen.views.map((v) => v.body)).toEqual(['Someone waiting']);
+    const mine = await ana.api.work(w);
+    expect(mine.views).toHaveLength(2);
+    await ana.api.addComment(w, 'You saw it', mine.views.find((v) => v.author.id === ben.id)!.id);
+    expect((await ben.api.work(w)).myView!.replies.map((r) => r.body)).toEqual(['You saw it']);
+    expect((await ben.api.work(w)).commentCount).toBe(0);
+    await ben.api.report('comment', seen.views[0]!.id, { reason: 'spam', note: '' });
+    await ben.api.deleteComment(seen.myView!.id);
+    expect((await ben.api.work(w)).meaning).toBeNull();
+    await ana.api.updateWork(w, { title: 'Umbrella', description: '', discipline: 'Photography', tags: [], noAiTraining: true, meaning: '', wantsFeedback: false });
+    expect(await ana.api.work(w)).toMatchObject({ meaning: null, hasMeaning: false, wantsFeedback: false });
+  });
+
+  it('counts a feeling as one like, and suggests people with a hello', async () => {
+    const w = await share(ana, 'Felt');
+    await ben.api.setFeeling(w, 'calm'); await ben.api.setFeeling(w, 'moved'); await cy.api.setLiked(w, true);
+    expect(await ben.api.work(w)).toMatchObject({ likeCount: 2, liked: true, feeling: 'moved', feelings: [{ feeling: 'moved', count: 1 }] });
+    const told = (await ana.api.notifications()).filter((n) => n.kind === 'like' && n.work?.id === w);
+    expect(told.flatMap((n) => n.actors)).toHaveLength(2);
+    expect(await code(visitor.setFeeling(w, 'calm'))).toBe('not_allowed');
+    expect((await ben.db.rpc('set_feeling', { work: w, how: 'rude' })).error).toBeTruthy();
+    expect(JSON.parse(await ben.api.exportData()).feelings.at(-1)).toMatchObject({ work: 'Felt', feeling: 'moved' });
+    await ben.api.setFeeling(w, null);
+    expect(await ben.api.work(w)).toMatchObject({ likeCount: 1, liked: false, feeling: null });
+    const zed = await join('zed'), three = await zed.api.suggestions();
+    expect(three.length).toBeGreaterThan(0);
+    expect(three.length).toBeLessThanOrEqual(3);
+    const s = three.find((x) => x.kind === 'person')!;
+    if (s.kind === 'person') { await zed.api.requestConnection(s.person.id, { reason: s.reason, note: s.hello }); expect((await zed.api.connections()).outgoing).toHaveLength(1); }
+  });
+
   it('deletes an account with its files', async () => {
     const eve = await join('eve'), w = await share(eve, 'Gone soon');
     await eve.api.setAvatar(jpg);

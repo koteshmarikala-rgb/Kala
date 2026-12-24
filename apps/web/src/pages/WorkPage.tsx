@@ -6,6 +6,8 @@ import type { CommentView, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useGate, useSession, useShare } from '../lib/api';
 import { CollectionTile, Cover, LikeButton, Picked, PinButton, VoteButton, Wall } from '../components/cards';
+import { Feelings, Perception, Starters } from '../components/Perception';
+import { Suggestions } from '../components/Suggestions';
 import { ShareCard } from '../components/ShareCard';
 import { CollectSheet, ReportDialog } from '../components/dialogs';
 import { toFields, useWorkDraft, WordsInput, WorkInputs } from '../components/WorkForm';
@@ -20,8 +22,8 @@ export function WorkPage() {
 
 function Detail({ w }: { w: WorkDetail }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), navigate = useNavigate(), share = useShare();
-  const fresh = (useLocation().state as { collect?: boolean } | null)?.collect;
-  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'card' | null>(fresh ? 'collect' : null);
+  const fresh = (useLocation().state as { fresh?: boolean } | null)?.fresh;
+  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'card' | null>(null);
   const close = () => setOpen(null), mine = w.ownerId === me?.id;
   const { data: challenge } = useQuery({ queryKey: ['challenge', w.challenge?.id, me?.id], queryFn: () => api.challenge(w.challenge!.id), enabled: !!w.challenge && !mine });
   return (
@@ -53,6 +55,8 @@ function Detail({ w }: { w: WorkDetail }) {
           </Link>}
           {(w.challenge || w.picked || w.theatre || w.membersOnly) && <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">{w.picked && <Picked work={w} />}{(w.theatre || w.membersOnly) && <span className="inline-flex items-center gap-1.5">{w.membersOnly && <Lock size={15} />}{w.theatre ? <span>{w.membersOnly ? 'Only for members of ' : 'On stage at '}<Link to={`/theatres/${w.theatre.id}`} className="font-medium text-green underline underline-offset-4">{w.theatre.name}</Link></span> : 'Its theatre has closed, so only you can see this'}</span>}{w.challenge && <span>Made for <Link to={`/challenges/${w.challenge.id}`} className="font-medium text-green underline underline-offset-4">{w.challenge.title}</Link></span>}</p>}
           {challenge?.voting && challenge.canEnter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-green-soft p-4"><p className="text-green-deep">{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</p><VoteButton c={challenge} work={w} /></div>}
+          <Feelings w={w} />
+          {!w.hidden && <Perception w={w} one={(c) => <One key={c.id} c={c} w={w} />} onAddMeaning={() => setOpen('edit')} />}
           {w.description && <p className="text-lg break-words whitespace-pre-line">{w.description}</p>}
           <p className="mt-4 text-muted">{w.discipline}, shared {ago(w.createdAt)}{w.noAiTraining && '. No AI training.'}</p>
           <p className="mt-1 flex flex-wrap gap-x-4">{w.tags.map((t) => <Link key={t} to={`/discover?tab=works&q=${encodeURIComponent(`#${t}`)}`} className="flex min-h-9 items-center text-green hover:underline">#{t}</Link>)}</p>
@@ -60,6 +64,7 @@ function Detail({ w }: { w: WorkDetail }) {
         </div>
       </div>
       <div className="mt-16">
+        {mine && fresh && <Suggestions title="Your work is up. Now meet someone" />}
         {w.interpretations.length > 0 ? <Section title={plural(w.interpretations.length, 'interpretation')} show={1}><Wall works={w.interpretations} wide below={mine ? (x) => <Button look="bare" className="-ml-5 text-muted" onClick={() => act(() => api.unlinkInterpretation(x.id), 'It’s no longer linked to your work.')}>Unlink from my work</Button> : undefined} /></Section>
           : !mine && !w.hidden && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-6"><p className="max-w-xl text-lg">Does this make you want to make something? Answer it with a picture, a sound or a few lines, and the two stay linked.</p><ButtonLink to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret this</ButtonLink></div>}
         <Section title="Collected in" show={w.inCollections.length}><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{w.inCollections.map((c) => <CollectionTile key={c.id} c={c} />)}</div></Section>
@@ -76,7 +81,7 @@ function Detail({ w }: { w: WorkDetail }) {
 
 function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
   const { act } = useAct();
-  const { draft, set } = useWorkDraft({ title: w.title, description: w.description, discipline: w.discipline, tags: w.tags.join(', '), noAiTraining: w.noAiTraining, body: w.body }), [membersOnly, setMembersOnly] = useState(w.membersOnly);
+  const { draft, set } = useWorkDraft({ title: w.title, description: w.description, discipline: w.discipline, tags: w.tags.join(', '), noAiTraining: w.noAiTraining, body: w.body, meaning: w.meaning ?? '', wantsFeedback: w.wantsFeedback }), [membersOnly, setMembersOnly] = useState(w.membersOnly);
   const { data: theatres } = useQuery({ queryKey: ['theatres', 'edit'], queryFn: () => api.theatres(), enabled: w.membersOnly || !!w.theatreId });
   // In a members-only theatre there's no choice to make.
   const canChoose = (w.membersOnly || !!w.theatreId) && theatres && theatres.find((t) => t.id === w.theatreId)?.visibility !== 'members';
@@ -91,24 +96,27 @@ function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
   );
 }
 
-function CommentBox({ workId, parentId, onDone }: { workId: string; parentId?: string; onDone?: () => void }) {
+/** `starters` are ways to begin. They're gentle unless the artist asked for more. */
+function CommentBox({ workId, parentId, starters, onDone }: { workId: string; parentId?: string; starters?: string[]; onDone?: () => void }) {
   const [body, setBody] = useState(''), { act } = useAct(), gate = useGate();
   return (
     <form className="my-3" onSubmit={(e) => { e.preventDefault(); gate(async () => {
       if (await act(async () => { await api.addComment(workId, body, parentId); return true; })) { track('comment', { is_reply: !!parentId }); setBody(''); onDone?.(); }
     }); }}>
-      <textarea aria-label={parentId ? 'Write a reply' : 'Write a comment'} className="field" rows={2} maxLength={1000} autoFocus={!!parentId} placeholder={parentId ? 'Write a reply' : 'What do you see in it?'} value={body} onChange={(e) => setBody(e.target.value)} />
+      <textarea aria-label={parentId ? 'Write a reply' : 'Write a comment'} className="field" rows={2} maxLength={1000} autoFocus={!!parentId} placeholder={parentId ? 'Write a reply' : 'Write a comment'} value={body} onChange={(e) => setBody(e.target.value)} />
+      {!body && starters && <div className="mt-2 text-muted"><Starters words={starters} onPick={setBody} /></div>}
       {(body || parentId) && <div className="mt-2 flex justify-end gap-2">{onDone && <Button look="bare" onClick={onDone}>Cancel</Button>}<Button type="submit" disabled={!body.trim()}>{parentId ? 'Reply' : 'Comment'}</Button></div>}
     </form>
   );
 }
 
 function Comments({ w }: { w: WorkDetail }) {
+  const { data: me } = useSession(), mine = w.ownerId === me?.id;
   return (
     <section className="mt-8 border-t border-line pt-6">
       <h2 className="text-xl font-semibold">{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</h2>
-      <CommentBox workId={w.id} />
-      {!w.commentCount && <p className="text-muted">No comments yet, be the first.</p>}
+      {w.wantsFeedback && !mine && <p className="mt-1 text-green">{w.owner.displayName} would like feedback: what works, and what to try.</p>}
+      <CommentBox workId={w.id} starters={mine ? undefined : w.wantsFeedback ? ['What works well is ', 'One thing to try is ', 'I’m curious about '] : ['What stayed with me is ', 'I’d love to know ']} />
       {w.comments.map((c) => <One key={c.id} c={c} w={w} />)}
     </section>
   );

@@ -1,13 +1,15 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Play, Plus } from 'lucide-react';
 import type { Happenings, HomeSections } from '@kala/types';
 import { ago, api, plural, useSession } from '../lib/api';
-import { ChallengePanel, ChallengeRows, CollectionTile, Cover, PairTile, People, VideoTile, Wall } from '../components/cards';
+import { ChallengePanel, ChallengeRows, CollectionTile, Cover, PairTile, VideoTile, Wall } from '../components/cards';
 import { ArtsNews, Happened, PostUpdate, Updates } from '../components/news';
 import { sentence } from './Activity';
 import { Tile } from '../components/Logo';
+import { Feelings, Perception } from '../components/Perception';
+import { Suggestions } from '../components/Suggestions';
 import { Avatar, Button, ButtonLink, Chip, Load, Page } from '../components/ui';
 
 /** A section with nothing in it isn't shown. */
@@ -33,10 +35,12 @@ export function Home() {
       </div>
       <Load q={q}>{(h) => <>
         <FirstSteps h={h} />
+        <LookFirst h={h} />
         <div className="grid items-start gap-x-10 lg:grid-cols-[1.35fr_1fr]">
           <News now={now} admin={!!me?.isAdmin} />
           <ForYou />
         </div>
+        <Suggestions title="Three to say hello to" />
         {!h.challenges.length && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-5 sm:p-6"><p className="max-w-xl text-lg">{me?.isAdmin ? 'No challenge is running. A new one each week gives people a reason to come back.' : 'The next challenge is on its way. Until then, see what people made for the last ones.'}</p><ButtonLink to="/challenges" look={me?.isAdmin ? 'primary' : 'quiet'}>{me?.isAdmin ? 'Start one' : 'Past challenges'}</ButtonLink></div>}
         <Section title={h.challenges.length === 1 ? 'Challenge running now' : 'Challenges running now'} show={h.challenges.length} more="/challenges">
           <ChallengePanel c={h.challenges[0]!} />
@@ -55,10 +59,32 @@ export function Home() {
         <TheWall h={h} />
         <Section title="One work, answered with another" show={h.interpretations.length}><div className="rail grid gap-x-6 gap-y-9 md:grid-cols-2">{h.interpretations.slice(0, 2).map((p) => <PairTile key={p.answer.id} pair={p} />)}</div></Section>
         <Section title="Now showing" show={videos?.length ?? 0} more="/watch"><div className="rail grid gap-6 sm:grid-cols-3">{videos?.slice(0, 3).map((v) => <VideoTile key={v.id} v={v} />)}</div></Section>
-        <Section title="People you might get along with" show={h.artists.length} more="/discover"><People people={h.artists.slice(0, 3)} rail /></Section>
         <Section title="Collections you may love" show={h.collections.length} more="/discover?tab=collections"><div className="rail grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">{h.collections.map((c, i) => <CollectionTile key={c.id} c={c} position={i} />)}</div></Section>
       </>}</Load>
     </Page>
+  );
+}
+
+/** One work to look at properly. Anyone can answer, and nobody has to post anything of their own. */
+function LookFirst({ h }: { h: HomeSections }) {
+  const { data: me } = useSession();
+  const [looked, setLooked] = useState<string[]>([]);
+  const waiting = [...h.forYou, ...h.newArtists, ...h.trending].filter((w) => !w.answered && w.ownerId !== me?.id);
+  const left = waiting.filter((w) => !looked.includes(w.id)), next = left.find((w) => w.hasMeaning) ?? left[0];
+  // Stays on the same work once it's answered, so the artist's words can be read.
+  const shown = looked.at(-1) ?? next?.id;
+  const { data: w } = useQuery({ queryKey: ['work', shown, me?.id], queryFn: () => api.work(shown!), enabled: !!shown });
+  useEffect(() => { if (!looked.length && shown) setLooked([shown]); }, [looked, shown]);
+  if (!w) return null;
+  return (
+    <section className="mb-14">
+      <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-[28px] leading-tight font-semibold">Look at this one first</h2>{next && <button type="button" onClick={() => setLooked([...looked, next.id])} className="min-h-11 shrink-0 font-medium text-green underline underline-offset-4">Another one</button>}</div>
+      <div className="grid items-start gap-6 lg:grid-cols-[1.2fr_1fr] lg:gap-10">
+        <div className="min-w-0"><Link to={`/w/${w.id}`} aria-label={`${w.title} by ${w.owner.displayName}`} className="hang block max-h-[30rem] overflow-hidden rounded-[4px] [&>*]:max-h-[30rem] [&>*]:object-cover"><Cover work={w} /></Link>
+          <p className="mt-3 text-xl leading-snug font-semibold break-words"><Link to={`/w/${w.id}`}>{w.title}</Link></p><p className="text-muted"><Link to={`/u/${w.owner.username}`} className="hover:text-ink">{w.owner.displayName}</Link>, {w.discipline.toLowerCase()}</p></div>
+        <div className="min-w-0" key={w.id}><Feelings w={w} /><Perception w={w} from="home" /></div>
+      </div>
+    </section>
   );
 }
 

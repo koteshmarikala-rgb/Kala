@@ -44,7 +44,7 @@ const theatreAudience = (t?: TheatreCard) => (t?.visibility === 'members' ? 'its
 /** An answer to a members-only work starts out in the same theatre. */
 function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDetail; original?: WorkDetail; theatreId?: string }) {
   const only = challenge?.disciplines.length ? challenge.disciplines : undefined;
-  const { draft, set } = useWorkDraft({ title: '', description: '', discipline: only?.length === 1 ? only[0]! : '', tags: '', noAiTraining: true, body: '' });
+  const { draft, set } = useWorkDraft({ title: '', description: '', discipline: only?.length === 1 ? only[0]! : '', tags: '', noAiTraining: true, body: '', meaning: '', wantsFeedback: false });
   const [media, setMedia] = useState<Prepared | null>(null), [written, setWritten] = useState(false);
   const [own, setOwn] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [over, setOver] = useState(false);
   const [where, setWhere] = useState(theatreId), [membersOnly, setMembersOnly] = useState(!!original?.membersOnly);
@@ -74,7 +74,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
     track('work_upload', { media_kind: kind, discipline: fields.discipline, tags_count: fields.tags.length });
     if (challenge) track('challenge_enter', { media_kind: kind });
     if (original) track('interpretation_create', { media_kind: kind });
-    navigate(challenge ? `/challenges/${challenge.id}` : `/w/${id}`, { state: challenge ? { entered: id } : original ? null : { collect: true } });
+    navigate(challenge ? `/challenges/${challenge.id}` : `/w/${id}`, { state: challenge ? { entered: id } : { fresh: true } });
   };
   return (
     <form className="grid gap-8 lg:grid-cols-[1.15fr_1fr]" onSubmit={(e) => { e.preventDefault(); publish(); }}>

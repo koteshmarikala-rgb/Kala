@@ -1,9 +1,9 @@
 import {
-  BADGES, KalaError, type Badge, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
+  BADGES, KalaError, type Badge, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type Feeling, type NotificationKind,
   type Message, type Profile, type TheatreCard, type Update, type Win, type WorkCard,
 } from '@kala/types';
 import {
-  DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, indiaDay, scoreArtist, scoreWork, type Taste,
+  DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, indiaDay, scoreArtist, scoreWork, suggest, type Taste,
 } from '@kala/business-logic';
 import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { KalaApi, Search } from '../contract';
@@ -125,14 +125,15 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
   const toProfile = ({ email: _email, avatar, ...p }: ProfileRow): Profile =>
     ({ ...p, stageRoles: p.stageRoles ?? [p.role === 'enthusiast' ? 'audience' : 'performer'], city: p.showCity || p.id === d.me ? p.city : '', avatarUrl: url(avatar) });
   const toWork = (w: WorkRow, reason?: string): WorkCard => {
-    const { media: _m, thumb, ...rest } = w;
+    const { media: _m, thumb, meaning, ...rest } = w;
     const challenge = d.challenges.find((c) => c.id === w.challengeId), original = works().find((o) => o.id === w.interpretsId);
     const likes = d.likes.filter((l) => l.b === w.id && canSee(l.a));
     const mine = new Set(d.collections.filter((c) => c.ownerId === d.me).map((c) => c.id));
     return {
       ...rest, body: w.body.slice(0, 400), theatre: theatreRef(w.theatreId), challenge: challenge ? { id: challenge.id, title: challenge.title } : null,
       interprets: original ? { id: original.id, title: original.title, by: person(original.ownerId)!.displayName } : null, owner: toProfile(person(w.ownerId)!), thumbUrl: url(thumb), likeCount: likes.length,
-      liked: likes.some((l) => l.a === d.me), collected: d.items.some((i) => i.workId === w.id && mine.has(i.collectionId)), reason,
+      wantsFeedback: !!w.wantsFeedback, hasMeaning: !!meaning, answered: d.comments.some((c) => c.isView && c.workId === w.id && c.authorId === d.me),
+      liked: likes.some((l) => l.a === d.me), feeling: likes.find((l) => l.a === d.me)?.feeling ?? null, collected: d.items.some((i) => i.workId === w.id && mine.has(i.collectionId)), reason,
     };
   };
   const worksIn = (id: string) => itemsOf(id).map((i) => d.works.find((w) => w.id === i.workId)).filter((w): w is WorkRow => !!w && canSee(w.ownerId) && !w.hidden);
@@ -375,6 +376,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         messagesSent: d.messages.filter((m) => m.from === p.id).map((m) => ({ to: person(m.to)?.username, body: m.body, sentAt: m.createdAt })),
         updates: d.updates.filter((u) => u.authorId === p.id).map((u) => ({ body: u.body, link: u.link, postedAt: u.createdAt })),
         spotlight: d.spotlight.filter((s) => s.a === p.id).map((s) => d.works.find((w) => w.id === s.b)?.title),
+        feelings: d.likes.filter((l) => l.a === p.id).map((l) => ({ work: d.works.find((w) => w.id === l.b)?.title, feeling: l.feeling ?? null, at: l.at })),
         votes: d.votes.filter((v) => v.a === p.id).map((v) => ({ challenge: d.challenges.find((c) => c.id === v.challengeId)?.title, work: d.works.find((w) => w.id === v.b)?.title, votedAt: v.at })),
         daysVisited: d.visits[p.id] ?? [], arrivedFrom: d.arrivals[p.id] ?? null,
       }, null, 2);
@@ -486,13 +488,18 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     notInterested: write((id: string) => { notSelf(id); d.dismissed = toggle(d.dismissed, id, true); }),
 
     videos: read(() => works().filter((w) => w.mediaKind === 'video').sort(by((w) => w.createdAt)).map((w) => ({ ...toWork(w), mediaUrl: url(w.media)! }))),
+    suggestions: read(() => { const me = toProfile(need()); return suggest(me, recommendedArtists(), d.theatres.filter(findable).map(toTheatre)); }),
     work: read((id: string) => {
       const w = seenWork(id);
       const visible = d.comments.filter((c) => c.workId === id && canSee(c.authorId)).sort(by((c) => -Date.parse(c.createdAt)));
-      const view = (c: (typeof visible)[number]): CommentView => ({ ...c, author: toProfile(person(c.authorId)!), replies: visible.filter((r) => r.parentId === c.id).map(view) });
-      const comments = visible.filter((c) => !c.parentId).map(view);
+      const view = ({ isView: _v, ...c }: (typeof visible)[number]): CommentView => ({ ...c, author: toProfile(person(c.authorId)!), replies: visible.filter((r) => r.parentId === c.id).map(view) });
+      const comments = visible.filter((c) => !c.parentId && !c.isView).map(view), views = visible.filter((c) => c.isView).reverse();
+      const mine = views.find((c) => c.authorId === d.me), open = !!mine || w.ownerId === d.me; // Everyone looks with their own eyes first.
+      const felt = d.likes.filter((l) => l.b === id && l.feeling && canSee(l.a)).map((l) => l.feeling!);
       return {
         ...toWork(w), body: w.body, mediaUrl: url(w.media), comments,
+        feelings: [...new Set(felt)].map((feeling) => ({ feeling, count: felt.filter((f) => f === feeling).length })).sort((a, b) => b.count - a.count || a.feeling.localeCompare(b.feeling)),
+        meaning: (open && w.meaning) || null, myView: mine ? view(mine) : null, views: open ? views.filter((c) => c !== mine).map(view) : [], viewCount: views.length,
         original: works().filter((x) => x.id === w.interpretsId).map((x) => toWork(x))[0] ?? null,
         interpretations: works().filter((x) => x.interpretsId === id).sort(by((x) => x.createdAt)).map((x) => toWork(x)), commentCount: comments.reduce((n, c) => n + 1 + c.replies.length, 0),
         inCollections: openCollections().filter((c) => d.items.some((i) => i.collectionId === c.id && i.workId === id)).map((c) => toCollection(c)).slice(0, 4),
@@ -536,6 +543,21 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const w = seenWork(id);
       d.likes = toggle(d.likes, id, on);
       if (on) notify(w.ownerId, 'like', { workId: id });
+    }),
+    setFeeling: write((id: string, feeling: Feeling | null) => {
+      const me = need().id, w = seenWork(id), had = d.likes.find((l) => l.a === me && l.b === id);
+      if (!feeling) d.likes = d.likes.filter((l) => l !== had);
+      else if (had) had.feeling = feeling;
+      else { d.likes.push({ a: me, b: id, at: iso(), feeling }); notify(w.ownerId, 'like', { workId: id, text: feeling }); }
+      if (feeling) for (const n of d.notifications) if (n.kind === 'like' && n.actorId === me && n.workId === id) n.text = feeling;
+    }),
+    shareView: write((workId: string, body: string) => {
+      const p = need(), w = seenWork(workId), text = check(commentBody, body);
+      if (w.ownerId === p.id) throw new KalaError('not_allowed', 'This is your own work. Add what it means to you instead.');
+      if (d.comments.some((c) => c.isView && c.workId === workId && c.authorId === p.id)) throw new KalaError('invalid', 'You’ve already said what you see in this.');
+      limit(d.comments.filter((c) => c.authorId === p.id && age(c.createdAt) < HOUR).length, LIMITS.commentsPerHour, 'comments this hour');
+      d.comments.push({ id: uid(), workId, authorId: p.id, parentId: null, body: text, createdAt: iso(), isView: true });
+      notify(w.ownerId, 'comment', { workId, text });
     }),
     addComment: write((workId: string, body: string, parentId?: string) => {
       const p = need(), w = seenWork(workId), text = check(commentBody, body);

@@ -64,7 +64,7 @@ export function scoreArtist(me: Taste, them: Taste, theirWorkIds: Set<string>, i
   return { score: Math.min(100, Math.round(score)), reasons: reasons.map((r) => r[1]) };
 }
 
-export function scoreWork(me: Taste, work: Work, ctx: {
+export function scoreWork(me: Taste, work: Pick<Work, 'tags' | 'discipline' | 'id' | 'createdAt'>, ctx: {
   ownerCity: string; ownerName: string; relationship: 'connected' | 'following' | null;
   /** Works that are collected next to things I collected. */
   nearMyCollections: Set<string>;
