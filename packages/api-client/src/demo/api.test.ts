@@ -218,3 +218,34 @@ it('gives a theatre clubs, a star and an audience’s choice', async () => {
   await api.releaseClub(id);
   expect(await api.theatre(id)).toMatchObject({ partOf: null, name: 'Poetry Club (2)' });
 });
+
+it('takes one vote each, keeps the result secret until voting closes, then names the audience’s choice', async () => {
+  await as('imran');
+  expect(await code(api.castVote('hyderabad', 'dusk'))).toBe('not_allowed'); // Their own.
+  await api.castVote('hyderabad', 'monsoon'); await api.castVote('hyderabad', 'lane');
+  expect(await api.challenge('hyderabad')).toMatchObject({ myVote: 'lane', voterCount: 5, voting: true, audience: [], featured: true, example: { id: 'monsoon' } });
+  expect(await code(api.castVote('colour', 'chai'))).toBe('not_allowed');
+  expect((await api.challenge('colour')).audience).toEqual([{ workId: 'weave', votes: 3 }]);
+  expect((await api.winners()).map((w) => [w.work.id, w.votes, w.picked])).toEqual([['weave', 3, false], ['chai', null, true]]);
+  expect((await api.profile('sara')).wins).toHaveLength(2);
+  expect(await code(api.featureChallenge('lectures', true))).toBe('not_allowed');
+  await as('kala_team');
+  await api.featureChallenge('lectures', true);
+  expect((await api.challenges()).filter((c) => c.featured).map((c) => c.id)).toEqual(['lectures']);
+});
+
+it('gives profiles roles, a spotlight of three, badges, and theatres only when shown', async () => {
+  await as('imran');
+  const arjun = await api.profile('arjun');
+  expect(arjun.stageRoles).toEqual(['audience']);
+  expect(arjun.badges).toContain('front_row');
+  expect(arjun.spotlight.map((w) => w.id)).toEqual(['arches', 'dusk', 'veena']);
+  expect(arjun.theatres.map((t) => t.id)).toEqual(['musi', 'musi-film']);
+  expect((await api.profile('studio')).theatres).toEqual([]);
+  expect((await api.profile('kavya')).theatres[0]).toMatchObject({ id: 'musi', role: 'director' });
+  for (const id of ['dusk', 'chai', 'poem']) await api.setPinned(id, true);
+  expect(await code(api.setPinned('veena', true))).toBe('not_allowed');
+  await api.setPinned('chai', false);
+  await api.setPinned('veena', true);
+  expect(await api.mySpotlight()).toEqual(['dusk', 'poem', 'veena']);
+});

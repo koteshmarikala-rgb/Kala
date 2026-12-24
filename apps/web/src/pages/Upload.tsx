@@ -74,7 +74,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
     track('work_upload', { media_kind: kind, discipline: fields.discipline, tags_count: fields.tags.length });
     if (challenge) track('challenge_enter', { media_kind: kind });
     if (original) track('interpretation_create', { media_kind: kind });
-    navigate(challenge ? `/challenges/${challenge.id}` : `/w/${id}`, { state: challenge || original ? null : { collect: true } });
+    navigate(challenge ? `/challenges/${challenge.id}` : `/w/${id}`, { state: challenge ? { entered: id } : original ? null : { collect: true } });
   };
   return (
     <form className="grid gap-8 lg:grid-cols-[1.15fr_1fr]" onSubmit={(e) => { e.preventDefault(); publish(); }}>

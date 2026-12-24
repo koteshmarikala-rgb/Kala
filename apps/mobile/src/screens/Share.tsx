@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Camera, Images, Music } from 'lucide-react-native';
+import { Camera, Images, Music, PenLine } from 'lucide-react-native';
 import type { ChallengeDetail, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, messageOf, timing, useAct, useScreenQuery, useSession } from '../lib/app';
@@ -11,12 +11,12 @@ import { WorkLink } from '../components/cards';
 import { toFields, WordsInput, WorkInputs, type WorkDraft } from '../components/dialogs';
 import { Sound, Video } from '../components/players';
 import { T } from '../components/text';
-import { Button, Check, Empty, Field, Load, Page, Picture, Row, Select, Title } from '../components/ui';
+import { Button, Check, Empty, Field, Load, Page, Picture, Row, Select, Title, type Icon } from '../components/ui';
 
 /** The Create tab, and the same form opened from a challenge, a work or a theatre. */
 export const Share = ({ route }: Partial<Props<'Share'>>) => {
   const p = route?.params ?? {};
-  return <Page>{p.challenge ? <Enter id={p.challenge} /> : p.interpret ? <Interpret id={p.interpret} /> : <><Title>Share a work</Title><Form theatreId={p.theatre} /></>}</Page>;
+  return <Page>{p.challenge ? <Enter id={p.challenge} /> : p.interpret ? <Interpret id={p.interpret} /> : <><Title>What would you like to share?</Title><Form theatreId={p.theatre} /></>}</Page>;
 };
 function Enter({ id }: { id: string }) {
   const { data: me } = useSession(), nav = useNav(), q = useScreenQuery({ queryKey: ['challenge', id, me?.id], queryFn: () => api.challenge(id) });
@@ -33,7 +33,10 @@ function Interpret({ id }: { id: string }) {
   </>}</Load>;
 }
 
-const SOURCES = [['library', 'Photo or video', Images], ['camera', 'Take a photo', Camera], ['audio', 'Audio file', Music]] as const;
+const SOURCES = [['library', 'Photo or video', Images, '#e5432d'], ['camera', 'Take a photo', Camera, '#231b52'], ['audio', 'Audio file', Music, '#c98a08']] as const;
+const Kind = ({ label, icon: I, back, onPress }: { label: string; icon: Icon; back: string; onPress: () => void }) => (
+  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 16, backgroundColor: C.surface, padding: 14, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: back }}><I size={27} color="#fff" /></View><T size={19} w={600} style={{ flex: 1 }}>{label}</T></Pressable>
+);
 
 /** An answer to a members-only work starts out in the same theatre. */
 function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDetail; original?: WorkDetail; theatreId?: string }) {
@@ -69,23 +72,24 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
     track('work_upload', { media_kind: kind, discipline: fields.discipline, tags_count: fields.tags.length });
     if (challenge) track('challenge_enter', { media_kind: kind });
     if (original) track('interpretation_create', { media_kind: kind });
-    setDraft(blank); setMedia(null); setOwn(false); // The Create tab stays open behind the new work.
+    setDraft(blank); setMedia(null); setWritten(false); setOwn(false); // The Create tab stays open behind the new work.
     if (challenge) nav.popTo('Challenge', { id: challenge.id });
     else if (nav.getState()?.routes.at(-1)?.name === 'Share') nav.replace('Work', { id, collect: !original });
     else nav.navigate('Work', { id, collect: !original });
   };
   return (
     <View style={{ gap: 20 }}>
-      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', borderRadius: 26, backgroundColor: C.line, padding: 4 }}>
-        {([[false, 'Upload a file'], [true, 'Write something']] as const).map(([on, label]) => <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: written === on }} onPress={() => write(on)} style={{ flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: written === on ? C.surface : 'transparent' }}><T w={500} color={written === on ? C.ink : C.muted}>{label}</T></Pressable>)}
-      </View>
-      {written ? <WordsInput draft={draft} set={set} /> : <View style={{ borderRadius: 16, borderWidth: 2, borderStyle: 'dashed', borderColor: '#bdb6a8', backgroundColor: C.surface, padding: 16, gap: 12 }}>
-        {media?.kind === 'image' && <Picture uri={media.uri} label="Preview of your work" fit="contain" style={{ width: '100%', aspectRatio: Math.max(0.7, media.width / media.height) }} />}
-        {media?.kind === 'video' && <Video key={media.uri} uri={media.uri} poster={null} width={media.width} height={media.height} title="your video" />}
-        {media?.kind === 'audio' && <><T w={600} numberOfLines={1}>{media.name}</T><Sound key={media.uri} uri={media.uri} title="your audio" /></>}
-        {!media && <T color={C.muted} center>Images up to 15 MB, audio up to 20 MB, or video up to 60 seconds and 50 MB</T>}
-        {busy === 'file' ? <Button busy look="soft" label="Getting it ready" /> : SOURCES.map(([from, label, icon]) => <Button key={from} look="soft" icon={icon} label={media && from === 'library' ? 'Choose a different one' : label} onPress={() => pick(from)} />)}
-      </View>}
+      {!written && !media ? <View style={{ gap: 12 }}>
+        {busy === 'file' ? <Button busy look="soft" wide label="Getting it ready" /> : <>{SOURCES.map(([from, label, icon, back]) => <Kind key={from} label={label} icon={icon} back={back} onPress={() => pick(from)} />)}<Kind label="Write something" icon={PenLine} back="#0b7f7a" onPress={() => write(true)} /></>}
+        <T size={14} color={C.muted}>Images up to 15 MB, audio up to 20 MB, video up to 60 seconds and 50 MB</T>
+        {!!error && <T accessibilityRole="alert" color={C.danger}>{error}</T>}
+      </View> : <>
+      {written ? <WordsInput draft={draft} set={set} /> : media && <>
+        {media.kind === 'image' && <Picture uri={media.uri} label="Preview of your work" fit="contain" style={{ width: '100%', aspectRatio: Math.max(0.7, media.width / media.height) }} />}
+        {media.kind === 'video' && <Video key={media.uri} uri={media.uri} poster={null} width={media.width} height={media.height} title="your video" />}
+        {media.kind === 'audio' && <><T w={600} numberOfLines={1}>{media.name}</T><Sound key={media.uri} uri={media.uri} title="your audio" /></>}
+      </>}
+      <Button look="quiet" wide label="Choose something else" onPress={() => { setMedia(null); write(false); }} />
       <WorkInputs draft={draft} set={set} only={only} />
       {challenge ? challenge.theatre && <T color={C.muted}>Shown in {challenge.theatre.name}, to {all?.find((t) => t.id === challenge.theatreId)?.visibility === 'members' ? 'its members only' : 'everyone'}.</T> : mine.length > 0 && <View>
         <Field label="Where should it be shown?" hint={theatre?.visibility === 'members' ? 'Only members of this theatre will see it.' : theatre ? undefined : 'Shown on your profile and across KALA.'}><Select label="Where should it be shown?" value={theatre?.id ?? ''} options={[['', 'All of KALA'], ...mine.map((t) => [t.id, t.name] as const)]} onChange={(v) => { setWhere(v); setMembersOnly(false); }} /></Field>
@@ -94,6 +98,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
       <Check on={own} onChange={setOwn}>I made this work, or I have the right to share it.</Check>
       {!!error && <T accessibilityRole="alert" color={C.danger}>{error}</T>}
       <Row><Button wide style={{ flex: 1 }} busy={busy === 'publish'} disabled={busy === 'file'} label={busy === 'publish' ? 'Sharing' : 'Publish'} onPress={publish} /></Row>
+      </>}
     </View>
   );
 }

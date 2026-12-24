@@ -1,0 +1,59 @@
+import { useEffect, useRef, useState } from 'react';
+
+export const POSTER = { indigo: '#231b52', cream: '#fff3df', marigold: '#f6b022', vermilion: '#e5432d', teal: '#0b7f7a' };
+export const font = (weight: number, size: number) => `${weight} ${size}px "DM Sans Variable", sans-serif`;
+
+/** Breaks text into lines, shrinking it until it fits the space. */
+export function fit(g: CanvasRenderingContext2D, text: string, width: number, most: number, from: number, least = 40) {
+  for (let size = from; ; size -= 4) {
+    g.font = font(600, size);
+    const lines = text.split('\n').flatMap((row) => {
+      const out: string[] = [''];
+      for (const word of row.split(/\s+/)) {
+        const longer = out.at(-1) ? `${out.at(-1)} ${word}` : word;
+        if (!out.at(-1) || g.measureText(longer).width <= width) out[out.length - 1] = longer; else out.push(word);
+      }
+      return out;
+    });
+    if (lines.length <= most && lines.every((l) => g.measureText(l).width <= width)) return { size, lines };
+    if (size - 4 < least) return { size, lines: lines.length > most ? [...lines.slice(0, most - 1), `${lines[most - 1]!.slice(0, -1)}…`] : lines };
+  }
+}
+
+export const picture = (src: string) => new Promise<HTMLImageElement>((ok, no) => {
+  const i = new Image();
+  i.crossOrigin = 'anonymous'; // Without this, a canvas holding someone's work can't be saved.
+  i.onload = () => ok(i); i.onerror = () => no(new Error('The picture didn’t load.'));
+  // The page may have kept a copy fetched without permission to reuse it, so ask for a fresh one.
+  i.src = src.startsWith('http') ? `${src}${src.includes('?') ? '&' : '?'}card=1` : src;
+});
+
+/** Draws a picture on a canvas, with the logo at hand. Give the hidden element that holds a <Logo /> as `logo`. */
+export function usePoster(paint: (g: CanvasRenderingContext2D, logo: HTMLImageElement) => void | Promise<void>, key: string) {
+  const canvas = useRef<HTMLCanvasElement>(null), logo = useRef<HTMLDivElement>(null), latest = useRef(paint);
+  const [state, setState] = useState<'drawing' | 'ready' | 'failed'>('drawing');
+  latest.current = paint;
+  useEffect(() => {
+    let gone = false;
+    (async () => {
+      const svg = logo.current!.querySelector('svg')!.cloneNode(true) as SVGElement;
+      svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', '1240'); svg.setAttribute('height', '310');
+      await document.fonts.load(font(600, 40)).catch(() => {});
+      const mark = await picture(`data:image/svg+xml,${encodeURIComponent(svg.outerHTML)}`);
+      if (gone) return;
+      await latest.current(canvas.current!.getContext('2d')!, mark);
+      if (!gone) setState('ready');
+    })().catch(() => { if (!gone) setState('failed'); });
+    return () => { gone = true; };
+  }, [key]);
+  const file = (name: string) => new Promise<File>((ok, no) => {
+    try { canvas.current!.toBlob((b) => (b ? ok(new File([b], `${name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'kala'}.png`, { type: 'image/png' })) : no(new Error()))); } catch (e) { no(e); }
+  });
+  return { canvas, logo, state, file };
+}
+
+export function download(file: File) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}

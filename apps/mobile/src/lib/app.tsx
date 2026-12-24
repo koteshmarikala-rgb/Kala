@@ -109,6 +109,14 @@ export function timing(c: Pick<ChallengeCard, 'state' | 'startsAt' | 'endsAt'>) 
   const days = Math.round((new Date(c.endsAt).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
   return days <= 0 ? 'last day today' : days === 1 ? 'ends tomorrow' : `${days} days left`;
 }
+/** "10 minutes" or "a day", for how long an answer takes. */
+export const TIMES: [minutes: number, label: string][] = [[10, '10 minutes'], [30, 'Half an hour'], [60, 'An hour'], [180, 'An afternoon'], [1440, 'A day or more']];
+export const takes = (minutes: number) => TIMES.find(([m]) => minutes <= m)?.[1] ?? 'A day or more';
+/** "today", "tomorrow" or "on 27 Dec". */
+export function closes(c: Pick<ChallengeCard, 'votingEndsAt'>) {
+  const days = Math.round((new Date(c.votingEndsAt).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+  return days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `on ${date(c.votingEndsAt)}`;
+}
 export function ago(at: string) {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
   if (m < 1) return 'just now';

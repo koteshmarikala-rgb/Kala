@@ -62,8 +62,8 @@ const COLLECTIONS: [id: string, owner: string, title: string, about: string, wor
 ];
 
 const LIKES: Record<string, string> = {
-  dusk: 'ananya arjun sara kavya', monsoon: 'imran arjun ravi vikram kavya', kolam: 'sara meher', arches: 'imran arjun studio', veena: 'kavya ravi', mask: 'kavya sara',
-  chai: 'ravi meher arjun', portrait: 'ananya', dancer: 'vikram lakshmi ananya', poem: 'kavya sara vikram', wires: 'arjun', kites: 'ravi lakshmi', film: 'sara', pots: 'sara studio', night: 'ananya', windows: 'ananya arjun',
+  dusk: 'ananya arjun sara kavya', monsoon: 'imran arjun ravi vikram kavya', kolam: 'sara meher arjun', arches: 'imran arjun studio', veena: 'kavya ravi', mask: 'kavya sara arjun',
+  chai: 'ravi meher arjun', portrait: 'ananya arjun', dancer: 'vikram lakshmi ananya', poem: 'kavya sara vikram', wires: 'arjun', kites: 'ravi lakshmi', film: 'sara', pots: 'sara studio arjun', night: 'ananya', windows: 'ananya arjun',
 };
 const FOLLOWS = 'ananya>arjun ananya>vikram imran>ananya arjun>ananya arjun>imran kavya>vikram kavya>lakshmi sara>imran sara>meher ravi>ananya vikram>kavya lakshmi>kavya studio>ananya meher>sara';
 const COMMENTS: [id: string, work: string, by: string, hours: number, text: string, parent?: string][] = [
@@ -99,7 +99,7 @@ const MESSAGES: [from: string, to: string, hours: number, text: string][] = [
 export function seed(now: number): Data {
   const ago = (ms: number) => new Date(now - ms).toISOString();
   const profile = (id: string, displayName: string, more: Partial<Data['profiles'][number]>): Data['profiles'][number] => ({
-    id, email: `${id}@example.com`, username: id, displayName, role: 'artist', bio: '', city: '', showCity: true, link: '', disciplines: [], interests: [], avatar: null,
+    id, email: `${id}@example.com`, username: id, displayName, role: 'artist', bio: '', city: '', showCity: true, showTheatres: false, link: '', disciplines: [], interests: [], avatar: null,
     isFounding: false, isAdmin: false, onboarded: true, termsAcceptedAt: ago(30 * DAY), termsVersion: TERMS_VERSION, mutedNotifications: [], createdAt: ago(30 * DAY), ...more,
   });
   const works: Data['works'] = WORKS.map(([art, ownerId, title, discipline, tags, days, description, more = {}]) => {
@@ -117,15 +117,17 @@ export function seed(now: number): Data {
   return {
     me: null,
     profiles: [
-      ...PEOPLE.map(([id, name, role, city, disciplines, interests, bio, isFounding = false], i) => profile(id, name, { role, city, disciplines, interests, bio, isFounding, termsAcceptedAt: ago(joinedDaysAgo(i) * DAY) })),
+      ...PEOPLE.map(([id, name, role, city, disciplines, interests, bio, isFounding = false], i) => profile(id, name, { role, city, disciplines, interests, bio, isFounding, showTheatres: ['ananya', 'kavya', 'arjun', 'ravi'].includes(id), ...(['ananya', 'kavya'].includes(id) && { stageRoles: ['performer' as const, 'audience' as const] }), termsAcceptedAt: ago(joinedDaysAgo(i) * DAY) })),
       profile('kala_team', 'KALA team', { role: 'organisation', isAdmin: true, bio: 'Curation and moderation.', disciplines: ['Painting and drawing'] }),
     ],
     works,
     challenges: [
-      { id: 'hyderabad', title: 'Hyderabad through your eyes', brief: 'One city, thousands of perspectives. Show us the Hyderabad only you know: a lane, a sound, a face, a line of a poem. Any art form.', disciplines: [], startsAt: ago(3 * DAY), endsAt: ago(-4 * DAY), theatreId: null, openToAll: false },
-      { id: 'colour', title: 'One colour, five interpretations', brief: 'Pick a single colour and let it run the whole piece.', disciplines: [], startsAt: ago(16 * DAY), endsAt: ago(3.5 * DAY), theatreId: null, openToAll: false },
-      { id: 'sound', title: 'What does your city sound like?', brief: 'Record it, play it, or draw it so we can hear it.', disciplines: ['Music', 'Film and animation'], startsAt: ago(-5 * DAY), endsAt: ago(-12 * DAY), theatreId: null, openToAll: false },
-      { id: 'lectures', title: 'Between two lectures', brief: 'Ten minutes, whatever is in your bag. Show us the campus when nobody is teaching.', disciplines: [], startsAt: ago(4 * DAY), endsAt: ago(-3 * DAY), theatreId: 'musi', openToAll: true },
+      { id: 'hyderabad', title: 'Hyderabad through your eyes', brief: 'One city, thousands of perspectives. Show us the Hyderabad only you know: a lane, a sound, a face, a line of a poem. Any art form.', disciplines: [], startsAt: ago(3 * DAY), endsAt: ago(-4 * DAY), theatreId: null, openToAll: false, minutes: 10, needs: 'A phone camera is enough', featured: true, exampleId: 'monsoon' },
+      { id: 'colour', title: 'One colour, five interpretations', brief: 'Pick a single colour and let it run the whole piece.', disciplines: [], startsAt: ago(16 * DAY), endsAt: ago(3.5 * DAY), theatreId: null, openToAll: false, minutes: 60, needs: 'Whatever is on your desk' },
+      { id: 'sound', title: 'What does your city sound like?', brief: 'Record it, play it, or draw it so we can hear it.', disciplines: ['Music', 'Film and animation'], startsAt: ago(-5 * DAY), endsAt: ago(-12 * DAY), theatreId: null, openToAll: false, minutes: 30, needs: 'Your phone’s recorder' },
+      { id: 'beat', title: 'One beat, one minute', brief: 'A table, a tiffin box, your own hands. Record a minute of rhythm.', disciplines: ['Music', 'Dance'], startsAt: ago(1 * DAY), endsAt: ago(-8 * DAY), theatreId: 'drums', openToAll: true, minutes: 30, needs: 'Your phone and something to tap' },
+      { id: 'letter', title: 'A letter to your street', brief: 'Write to the place you walk through every day. Any language.', disciplines: ['Literature and poetry'], startsAt: ago(2 * DAY), endsAt: ago(-6 * DAY), theatreId: null, openToAll: false, minutes: 60, needs: 'A few quiet lines' },
+      { id: 'lectures', title: 'Between two lectures', brief: 'Ten minutes, whatever is in your bag. Show us the campus when nobody is teaching.', disciplines: [], startsAt: ago(4 * DAY), endsAt: ago(-3 * DAY), theatreId: 'musi', openToAll: true, minutes: 10, needs: 'Whatever is in your bag' },
     ],
     theatres: [
       { id: 'musi', name: 'Musi University', kind: 'university', about: 'Everyone on campus, on stage or in the audience. Any department, any year.', city: 'Hyderabad', visibility: 'public', needsInvite: false, hidden: false, inviteCode: 'musi-demo', createdAt: ago(40 * DAY) },
@@ -134,12 +136,14 @@ export function seed(now: number): Data {
       { id: 'musi-film', name: 'Film Club', kind: 'group', about: 'We make one short film a month, on phones. First-timers hold the camera.', city: 'Hyderabad', visibility: 'public', needsInvite: false, hidden: false, inviteCode: 'film-demo', createdAt: ago(30 * DAY), partOf: 'musi' },
       { id: 'musi-dance', name: 'Dance Club', kind: 'group', about: 'Every style, every Friday. Half of us come to watch.', city: 'Hyderabad', visibility: 'public', needsInvite: false, hidden: false, inviteCode: 'dance-demo', createdAt: ago(25 * DAY), partOf: 'musi' },
     ],
+    votes: 'arjun>weave ananya>weave meher>weave ravi>chai lakshmi>chai kavya>monsoon arjun>monsoon vikram>dusk sara>lane'.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, challengeId: i < 5 ? 'colour' : 'hyderabad', at: ago(i < 5 ? 5 * DAY : (i - 4) * HOUR) }; }),
     members: 'kavya>musi>director ananya>musi>member ravi>musi>member arjun>musi>member vikram>musi>member studio>saturday>director imran>saturday>member vikram>drums>director studio>drums>member ravi>musi-film>director arjun>musi-film>member kavya>musi-dance>director ananya>musi-dance>member vikram>musi-dance>member'.split(' ')
       .map((x, i) => { const [a, b, role] = x.split('>') as [string, string, 'member' | 'director']; return { a, b, role, at: ago(b === 'drums' ? (8 - i) * HOUR + 2 * DAY : (20 - 4 * i) * DAY > DAY ? (20 - 4 * i) * DAY : (i + 1) * DAY) }; }),
     collections: COLLECTIONS.map(([id, ownerId, title, description, , isPublic = true, featured = false], i) => ({ id, ownerId, title, description, isPublic, featured, createdAt: ago((4 + i) * DAY) })),
     items: COLLECTIONS.flatMap(([collectionId, , , , ids], c) => ids.map((workId, position) => ({ collectionId, workId, position, at: ago((c + position + 0.5) * DAY) }))),
     likes: Object.entries(LIKES).flatMap(([b, who]) => who.split(' ').map((a, i) => ({ a, b, at: ago((i * 1.6 + 0.4) * DAY) }))),
     follows: FOLLOWS.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, at: ago((i + 1) * DAY) }; }),
+    spotlight: 'ananya>arches ananya>monsoon ananya>dancer arjun>arches arjun>dusk arjun>veena kavya>dancer ravi>poem ravi>monsoon'.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, at: ago((20 - i) * HOUR) }; }),
     blocks: [], dismissed: [],
     comments: COMMENTS.map(([id, workId, authorId, hours, body, parentId = null]) => ({ id, workId, authorId, body, parentId, createdAt: ago(hours * HOUR) })),
     connections: CONNECTIONS.map(([from, to, reason, text, status, days], i) => ({ id: `k${i}`, from, to, reason, note: text, status, createdAt: ago(days * DAY), respondedAt: status === 'accepted' ? ago(days * DAY - HOUR) : null })),

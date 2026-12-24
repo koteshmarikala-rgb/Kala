@@ -19,6 +19,18 @@ export const ROLES = {
   organisation: 'Art organisation',
 } as const;
 export type Role = keyof typeof ROLES;
+/** What someone does here. They can choose both. Directors aren't chosen: they run a theatre. */
+export const STAGE_ROLES = { performer: 'Performer', audience: 'Audience' } as const;
+export type StageRole = keyof typeof STAGE_ROLES;
+/** Earned by taking part, by watching as much as by making. Challenge wins are shown separately. */
+export const BADGES = {
+  founding: ['Founding member', 'Here from the very beginning'],
+  front_row: ['Front row', 'Appreciated or commented on 10 works by other people'],
+  curator: ['Curator', 'Made a public collection of 5 works or more'],
+  interpreter: ['First interpretation', 'Answered someone’s work with one of their own'],
+  debut: ['Debut', 'Shared a first work with everyone'],
+} as const;
+export type Badge = keyof typeof BADGES;
 
 export const CONNECTION_REASONS = [
   'I like your work', 'I want to collaborate', 'I would like feedback',
@@ -62,6 +74,9 @@ export interface Profile {
   username: string;
   displayName: string;
   role: Role;
+  stageRoles: StageRole[];
+  /** Whether other people see their theatres and clubs on their profile. */
+  showTheatres: boolean;
   bio: string;
   city: string;
   showCity: boolean;
@@ -201,8 +216,12 @@ export interface ProfileDetail extends ArtistCard {
   followingCount: number;
   connectionCount: number;
   mutuals: Profile[];
-  /** The ones the viewer is allowed to know about. */
-  theatres: { id: string; name: string }[];
+  /** The ones the viewer is allowed to know about. Empty for others unless `showTheatres`. */
+  theatres: { id: string; name: string; role: TheatreRole }[];
+  /** Up to three works they put at the top, theirs or other people's. */
+  spotlight: WorkCard[];
+  badges: Badge[];
+  wins: Win[];
   works: WorkCard[];
   collections: CollectionCard[];
   isMe: boolean;
@@ -245,6 +264,10 @@ export interface Challenge {
   theatreId: string | null;
   /** Lets people outside a public theatre take part. */
   openToAll: boolean;
+  /** Roughly how long an answer takes. Null when nobody said. */
+  minutes: number | null;
+  /** What's enough to take part, such as "A phone camera is enough". */
+  needs: string;
 }
 export interface ChallengeCard extends Challenge {
   /** Only the people running a challenge receive planned ones. */
@@ -255,8 +278,30 @@ export interface ChallengeCard extends Challenge {
   canEnter: boolean;
   canManage: boolean;
   covers: string[];
+  /** The challenge of the week. At most one is. */
+  featured: boolean;
+  /** An answer chosen to show newcomers what one can look like. */
+  example: WorkCard | null;
+  /** Everyone who can enter has one vote, from the first day until two days after the last. */
+  voting: boolean;
+  votingEndsAt: string;
+  voterCount: number;
+  /** The work this member voted for. */
+  myVote: string | null;
 }
-export interface ChallengeDetail extends ChallengeCard { works: WorkCard[] }
+export interface ChallengeDetail extends ChallengeCard {
+  works: WorkCard[];
+  /** What the audience chose, once voting has closed. More than one when it's a tie. */
+  audience: { workId: string; votes: number }[];
+}
+/** A work chosen in a challenge that's over: picked by the people running it, voted for by the audience, or both. */
+export interface Win {
+  work: WorkCard;
+  challenge: { id: string; title: string };
+  picked: boolean;
+  /** Null when it isn't the audience's choice. */
+  votes: number | null;
+}
 
 export const THEATRE_KINDS = {
   university: 'University or college', school: 'School', company: 'Company', city: 'City', arts: 'Art community', group: 'Club or group',

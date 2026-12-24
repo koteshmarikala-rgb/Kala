@@ -1,7 +1,7 @@
 import type { Arrival, Challenge, Collection, Comment, ConnectionReason, Profile, ReportReason, ReportTarget, Theatre, TheatreDetail, TheatreRole, Update, Work } from '@kala/types';
 import type { RawNotification } from '@kala/business-logic';
 
-export type ProfileRow = Omit<Profile, 'avatarUrl'> & { email: string; avatar: string | null };
+export type ProfileRow = Omit<Profile, 'avatarUrl' | 'stageRoles'> & { stageRoles?: Profile['stageRoles'] } & { email: string; avatar: string | null };
 /** `media` and `thumb` are "art:<name>" or "tone:<name>" for samples, "clip:<name>" and "poster:<name>" for sample videos, and "file:<id>" for uploads. Written pieces have neither. */
 export type WorkRow = Work & { media: string | null; thumb: string | null };
 export interface Pair { a: string; b: string; at: string }
@@ -22,7 +22,9 @@ export interface Data {
   me: string | null;
   profiles: ProfileRow[];
   works: WorkRow[];
-  challenges: Challenge[];
+  challenges: (Challenge & { featured?: boolean; exampleId?: string | null })[];
+  /** a is the voter, b the work. */
+  votes: (Pair & { challengeId: string })[];
   theatres: (Theatre & { inviteCode: string; createdAt: string; partOf?: string | null; star?: TheatreDetail['star'] })[];
   /** a is the person, b the theatre. */
   members: (Pair & { role: TheatreRole | 'removed' })[];
@@ -30,6 +32,8 @@ export interface Data {
   items: { collectionId: string; workId: string; position: number; at: string }[];
   likes: Pair[];
   follows: Pair[];
+  /** a is the person, b the work. */
+  spotlight: Pair[];
   blocks: Pair[];
   dismissed: Pair[];
   comments: Comment[];
@@ -52,7 +56,7 @@ export const memoryStore = (): Store => {
 };
 
 /** Keeps demo data in this browser. If storage is refused, the demo still works until reload. */
-export function browserStore(name = 'kala-demo-v6'): Store {
+export function browserStore(name = 'kala-demo-v8'): Store {
   const open = () => new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('data');

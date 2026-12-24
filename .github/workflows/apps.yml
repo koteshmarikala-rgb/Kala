@@ -60,7 +60,7 @@ jobs:
           ls shots/* >/dev/null 2>&1 && gh release upload app-test shots/* --clobber || true
 
   ios:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4

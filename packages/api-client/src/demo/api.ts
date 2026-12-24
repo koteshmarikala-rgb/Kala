@@ -1,6 +1,6 @@
 import {
-  KalaError, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
-  type Message, type Profile, type TheatreCard, type Update, type WorkCard,
+  BADGES, KalaError, type Badge, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
+  type Message, type Profile, type TheatreCard, type Update, type Win, type WorkCard,
 } from '@kala/types';
 import {
   DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, indiaDay, scoreArtist, scoreWork, type Taste,
@@ -123,7 +123,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     return made;
   };
   const toProfile = ({ email: _email, avatar, ...p }: ProfileRow): Profile =>
-    ({ ...p, city: p.showCity || p.id === d.me ? p.city : '', avatarUrl: url(avatar) });
+    ({ ...p, stageRoles: p.stageRoles ?? [p.role === 'enthusiast' ? 'audience' : 'performer'], city: p.showCity || p.id === d.me ? p.city : '', avatarUrl: url(avatar) });
   const toWork = (w: WorkRow, reason?: string): WorkCard => {
     const { media: _m, thumb, ...rest } = w;
     const challenge = d.challenges.find((c) => c.id === w.challengeId), original = works().find((o) => o.id === w.interpretsId);
@@ -158,10 +158,35 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
   /** A club that goes its own way may find its name taken. */
   const release = (t: Data['theatres'][number]) => { const plain = t.name; for (let n = 2; nameUsed(t.name, null, t.id); n++) t.name = `${plain.slice(0, 74)} (${n})`; t.partOf = null; };
   const entriesOf = (c: Challenge) => works().filter((w) => w.challengeId === c.id).sort((a, b) => Number(b.picked) - Number(a.picked) || by<WorkRow>((w) => w.createdAt)(a, b));
-  const toChallenge = (c: Challenge): ChallengeCard => {
-    const entries = entriesOf(c);
+  /** Badges count only what everyone can see. */
+  const badgesOf = (p: ProfileRow): Badge[] => {
+    const open = d.works.filter((w) => !w.hidden && !w.membersOnly), byThem = open.filter((w) => w.ownerId === p.id);
+    const seen = open.filter((w) => w.ownerId !== p.id && (d.likes.some((l) => l.a === p.id && l.b === w.id) || d.comments.some((c) => c.authorId === p.id && c.workId === w.id)));
+    const earned: Record<Badge, boolean> = {
+      founding: p.isFounding, front_row: seen.length >= 10, curator: d.collections.some((c) => c.ownerId === p.id && c.isPublic && d.items.filter((i) => i.collectionId === c.id && open.some((w) => w.id === i.workId)).length >= 5),
+      interpreter: byThem.some((w) => w.interpretsId), debut: byThem.length > 0,
+    };
+    return (Object.keys(BADGES) as Badge[]).filter((b) => earned[b]);
+  };
+  /** Votes are taken until two days after the last day, so that late answers get a fair chance. */
+  const votesClose = (c: Challenge) => Date.parse(c.endsAt) + 2 * DAY;
+  /** The most voted for, once voting has closed. A tie is shared, and one vote alone isn't an audience. */
+  const audienceChoice = (c: Challenge) => {
+    if (votesClose(c) > now()) return [];
+    const tally = d.works.filter((w) => w.challengeId === c.id && !w.hidden).map((w) => ({ workId: w.id, votes: d.votes.filter((v) => v.challengeId === c.id && v.b === w.id).length }));
+    const most = Math.max(2, ...tally.map((t) => t.votes));
+    return tally.filter((t) => t.votes === most);
+  };
+  const winsOf = (who?: string): Win[] => d.challenges.filter((c) => age(c.endsAt) >= 0 && canWatch(c.theatreId)).sort(by((c) => c.endsAt)).flatMap((c) => {
+    const audience = audienceChoice(c);
+    return entriesOf(c).filter((w) => !who || w.ownerId === who).map((w) => ({ work: toWork(w), challenge: { id: c.id, title: c.title }, picked: w.picked, votes: audience.find((a) => a.workId === w.id)?.votes ?? null }))
+      .filter((w) => w.picked || w.votes !== null).sort(by((w) => w.votes ?? 0));
+  }).slice(0, 12);
+  const toChallenge = ({ exampleId, ...c }: Data['challenges'][number]): ChallengeCard => {
+    const entries = entriesOf(c), example = entries.find((w) => w.id === exampleId);
     return {
-      ...c, state: age(c.startsAt) < 0 ? 'planned' : age(c.endsAt) < 0 ? 'open' : 'ended', entryCount: entries.length, entered: d.works.some((w) => w.challengeId === c.id && w.ownerId === d.me),
+      ...c, featured: !!c.featured, example: example ? toWork(example) : null, voting: age(c.startsAt) >= 0 && votesClose(c) > now(), votingEndsAt: new Date(votesClose(c)).toISOString(),
+      voterCount: d.votes.filter((v) => v.challengeId === c.id).length, myVote: d.votes.find((v) => v.challengeId === c.id && v.a === d.me)?.b ?? null, state: age(c.startsAt) < 0 ? 'planned' : age(c.endsAt) < 0 ? 'open' : 'ended', entryCount: entries.length, entered: d.works.some((w) => w.challengeId === c.id && w.ownerId === d.me),
       theatre: theatreRef(c.theatreId), canEnter: !c.theatreId || c.openToAll || !!roleIn(c.theatreId), canManage: directs(c.theatreId),
       covers: entries.map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3),
     };
@@ -269,6 +294,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       urls.delete(ref); delete d.files[ref.slice(5)];
     }
     d.works = d.works.filter((x) => x.id !== id);
+    d.votes = d.votes.filter((v) => v.b !== id);
+    d.spotlight = d.spotlight.filter((s) => s.b !== id);
     for (const x of d.works) if (x.interpretsId === id) x.interpretsId = null;
     d.items = d.items.filter((i) => i.workId !== id);
     d.likes = d.likes.filter((l) => l.b !== id);
@@ -276,7 +303,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     d.notifications = d.notifications.filter((n) => n.workId !== id);
     d.reports = d.reports.filter((r) => r.targetId !== id);
   };
-  const removeChallenges = (ids: Set<string>) => { d.challenges = d.challenges.filter((c) => !ids.has(c.id)); for (const w of d.works) if (w.challengeId && ids.has(w.challengeId)) w.challengeId = null; };
+  const removeChallenges = (ids: Set<string>) => { d.challenges = d.challenges.filter((c) => !ids.has(c.id)); d.votes = d.votes.filter((v) => !ids.has(v.challengeId)); for (const w of d.works) if (w.challengeId && ids.has(w.challengeId)) w.challengeId = null; };
   const toggle = <T extends { a: string; b: string; at: string }>(rows: T[], b: string, on: boolean): T[] => {
     const a = need().id, rest = rows.filter((r) => !(r.a === a && r.b === b));
     return on ? [...rest, { a, b, at: iso() } as T] : rest;
@@ -299,7 +326,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       let p = d.profiles.find((x) => x.email === e);
       if (!p) {
         p = {
-          id: uid(), email: e, username: '', displayName: '', role: 'artist', bio: '', city: '', showCity: true, link: '', disciplines: [], interests: [],
+          id: uid(), email: e, username: '', displayName: '', role: 'artist', bio: '', city: '', showCity: true, showTheatres: false, link: '', disciplines: [], interests: [],
           avatar: null, isFounding: false, isAdmin: false, onboarded: false, termsAcceptedAt: null, termsVersion: null, mutedNotifications: [], createdAt: iso(),
         };
         d.profiles.push(p);
@@ -319,6 +346,14 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     recordVisit: write(() => { const id = need().id, day = indiaDay(now()), mine = (d.visits[id] ??= []); if (!mine.includes(day)) mine.push(day); }),
     recordArrival: write((via: Arrival) => { d.arrivals[need().id] ??= via; }),
     updateProfile: write((patch) => { Object.assign(need(), check(profileUpdate, patch)); }),
+    setPinned: write((id: string, on: boolean) => {
+      const me = need().id;
+      if (on && seenWork(id).hidden) throw gone();
+      const shown = d.spotlight.filter((s) => s.a === me && s.b !== id && works().some((w) => w.id === s.b));
+      if (on && shown.length >= 3) throw new KalaError('not_allowed', 'Your spotlight holds three works. Unpin one first.');
+      d.spotlight = toggle(d.spotlight, id, on);
+    }),
+    mySpotlight: read(() => d.spotlight.filter((s) => s.a === d.me).map((s) => s.b)),
     setAvatar: write((image: Blob | null) => {
       if (image && checkFile(image) !== 'image') throw new KalaError('invalid', 'Choose an image for your photo.');
       const p = need();
@@ -339,6 +374,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         comments: d.comments.filter((c) => c.authorId === p.id),
         messagesSent: d.messages.filter((m) => m.from === p.id).map((m) => ({ to: person(m.to)?.username, body: m.body, sentAt: m.createdAt })),
         updates: d.updates.filter((u) => u.authorId === p.id).map((u) => ({ body: u.body, link: u.link, postedAt: u.createdAt })),
+        spotlight: d.spotlight.filter((s) => s.a === p.id).map((s) => d.works.find((w) => w.id === s.b)?.title),
+        votes: d.votes.filter((v) => v.a === p.id).map((v) => ({ challenge: d.challenges.find((c) => c.id === v.challengeId)?.title, work: d.works.find((w) => w.id === v.b)?.title, votedAt: v.at })),
         daysVisited: d.visits[p.id] ?? [], arrivedFrom: d.arrivals[p.id] ?? null,
       }, null, 2);
     }),
@@ -355,7 +392,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         me: null,
         collections: d.collections.filter((c) => !mine.has(c.id)), items: d.items.filter((i) => !mine.has(i.collectionId)),
         comments: d.comments.filter((c) => !comments.has(c.id) && !(c.parentId && comments.has(c.parentId))),
-        likes: without(d.likes), members: d.members.filter((m) => m.a !== id), follows: without(d.follows), blocks: without(d.blocks), dismissed: without(d.dismissed),
+        likes: without(d.likes), votes: d.votes.filter((v) => v.a !== id), spotlight: d.spotlight.filter((s) => s.a !== id), members: d.members.filter((m) => m.a !== id), follows: without(d.follows), blocks: without(d.blocks), dismissed: without(d.dismissed),
         connections: d.connections.filter((c) => c.from !== id && c.to !== id),
         messages: d.messages.filter((m) => m.from !== id && m.to !== id),
         notifications: d.notifications.filter((n) => n.userId !== id && n.actorId !== id), updates: d.updates.filter((u) => u.authorId !== id),
@@ -521,10 +558,33 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const far = (c: Challenge) => Math.abs(age(c.endsAt));
       return all.sort((a, b) => Number(a.state === 'ended') - Number(b.state === 'ended') || far(a) - far(b));
     }),
-    challenge: read((id: string) => { const c = seenChallenge(id); return { ...toChallenge(c), works: entriesOf(c).map((w) => toWork(w)) }; }),
+    challenge: read((id: string) => { const c = seenChallenge(id); return { ...toChallenge(c), audience: audienceChoice(c), works: entriesOf(c).map((w) => toWork(w)) }; }),
     createChallenge: write((f, theatreId?: string) => { runs(theatreId ?? null); const id = uid(); d.challenges.push({ id, theatreId: theatreId ?? null, ...check(challengeFields, f) }); return id; }),
     updateChallenge: write((id: string, f) => { const c = seenChallenge(id); runs(c.theatreId); Object.assign(c, check(challengeFields, f)); }),
     deleteChallenge: write((id: string) => { runs(seenChallenge(id).theatreId); removeChallenges(new Set([id])); }),
+    castVote: write((id: string, workId: string | null) => {
+      const p = need(), c = seenChallenge(id);
+      if (votesClose(c) <= now()) throw new KalaError('not_allowed', 'Voting has closed.');
+      if (c.theatreId && !c.openToAll && !roleIn(c.theatreId)) throw new KalaError('not_allowed', 'Only members of its theatre vote here. Join first.');
+      const w = workId ? entriesOf(c).find((x) => x.id === workId) : null;
+      if (workId && !w) throw new KalaError('not_available', 'This work isn’t in the challenge any more.');
+      if (w?.ownerId === p.id) throw new KalaError('not_allowed', 'You can’t vote for your own work.');
+      d.votes = d.votes.filter((v) => !(v.a === p.id && v.challengeId === id));
+      if (w) d.votes.push({ a: p.id, b: w.id, challengeId: id, at: iso() });
+    }),
+    featureChallenge: write((id: string, on: boolean) => {
+      needAdmin();
+      const c = seenChallenge(id), t = d.theatres.find((x) => x.id === c.theatreId);
+      if (on && t && (t.visibility !== 'public' || t.hidden)) throw new KalaError('not_allowed', 'The challenge of the week has to be one that everyone can see.');
+      for (const x of d.challenges) x.featured = x === c ? on : !on && x.featured;
+    }),
+    setExample: write((id: string, workId: string | null) => {
+      const c = seenChallenge(id);
+      runs(c.theatreId);
+      if (workId && !entriesOf(c).some((w) => w.id === workId)) throw new KalaError('not_available', 'This work isn’t in the challenge any more.');
+      c.exampleId = workId;
+    }),
+    winners: read(() => winsOf()),
     theatres: read(() => d.theatres.filter(findable).map(toTheatre).sort((a, b) => Number(!!b.role) - Number(!!a.role) || b.memberCount - a.memberCount || a.name.localeCompare(b.name))),
     theatre: read((id: string) => {
       const t = seenTheatre(id);
@@ -658,7 +718,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         ...toArtist(p, myTaste()), isMe,
         followingCount: d.follows.filter((f) => f.a === p.id && canSee(f.b)).length, connectionCount: theirs.length,
         mutuals: isMe ? [] : theirs.filter((id) => mine.has(id)).map((id) => toProfile(person(id)!)),
-        theatres: d.theatres.filter((t) => roleIn(t.id, p.id) && !t.hidden && canWatch(t.id)).map((t) => ({ id: t.id, name: t.name })),
+        theatres: !isMe && !p.showTheatres ? [] : d.theatres.filter((t) => roleIn(t.id, p.id) && !t.hidden && canWatch(t.id)).sort((a, b) => Number(!!a.partOf) - Number(!!b.partOf) || a.name.localeCompare(b.name)).map((t) => ({ id: t.id, name: t.name, role: roleIn(t.id, p.id)! })),
+        spotlight: d.spotlight.filter((s) => s.a === p.id).flatMap((s) => works().filter((w) => w.id === s.b)).slice(0, 3).map((w) => toWork(w)), badges: badgesOf(p), wins: winsOf(p.id),
         works: d.works.filter((w) => w.ownerId === p.id && workVisible(w)).sort(by((w) => w.createdAt)).map((w) => toWork(w)),
         collections: d.collections.filter((c) => c.ownerId === p.id && (isMe || c.isPublic)).map((c) => toCollection(c)),
       };

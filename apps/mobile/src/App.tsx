@@ -67,7 +67,7 @@ function Main() {
         <Stack.Screen name="Start" component={Start} options={{ headerShown: false }} />
         <Stack.Screen name="SignIn" component={SignIn} /><Stack.Screen name="Work" component={Work} /><Stack.Screen name="Collection" component={Collection} />
         <Stack.Screen name="Challenges" component={Challenges} /><Stack.Screen name="Challenge" component={Challenge} /><Stack.Screen name="AllTheatres" component={Theatres} /><Stack.Screen name="Theatre" component={Theatre} />
-        <Stack.Screen name="Profile" component={Profile} /><Stack.Screen name="Watch" component={Watch} /><Stack.Screen name="Messages" component={Messages} /><Stack.Screen name="Conversation" component={Conversation} />
+        <Stack.Screen name="Profile" component={Profile} /><Stack.Screen name="Watch" component={Watch} options={{ headerShown: false }} /><Stack.Screen name="Messages" component={Messages} /><Stack.Screen name="Conversation" component={Conversation} />
         <Stack.Screen name="Connections" component={Connections} /><Stack.Screen name="Notifications" component={Notifications} /><Stack.Screen name="Settings" component={Settings} /><Stack.Screen name="Share" component={Share} />
         <Stack.Screen name="Legal" component={Legal} /><Stack.Screen name="Moderation" component={Moderation} />
       </Stack.Navigator>

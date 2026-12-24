@@ -1,9 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { AudioLines, Heart, Layers, Lock, Play, Star, TextQuote } from 'lucide-react';
-import type { ArtistCard, ChallengeCard, CollectionCard, InterpretationPair, VideoCard, WorkCard } from '@kala/types';
+import { AudioLines, Check, Heart, Layers, Lock, Palette, Pin, Play, Star, TextQuote, Timer, Trophy, Vote } from 'lucide-react';
+import type { ArtistCard, ChallengeCard, CollectionCard, InterpretationPair, VideoCard, Win, WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
-import { api, plural, timing, useAct, useGate } from '../lib/api';
+import { useQuery } from '@tanstack/react-query';
+import { api, plural, takes, timing, useAct, useGate, useSession } from '../lib/api';
 import { Avatar, Button, ButtonLink, Founding, IconButton } from './ui';
 import { CollectSheet, ConnectDialog } from './dialogs';
 
@@ -124,24 +125,93 @@ export function CollectionTile({ c, showOwner = true, position = 0 }: { c: Colle
   );
 }
 
-/** The current challenge, large. `inside` leaves out the name of the theatre it's in, and `stacked` is for narrow places. */
-export function ChallengePanel({ c, inside, stacked }: { c: ChallengeCard; inside?: boolean; stacked?: boolean }) {
+/** How much a challenge asks: its art forms, how long it takes, and what's enough. */
+export const Ways = ({ c, className = '' }: { c: ChallengeCard; className?: string }) => (
+  <span className={`flex flex-wrap items-center gap-x-4 gap-y-1 ${className}`}>
+    <span className="inline-flex items-center gap-1.5"><Palette size={17} className="shrink-0" />{c.disciplines.length ? c.disciplines.join(', ') : 'Any art form'}</span>
+    {c.minutes && <span className="inline-flex items-center gap-1.5"><Timer size={17} className="shrink-0" />{takes(c.minutes)}</span>}
+    {c.needs && <span className="inline-flex items-center gap-1.5"><Check size={17} className="shrink-0" />{c.needs}</span>}
+  </span>
+);
+
+/** Time left, kept up to date while it's on screen. */
+export function Countdown({ until, className = '' }: { until: string; className?: string }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 20_000); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Math.ceil((Date.parse(until) - now) / 60_000)), parts = [[Math.floor(left / 1440), 'day'], [Math.floor(left / 60) % 24, 'hour'], [left % 60, 'minute']] as const;
+  return (
+    <p role="timer" className={`flex gap-2 ${className}`}>{parts.map(([n, unit]) => (
+      <span key={unit} className="min-w-[4.6rem] rounded-xl bg-ink px-2 py-2.5 text-center text-canvas"><span className="block text-3xl leading-none font-semibold tabular-nums">{n}</span><span className="text-[15px]">{n === 1 ? unit : `${unit}s`}</span></span>))}
+      <span className="sr-only">left</span>
+    </p>
+  );
+}
+
+/** The current challenge, large. `inside` leaves out the name of the theatre it's in, `stacked` is for narrow places, and `week` counts down and shows an example. */
+export function ChallengePanel({ c, inside, stacked, week }: { c: ChallengeCard; inside?: boolean; stacked?: boolean; week?: boolean }) {
   return (
     <article className={`grid overflow-hidden rounded-2xl bg-terracotta text-ink ${stacked ? '' : 'md:grid-cols-[1.2fr_1fr]'}`}>
-      <div className="flex flex-col items-start p-6 sm:p-9">
-        <p className="font-medium">{c.theatre && !inside ? <><Link to={`/theatres/${c.theatre.id}`} className="underline underline-offset-4">{c.theatre.name}</Link> challenge</> : 'Challenge'}, {timing(c)}</p>
-        <h2 className="mt-2 text-[32px] leading-[1.05] font-semibold break-words sm:text-[44px]"><Link to={`/challenges/${c.id}`}>{c.title}</Link></h2>
+      <div className="flex min-w-0 flex-col items-start p-6 sm:p-9">
+        <p className="font-medium">{c.featured ? 'Challenge of the week' : 'Challenge'}{c.theatre && !inside && <> at <Link to={`/theatres/${c.theatre.id}`} className="underline underline-offset-4">{c.theatre.name}</Link></>}{!week && <>, {timing(c)}</>}</p>
+        <h2 className={`mt-2 leading-[1.05] font-semibold break-words ${week ? 'text-[38px] sm:text-[56px]' : 'text-[32px] sm:text-[44px]'}`}><Link to={`/challenges/${c.id}`}>{c.title}</Link></h2>
         {c.brief && <p className="mt-3 line-clamp-4 max-w-xl text-lg">{c.brief}</p>}
+        <Ways c={c} className="mt-4" />
+        {week && <Countdown until={c.endsAt} className="mt-6" />}
         <div className="mt-6 flex flex-wrap gap-2">
           {c.canEnter && <ButtonLink to={`/upload/challenge/${c.id}`} className="!bg-ink !text-canvas hover:!bg-black">{c.entered ? 'Add another' : 'Take part'}</ButtonLink>}
           <ButtonLink to={`/challenges/${c.id}`} look="quiet" className="!border-transparent">{c.entryCount ? `See ${plural(c.entryCount, 'answer')}` : 'Read more'}</ButtonLink>
         </div>
       </div>
-      {c.covers.length > 0 && <Link to={`/challenges/${c.id}`} tabIndex={-1} aria-hidden className={`grid h-48 auto-cols-fr grid-flow-col gap-1 ${stacked ? '' : 'md:h-full md:min-h-80'}`}>
+      {week && c.example ? <Link to={`/w/${c.example.id}`} className="relative block h-80 md:h-full md:min-h-96 [&>*:first-child]:absolute [&>*:first-child]:inset-0 [&>*:first-child]:size-full [&>*:first-child]:object-cover">
+        <Cover work={c.example} /><span className="absolute inset-x-3 bottom-3 rounded-xl bg-surface px-4 py-3"><span className="block text-[15px] text-muted">For example</span><span className="block font-semibold break-words">{c.example.title}, by {c.example.owner.displayName}</span></span>
+      </Link> : c.covers.length > 0 && <Link to={`/challenges/${c.id}`} tabIndex={-1} aria-hidden className={`grid h-48 auto-cols-fr grid-flow-col gap-1 ${stacked ? '' : 'md:h-full md:min-h-80'}`}>
         {c.covers.map((u, i) => <span key={i} className="relative block"><img src={u} alt="" className="absolute inset-0 size-full object-cover" /></span>)}
       </Link>}
     </article>
   );
+}
+
+/** A running challenge in a grid: what it asks before anything else. */
+export const ChallengeTile = ({ c }: { c: ChallengeCard }) => (
+  <article className="hang flex min-w-0 flex-col overflow-hidden rounded-2xl bg-surface">
+    {c.covers[0] && <img src={c.covers[0]} alt="" loading="lazy" className="h-40 w-full object-cover" />}
+    <div className="flex flex-1 flex-col p-5">
+      <p className="text-muted">{c.theatre ? `${c.theatre.name}, ` : ''}{timing(c)}</p>
+      <h3 className="mt-1 text-2xl leading-snug font-semibold break-words"><Link to={`/challenges/${c.id}`}>{c.title}</Link></h3>
+      <Ways c={c} className="mt-3 text-green" />
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-5"><ButtonLink to={`/challenges/${c.id}`} look="soft">{c.canEnter ? c.entered ? 'See the answers' : 'Take a look' : 'See who can take part'}</ButtonLink></div>
+    </div>
+  </article>
+);
+
+/** Works chosen in challenges that are over. */
+export const WinnerTile = ({ w: { work, challenge, picked, votes } }: { w: Win }) => (
+  <article className="min-w-0">
+    <Link to={`/w/${work.id}`} aria-label={`${work.title} by ${work.owner.displayName}`} className="hang block h-64 overflow-hidden rounded-[4px] [&>*]:h-full [&>*]:object-cover"><Cover work={work} /></Link>
+    <p className="mt-3 flex flex-wrap gap-1.5"><Chosen picked={picked} votes={votes} by={work.theatre?.name} /></p>
+    <h3 className="mt-1.5 truncate text-lg font-semibold"><Link to={`/w/${work.id}`}>{work.title}</Link></h3>
+    <p className="truncate text-muted"><Link to={`/u/${work.owner.username}`} className="hover:text-ink">{work.owner.displayName}</Link>, in <Link to={`/challenges/${challenge.id}`} className="underline underline-offset-2 hover:text-ink">{challenge.title}</Link></p>
+  </article>
+);
+export const Chosen = ({ picked, votes, by }: { picked: boolean; votes: number | null; by?: string }) => <>
+  {votes !== null && <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-sm font-medium text-marigold"><Trophy size={14} className="shrink-0" />Audience’s choice, {plural(votes, 'vote')}</span>}
+  {picked && <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-marigold px-2.5 py-0.5 text-sm font-medium"><Star size={14} className="shrink-0" /><span className="truncate">Picked by {by ?? 'KALA'}</span></span>}
+</>;
+
+/** Puts a work in the member's own spotlight, or takes it out. */
+export function PinButton({ work }: { work: WorkCard }) {
+  const { data: me } = useSession(), { act } = useAct(), gate = useGate();
+  const { data: pins } = useQuery({ queryKey: ['spotlight', me?.id], queryFn: () => api.mySpotlight(), enabled: !!me?.onboarded });
+  const on = !!pins?.includes(work.id);
+  return <IconButton label={on ? 'Take out of my spotlight' : 'Put in my spotlight'} aria-pressed={on} onClick={() => gate(() => act(() => api.setPinned(work.id, !on), on ? 'Out of your spotlight.' : 'In your spotlight, at the top of your profile.'))}><Pin size={20} className={on ? 'fill-marigold' : ''} /></IconButton>;
+}
+
+/** One vote for each challenge. Voting again elsewhere moves it. */
+export function VoteButton({ c, work, className = '' }: { c: Pick<ChallengeCard, 'id' | 'voting' | 'canEnter' | 'myVote'>; work: WorkCard; className?: string }) {
+  const { data: me } = useSession(), { act } = useAct(), gate = useGate(), mine = c.myVote === work.id;
+  if (!c.voting || !c.canEnter || work.ownerId === me?.id) return null;
+  const vote = () => gate(async () => { if (await act(async () => { await api.castVote(c.id, mine ? null : work.id); return true; }, mine ? 'Vote taken back.' : c.myVote ? 'Your vote moved here.' : 'Voted. You can change it until voting closes.') && !mine) track('challenge_vote', {}); });
+  return <Button look={mine ? 'primary' : 'quiet'} aria-pressed={mine} aria-label={mine ? `Take back your vote for ${work.title}` : `Vote for ${work.title}`} className={className} onClick={vote}><Vote size={18} />{mine ? 'Your vote' : 'Vote'}</Button>;
 }
 
 /** A work beside the one that answers it. */

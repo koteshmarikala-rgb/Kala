@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CONNECTION_REASONS, DISCIPLINES, REPORT_REASONS, THEATRE_KINDS, type Challenge, type Collection, type ConnectionReason, type Discipline, type Profile, type ReportReason, type ReportTarget, type Theatre, type TheatreKind, type WorkCard } from '@kala/types';
 import type { ChallengeFields, TheatreFields, WorkFields } from '@kala/schemas';
 import { track } from '@kala/analytics';
-import { api, flip, plural, useAct } from '../lib/app';
+import { api, flip, plural, TIMES, useAct } from '../lib/app';
 import { C } from '../theme';
 import { T } from './text';
 import { Button, Check, Chip, Chips, Field, IconButton, Input, Notice, Picture, Radio, Select, Sheet } from './ui';
@@ -95,14 +95,16 @@ function Day({ label, value, onChange }: { label: string; value: Date; onChange:
   );
 }
 export function ChallengeForm({ initial, theatre, submit, onSubmit }: { initial?: Challenge; theatre?: { name: string } | null; submit: string; onSubmit: (f: ChallengeFields) => Promise<unknown> }) {
-  const [f, setF] = useState({ title: initial?.title ?? '', brief: initial?.brief ?? '', disciplines: initial?.disciplines ?? [] as Discipline[], openToAll: initial?.openToAll ?? false, first: midnight(initial ? new Date(initial.startsAt) : new Date()), last: midnight(initial ? new Date(initial.endsAt) : new Date(), initial ? 0 : 6) });
+  const [f, setF] = useState({ title: initial?.title ?? '', brief: initial?.brief ?? '', disciplines: initial?.disciplines ?? [] as Discipline[], openToAll: initial?.openToAll ?? false, minutes: initial?.minutes ?? null, needs: initial?.needs ?? '', first: midnight(initial ? new Date(initial.startsAt) : new Date()), last: midnight(initial ? new Date(initial.endsAt) : new Date(), initial ? 0 : 6) });
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p })), [busy, setBusy] = useState(false);
-  const save = async () => { setBusy(true); await onSubmit({ title: f.title, brief: f.brief, disciplines: f.disciplines, openToAll: f.openToAll, startsAt: f.first.toISOString(), endsAt: endOf(f.last).toISOString() }); setBusy(false); };
+  const save = async () => { setBusy(true); await onSubmit({ title: f.title, brief: f.brief, disciplines: f.disciplines, openToAll: f.openToAll, minutes: f.minutes, needs: f.needs, startsAt: f.first.toISOString(), endsAt: endOf(f.last).toISOString() }); setBusy(false); };
   return <>
     <Field label="Name"><Input accessibilityLabel="Name" maxLength={80} placeholder="Hyderabad through your eyes" value={f.title} onChangeText={(title) => set({ title })} /></Field>
     <Field label="The prompt"><Input accessibilityLabel="The prompt" rows={4} maxLength={1000} value={f.brief} onChangeText={(brief) => set({ brief })} /></Field>
     <Day label="First day" value={f.first} onChange={(first) => set({ first, last: f.last < first ? first : f.last })} />
     <Day label="Last day" value={f.last} onChange={(last) => set({ last: last < f.first ? f.first : last })} />
+    <Field label="How long does it take? (optional)"><Select label="How long does it take?" value={f.minutes ? String(f.minutes) : ''} options={[['', 'Don’t say'], ...TIMES.map(([m, label]) => [String(m), label] as const)]} onChange={(m) => set({ minutes: m ? Number(m) : null })} /></Field>
+    <Field label="What’s enough? (optional)" hint="The less people need, the easier it is to join in."><Input accessibilityLabel="What’s enough?" maxLength={80} placeholder="A phone camera is enough" value={f.needs} onChangeText={(needs) => set({ needs })} /></Field>
     {theatre && <Check on={f.openToAll} onChange={(openToAll) => set({ openToAll })}>{`Let people outside ${theatre.name} take part, if they can see the theatre`}</Check>}
     <Field label="Art forms, or none to welcome all"><Chips>{DISCIPLINES.map((d) => <Chip key={d} label={d} on={f.disciplines.includes(d)} onPress={() => set({ disciplines: flip(f.disciplines, d) })} />)}</Chips></Field>
     <Button wide busy={busy} label={submit} onPress={save} />
@@ -131,10 +133,16 @@ export const toFields = ({ body, ...d }: WorkDraft, written: boolean): WorkField
 type Inputs = { draft: WorkDraft; set: (p: Partial<WorkDraft>) => void };
 export const WordsInput = ({ draft, set }: Inputs) => <Field label="Your words"><Input accessibilityLabel="Your words" rows={10} maxLength={10000} placeholder="A poem, a story, a scene, a few lines" value={draft.body} onChangeText={(body) => set({ body })} style={{ fontSize: 19 }} /></Field>;
 /** `only` limits the art forms, for a challenge that asks for certain ones. */
-export const WorkInputs = ({ draft, set, only }: Inputs & { only?: Discipline[] }) => <>
-  <Field label="Title"><Input accessibilityLabel="Title" maxLength={120} value={draft.title} onChangeText={(title) => set({ title })} /></Field>
-  <Field label="The story behind it (optional)"><Input accessibilityLabel="The story behind it" rows={3} maxLength={2000} value={draft.description} onChangeText={(description) => set({ description })} /></Field>
-  <Field label="Art form"><Select label="Art form" value={draft.discipline} options={(only ?? DISCIPLINES).map((d) => [d, d] as const)} onChange={(discipline) => set({ discipline })} /></Field>
-  <Field label="Tags" hint="Separate with commas, up to 10. Tags are how people with the same taste find you."><Input accessibilityLabel="Tags" autoCapitalize="none" value={draft.tags} onChangeText={(tags) => set({ tags })} placeholder="monsoon, street photography" /></Field>
-  <Check on={draft.noAiTraining} onChange={(noAiTraining) => set({ noAiTraining })}>Mark this work “No AI training”</Check>
-</>;
+/** Only a title and an art form are asked for. The rest waits behind one button. */
+export function WorkInputs({ draft, set, only }: Inputs & { only?: Discipline[] }) {
+  const [more, setMore] = useState(!!(draft.description || draft.tags));
+  return <>
+    <Field label="Title"><Input accessibilityLabel="Title" maxLength={120} value={draft.title} onChangeText={(title) => set({ title })} /></Field>
+    <Field label="Art form"><Select label="Art form" value={draft.discipline} options={(only ?? DISCIPLINES).map((d) => [d, d] as const)} onChange={(discipline) => set({ discipline })} /></Field>
+    {more ? <>
+      <Field label="The story behind it"><Input accessibilityLabel="The story behind it" rows={3} maxLength={2000} value={draft.description} onChangeText={(description) => set({ description })} /></Field>
+      <Field label="Tags" hint="Separate with commas, up to 10. Tags are how people with the same taste find you."><Input accessibilityLabel="Tags" autoCapitalize="none" value={draft.tags} onChangeText={(tags) => set({ tags })} placeholder="monsoon, street photography" /></Field>
+      <Check on={draft.noAiTraining} onChange={(noAiTraining) => set({ noAiTraining })}>Mark this work “No AI training”</Check>
+    </> : <Button look="quiet" wide icon={Plus} label="Add a story or tags" onPress={() => setMore(true)} />}
+  </>;
+}

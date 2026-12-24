@@ -1,43 +1,42 @@
 import { useState } from 'react';
-import { View } from 'react-native';
-import { Brush, Flag, Layers, Lock, Pencil, Share2, Trash2 } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
+import { Ellipsis, Flag, Lock, Pencil, Pin, Send, Trash2 } from 'lucide-react-native';
 import type { CommentView, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useGate, useScreenQuery, useSession, useShare } from '../lib/app';
 import { useNav, type Props } from '../lib/nav';
-import { C, hang } from '../theme';
-import { Banner, CollectionList, Cover, LikeButton, Picked, Wall, WorkLink } from '../components/cards';
+import { C } from '../theme';
+import { Actions, CollectionList, Cover, Picked, VoteButton, Wall, WorkLink } from '../components/cards';
 import { CollectSheet, ReportSheet, toFields, WordsInput, WorkInputs, type WorkDraft } from '../components/dialogs';
 import { Sound, Video } from '../components/players';
 import { Go, Heading, T } from '../components/text';
-import { Avatar, Button, Check, Confirm, Founding, IconButton, Input, Load, Notice, Page, Picture, Row, Section, Sheet } from '../components/ui';
+import { Avatar, Button, Check, Confirm, IconButton, Input, Load, Menu, Notice, Page, Picture, Row, Section, Sheet } from '../components/ui';
 
 export function Work({ route: { params } }: Props<'Work'>) {
   const { data: me } = useSession(), q = useScreenQuery({ queryKey: ['work', params.id, me?.id], queryFn: () => api.work(params.id) });
-  return <Page><Load q={q}>{(w) => <Detail w={w} fresh={params.collect} />}</Load></Page>;
+  return <Page><Load q={q}>{(w) => <Detail w={w} fresh={params.collect} comment={params.comment} />}</Load></Page>;
 }
 
-function Detail({ w, fresh }: { w: WorkDetail; fresh?: boolean }) {
+function Detail({ w, fresh, comment }: { w: WorkDetail; fresh?: boolean; comment?: boolean }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), nav = useNav(), share = useShare();
-  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | null>(fresh ? 'collect' : null);
-  const close = () => setOpen(null), mine = w.ownerId === me?.id, owner = () => nav.push('Profile', { username: w.owner.username });
-  const interpret = () => gate(() => nav.push('Share', { interpret: w.id }));
+  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'menu' | null>(fresh ? 'collect' : null);
+  const close = () => setOpen(null), mine = w.ownerId === me?.id, wide = { marginHorizontal: -16 };
+  const { data: pins } = useScreenQuery({ queryKey: ['spotlight', me?.id], queryFn: () => api.mySpotlight(), enabled: !!me?.onboarded }), pinned = !!pins?.includes(w.id);
+  const { data: challenge } = useScreenQuery({ queryKey: ['challenge', w.challenge?.id, me?.id], queryFn: () => api.challenge(w.challenge!.id), enabled: !!w.challenge && !mine });
   return (
     <>
       {w.hidden && <Notice>Moderators have hidden this work. Only its artist and KALA moderators can see it.</Notice>}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -8, marginBottom: 12 }}>
+        <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username: w.owner.username })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar person={w.owner} size={46} /><View style={{ flex: 1 }}><T size={17} w={600} numberOfLines={1}>{w.owner.displayName}</T><T size={15} color={C.muted}>{ago(w.createdAt)}</T></View></Pressable>
+        <IconButton label="More about this work" icon={Ellipsis} onPress={() => setOpen('menu')} />
+      </View>
       {w.mediaKind === 'video' ? <Video uri={w.mediaUrl!} poster={w.thumbUrl} width={w.width} height={w.height} title={w.title} onPlay={() => track('video_play', { discipline: w.discipline })} />
-        : w.mediaKind === 'image' ? <Picture uri={w.mediaUrl!} label={w.title} fit="contain" style={{ width: '100%', aspectRatio: Math.max(0.5, w.width / w.height || 1), borderRadius: 4 }} />
-          : w.mediaKind === 'text' ? <View style={[hang, { backgroundColor: C.surface, borderRadius: 4, paddingHorizontal: 24, paddingVertical: 36 }]}><T selectable size={19} style={{ lineHeight: 31 }}>{w.body}</T></View>
-            : <View style={[hang, { borderRadius: 4, overflow: 'hidden', backgroundColor: C.surface }]}><View style={{ aspectRatio: 1.3 }}><Cover work={w} /></View><Sound uri={w.mediaUrl!} title={w.title} /></View>}
-      <Heading size={32} style={{ marginTop: 22 }}>{w.title}</Heading>
-      <Row style={{ marginTop: 14, gap: 12 }}><Avatar person={w.owner} size={46} /><View style={{ flexShrink: 1 }}><T accessibilityRole="link" w={600} onPress={owner}>{w.owner.displayName}</T>{!!w.owner.city && <T color={C.muted}>{w.owner.city}</T>}</View>{w.owner.isFounding && <Founding />}</Row>
-      <Row style={{ marginVertical: 18, gap: 6 }}>
-        <Button icon={Layers} label={w.collected ? 'Collected' : 'Collect'} onPress={() => gate(() => setOpen('collect'))} />
-        {!mine && <Button look="soft" icon={Brush} label="Interpret" onPress={interpret} />}
-        <LikeButton work={w} />
-        {!w.hidden && <IconButton label="Share work" icon={Share2} onPress={() => share('work', `/w/${w.id}`, w.title)} />}
-        {mine ? <><IconButton label="Edit work" icon={Pencil} onPress={() => setOpen('edit')} /><IconButton label="Delete work" icon={Trash2} onPress={() => setOpen('delete')} /></> : <IconButton label="Report work" icon={Flag} onPress={() => gate(() => setOpen('report'))} />}
-      </Row>
+        : w.mediaKind === 'image' ? <Picture uri={w.mediaUrl!} label={w.title} fit="contain" style={{ ...wide, aspectRatio: Math.max(0.5, w.width / w.height || 1) }} />
+          : w.mediaKind === 'text' ? <View style={{ ...wide, backgroundColor: '#fdf1d3', paddingHorizontal: 28, paddingVertical: 36 }}><T selectable size={20} style={{ lineHeight: 32 }}>{w.body}</T></View>
+            : <View style={{ ...wide, backgroundColor: C.surface }}><View style={{ aspectRatio: 1.3 }}><Cover work={w} /></View><Sound uri={w.mediaUrl!} title={w.title} /></View>}
+      <View style={{ marginTop: 8 }}><Actions work={w} last={w.hidden ? undefined : { icon: Send, label: 'Share', onPress: () => share('work', `/w/${w.id}`, w.title) }} /></View>
+      <Heading size={26} style={{ marginTop: 10, marginBottom: 8 }}>{w.title}</Heading>
+      {challenge?.voting && challenge.canEnter && <View style={{ borderRadius: 14, backgroundColor: C.greenSoft, padding: 14, gap: 10, marginBottom: 14 }}><T>{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</T><VoteButton c={challenge} work={w} /></View>}
       {w.original && <View style={{ marginBottom: 18 }}><WorkLink work={w.original} over="Interprets" under={w.original.owner.displayName} /></View>}
       {w.picked && <View style={{ marginBottom: 8 }}><Picked work={w} /></View>}
       {(w.theatre || w.membersOnly) && <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>{w.membersOnly && <View style={{ marginTop: 4 }}><Lock size={15} color={C.ink} /></View>}<T style={{ flex: 1 }}>{w.theatre ? <>{w.membersOnly ? 'Only for members of ' : 'On stage at '}<Go onPress={() => nav.push('Theatre', { id: w.theatre!.id })}>{w.theatre.name}</Go></> : 'Its theatre has closed, so only you can see this'}</T></View>}
@@ -45,13 +44,16 @@ function Detail({ w, fresh }: { w: WorkDetail; fresh?: boolean }) {
       {!!w.description && <T size={17} selectable>{w.description}</T>}
       <T color={C.muted} style={{ marginTop: 12 }}>{w.discipline}, shared {ago(w.createdAt)}{w.noAiTraining && '. No AI training.'}</T>
       {w.tags.length > 0 && <Row style={{ columnGap: 16, rowGap: 0 }}>{w.tags.map((t) => <T key={t} accessibilityRole="link" color={C.green} onPress={() => (me?.onboarded ? nav.navigate('Start', { screen: 'Discover', params: { tab: 'works', q: `#${t}` } }) : nav.navigate('SignIn'))} style={{ paddingVertical: 8 }}>#{t}</T>)}</Row>}
-      <Comments w={w} />
+      <Comments w={w} now={comment} />
       <View style={{ marginTop: 40 }}>
-        {w.interpretations.length > 0 ? <Section title={plural(w.interpretations.length, 'interpretation')} show={1}><Wall works={w.interpretations} below={mine ? (x) => <T accessibilityRole="button" size={15} color={C.muted} onPress={() => act(() => api.unlinkInterpretation(x.id), 'It’s no longer linked to your work.')} style={{ paddingVertical: 8, textDecorationLine: 'underline' }}>Unlink from my work</T> : undefined} /></Section>
-          : !mine && !w.hidden && <Banner text="Does this make you want to make something? Answer it with a picture, a sound or a few lines, and the two stay linked." action="Interpret this" onPress={interpret} />}
+        {w.interpretations.length > 0 && <Section title={plural(w.interpretations.length, 'interpretation')} show={1}><Wall works={w.interpretations} below={mine ? (x) => <T accessibilityRole="button" size={15} color={C.muted} onPress={() => act(() => api.unlinkInterpretation(x.id), 'It’s no longer linked to your work.')} style={{ paddingVertical: 8, textDecorationLine: 'underline' }}>Unlink from my work</T> : undefined} /></Section>}
         <Section title="Collected in" show={w.inCollections.length}><CollectionList cs={w.inCollections} /></Section>
         <Section title={`More from ${w.owner.displayName}`} show={w.moreByOwner.length}><Wall works={w.moreByOwner} /></Section>
       </View>
+      {open === 'menu' && <Menu title={w.title} onClose={close} items={[
+        ...(!w.hidden ? [{ label: pinned ? 'Take out of my spotlight' : 'Put in my spotlight', icon: Pin, onPress: () => gate(() => act(() => api.setPinned(w.id, !pinned), pinned ? 'Out of your spotlight.' : 'In your spotlight, on your profile.')) }] : []),
+        ...(mine ? [{ label: 'Edit work', icon: Pencil, onPress: () => setOpen('edit') }, { label: 'Delete work', icon: Trash2, danger: true, onPress: () => setOpen('delete') }] : [{ label: 'Report work', icon: Flag, onPress: () => gate(() => setOpen('report')) }]),
+      ]} />}
       {open === 'collect' && <CollectSheet work={w} onClose={close} />}
       {open === 'report' && <ReportSheet type="work" id={w.id} what="this work" onClose={close} />}
       {open === 'edit' && <EditWork w={w} onClose={close} />}
@@ -81,7 +83,7 @@ function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
   );
 }
 
-function CommentBox({ workId, parentId, onDone }: { workId: string; parentId?: string; onDone?: () => void }) {
+function CommentBox({ workId, parentId, now, onDone }: { now?: boolean; workId: string; parentId?: string; onDone?: () => void }) {
   const [body, setBody] = useState(''), [busy, setBusy] = useState(false), { act } = useAct(), gate = useGate();
   const send = () => gate(async () => {
     setBusy(true);
@@ -91,14 +93,14 @@ function CommentBox({ workId, parentId, onDone }: { workId: string; parentId?: s
   });
   return (
     <View style={{ marginVertical: 12, gap: 8 }}>
-      <Input accessibilityLabel={parentId ? 'Write a reply' : 'Write a comment'} rows={2} maxLength={1000} autoFocus={!!parentId} placeholder={parentId ? 'Write a reply' : 'What do you see in it?'} value={body} onChangeText={setBody} />
+      <Input accessibilityLabel={parentId ? 'Write a reply' : 'Write a comment'} rows={2} maxLength={1000} autoFocus={!!parentId || now} placeholder={parentId ? 'Write a reply' : 'What do you see in it?'} value={body} onChangeText={setBody} />
       {(!!body || parentId) && <Row style={{ justifyContent: 'flex-end' }}>{onDone && <Button look="bare" label="Cancel" onPress={onDone} />}<Button busy={busy} disabled={!body.trim()} label={parentId ? 'Reply' : 'Comment'} onPress={send} /></Row>}
     </View>
   );
 }
-const Comments = ({ w }: { w: WorkDetail }) => (
+const Comments = ({ w, now }: { w: WorkDetail; now?: boolean }) => (
   <View style={{ marginTop: 28, borderTopWidth: 1, borderColor: C.line, paddingTop: 22 }}>
-    <Heading size={21}>{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</Heading><CommentBox workId={w.id} />
+    <Heading size={21}>{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</Heading><CommentBox workId={w.id} now={now} />
     {!w.commentCount && <T color={C.muted}>No comments yet, be the first.</T>}{w.comments.map((c) => <One key={c.id} c={c} w={w} />)}
   </View>
 );

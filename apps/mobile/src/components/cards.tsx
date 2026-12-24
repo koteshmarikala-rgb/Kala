@@ -1,14 +1,14 @@
 import { Children, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
-import { AudioLines, Bookmark, Brush, Heart, Layers, Lock, MessageCircle, Play, Star, TextQuote } from 'lucide-react-native';
-import { THEATRE_KINDS, type ArtistCard, type ChallengeCard, type CollectionCard, type InterpretationPair, type Theatre, type TheatreCard, type VideoCard, type WorkCard } from '@kala/types';
+import { AudioLines, Bookmark, Brush, Check, Heart, Layers, Lock, MessageCircle, Palette, Play, Star, TextQuote, Timer, Trophy, Vote } from 'lucide-react-native';
+import { THEATRE_KINDS, type ArtistCard, type ChallengeCard, type CollectionCard, type Theatre, type TheatreCard, type VideoCard, type Win, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
-import { ago, api, plural, timing, useAct, useGate, useSession } from '../lib/app';
+import { ago, api, plural, takes, timing, useAct, useGate, useSession } from '../lib/app';
 import { useNav } from '../lib/nav';
 import { C, hang } from '../theme';
 import { Go, Heading, T } from './text';
-import { Avatar, Button, Founding, Picture, Pill, Row, type Icon } from './ui';
-import { CollectSheet, ConnectSheet } from './dialogs';
+import { Avatar, Button, Picture, Pill, type Icon } from './ui';
+import { CollectSheet } from './dialogs';
 
 /** Very tall or wide pictures are cropped on walls, so that one work can't push the rest away. */
 const ratio = (w: WorkCard) => (w.thumbUrl && w.width && w.height ? Math.min(2, Math.max(0.5, w.width / w.height)) : 1);
@@ -22,15 +22,6 @@ export function Cover({ work, mini }: { work: WorkCard; mini?: boolean }) {
   return <View style={[fill, { backgroundColor: C.green, padding: 14, justifyContent: 'space-between' }]}><AudioLines size={28} color="#fff" /><T size={18} w={600} color="#fff" numberOfLines={3}>{work.title}</T></View>;
 }
 
-export function LikeButton({ work }: { work: WorkCard }) {
-  const { act } = useAct(), gate = useGate();
-  const toggle = () => gate(() => { if (!work.liked) track('like', {}); act(() => api.setLiked(work.id, !work.liked)); });
-  return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: work.liked }} accessibilityLabel={`${work.liked ? 'Unlike' : 'Like'} ${work.title}, ${plural(work.likeCount, 'like')}`} onPress={toggle} style={s.like}>
-      <Heart size={20} color={work.liked ? C.terracotta : C.ink} fill={work.liked ? C.terracotta : 'none'} />{work.likeCount > 0 && <T size={15}>{work.likeCount}</T>}
-    </Pressable>
-  );
-}
 export const Picked = ({ work }: { work: WorkCard }) => <Pill icon={Star}>{`Picked by ${work.theatre?.name ?? 'KALA'}`}</Pill>;
 
 /** A picture on a wall, with only its name. Tapping it opens everything else. `height` is for works in a row. */
@@ -144,23 +135,14 @@ export function FollowButton({ person, source, look = 'soft', wide }: { wide?: b
 }
 
 function ArtistTile({ person: p, position, onboarding }: { person: ArtistCard; position: number; onboarding?: boolean }) {
-  const { act } = useAct(), gate = useGate(), nav = useNav();
-  const [connecting, setConnecting] = useState(false);
-  const covers = p.recentWorks.filter((w) => w.thumbUrl).slice(0, 3);
-  const open = () => { track('recommendation_click', { kind: 'artist', position }); nav.push('Profile', { username: p.username }); };
+  const nav = useNav(), open = () => { track('recommendation_click', { kind: 'artist', position }); nav.push('Profile', { username: p.username }); }, covers = p.recentWorks.filter((w) => w.thumbUrl).slice(0, 3);
   return (
-    <View style={[s.card, hang]}>
-      <Pressable accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={open} style={{ height: 150, flexDirection: 'row', gap: 2, backgroundColor: C.greenSoft }}>{covers.map((w, i) => <Picture key={w.id} uri={w.thumbUrl!} style={{ flex: i ? 1 : 1.4, height: 150 }} />)}</Pressable>
-      <View style={{ padding: 18, gap: 10 }}>
-        <Pressable accessibilityRole="link" onPress={open} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar person={p} size={46} /><View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={1}>{p.displayName}</T><T color={C.muted} numberOfLines={1}>{[p.disciplines[0], p.city].filter(Boolean).join(', ')}</T></View></Pressable>
-        {p.isFounding && <Founding />}
-        {p.reasons[0] ? <T color={C.green}>{p.reasons[0]}</T> : !!p.bio && <T color={C.muted} numberOfLines={2}>{p.bio}</T>}
-        <Row><FollowButton person={p} source={onboarding ? 'onboarding' : 'discover'} />
-          {p.connection === 'none' ? <Button look="bare" label="Connect" onPress={() => gate(() => setConnecting(true))} /> : p.connection === 'incoming' ? <Button look="bare" label="Answer request" onPress={() => nav.navigate('Connections')} /> : <T color={C.muted} style={{ paddingHorizontal: 12 }}>{p.connection === 'connected' ? 'Connected' : 'Request sent'}</T>}
-        </Row>
-        {p.reasons.length > 0 && !onboarding && <T accessibilityRole="button" size={15} color={C.muted} onPress={() => act(() => api.notInterested(p.id), `You’ll see less like ${p.displayName}.`)} style={{ textDecorationLine: 'underline', paddingVertical: 8 }}>Not interested</T>}
+    <View style={{ gap: 12, paddingBottom: 18, borderBottomWidth: 1, borderColor: C.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Pressable accessibilityRole="link" onPress={open} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar person={p} size={58} /><View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={1}>{p.displayName}</T><T size={15} color={p.reasons[0] ? C.green : C.muted} numberOfLines={2}>{p.reasons[0] ?? [p.disciplines[0], p.city].filter(Boolean).join(', ')}</T></View></Pressable>
+        <FollowButton person={p} source={onboarding ? 'onboarding' : 'discover'} look="primary" />
       </View>
-      {connecting && <ConnectSheet person={p} source="discover" onClose={() => setConnecting(false)} />}
+      {covers.length > 0 && <Pressable accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={open} style={{ flexDirection: 'row', gap: 4, height: 116, borderRadius: 12, overflow: 'hidden' }}>{covers.map((w) => <Picture key={w.id} uri={w.thumbUrl!} style={{ flex: 1, height: 116 }} />)}</Pressable>}
     </View>
   );
 }
@@ -189,7 +171,7 @@ export function ChallengePanel({ c, inside }: { c: ChallengeCard; inside?: boole
     <View style={[s.card, { backgroundColor: '#fbe3da' }]}>
       {c.covers.length > 0 && <Pressable accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={open} style={{ height: 150, flexDirection: 'row', gap: 3 }}>{c.covers.slice(0, 2).map((u, i) => <Picture key={i} uri={u} style={{ flex: 1, height: 150 }} />)}</Pressable>}
       <View style={{ padding: 18, gap: 4 }}>
-        <T w={500} color="#9c3c1e" numberOfLines={1}>{c.theatre && !inside ? `${c.theatre.name} challenge` : 'Challenge'}, {timing(c)}</T>
+        <T w={500} color="#9c3c1e" numberOfLines={1}>{c.theatre && !inside ? `${c.theatre.name} challenge` : c.featured ? 'Challenge of the week' : 'Challenge'}, {timing(c)}</T>
         <Heading size={24} onPress={open}>{c.title}</Heading>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
           {c.canEnter && <Button look="ink" label={c.entered ? 'Add another' : 'Take part'} onPress={() => gate(() => nav.push('Share', { challenge: c.id }))} style={{ flex: 1 }} />}
@@ -199,6 +181,21 @@ export function ChallengePanel({ c, inside }: { c: ChallengeCard; inside?: boole
     </View>
   );
 }
+/** How much a challenge asks: its art forms, how long it takes, and what's enough. */
+export const Ways = ({ c }: { c: ChallengeCard }) => (
+  <View style={{ gap: 6 }}>{([[Palette, c.disciplines.length ? c.disciplines.join(', ') : 'Any art form'], [Timer, c.minutes ? takes(c.minutes) : ''], [Check, c.needs]] as const).filter(([, words]) => words).map(([I, words]) => <View key={words} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><I size={18} color="#9c3c1e" /><T style={{ flex: 1 }}>{words}</T></View>)}</View>
+);
+/** One vote for each challenge. Voting again elsewhere moves it. */
+export function VoteButton({ c, work, style }: { c: Pick<ChallengeCard, 'id' | 'voting' | 'canEnter' | 'myVote'>; work: WorkCard; style?: StyleProp<ViewStyle> }) {
+  const { data: me } = useSession(), { act } = useAct(), gate = useGate(), mine = c.myVote === work.id;
+  if (!c.voting || !c.canEnter || work.ownerId === me?.id) return null;
+  const vote = () => gate(async () => { if (await act(async () => { await api.castVote(c.id, mine ? null : work.id); return true; }, mine ? 'Vote taken back.' : c.myVote ? 'Your vote moved here.' : 'Voted. You can change it until voting closes.') && !mine) track('challenge_vote', {}); });
+  return <Button look={mine ? 'primary' : 'quiet'} icon={Vote} label={mine ? 'Your vote' : 'Vote'} accessibilityLabel={mine ? `Take back your vote for ${work.title}` : `Vote for ${work.title}`} onPress={vote} style={style} />;
+}
+export const Chosen = ({ picked, votes, by }: { picked: boolean; votes: number | null; by?: string }) => <View style={{ gap: 5, marginTop: 5 }}>{votes !== null && <Pill icon={Trophy} bg={C.ink} color={C.marigold}>{`Audience’s choice, ${plural(votes, 'vote')}`}</Pill>}{picked && <Pill icon={Star}>{`Picked by ${by ?? 'KALA'}`}</Pill>}</View>;
+/** Works chosen in challenges that are over. */
+export const WinnerTile = ({ w }: { w: Win }) => <View><WorkTile work={{ ...w.work, picked: false }} height={210} /><Chosen picked={w.picked} votes={w.votes} by={w.work.theatre?.name} /><T size={14} color={C.muted} numberOfLines={1} style={{ marginTop: 4 }}>In {w.challenge.title}</T></View>;
+
 export function ChallengeRows({ cs, inside }: { cs: ChallengeCard[]; inside?: boolean }) {
   const nav = useNav();
   return <View style={{ borderTopWidth: 1, borderColor: C.line }}>{cs.map((c) => (
@@ -206,19 +203,6 @@ export function ChallengeRows({ cs, inside }: { cs: ChallengeCard[]; inside?: bo
       <View style={{ flex: 1 }}><T size={19} w={600}>{c.title}</T><T color={C.muted}>{timing(c)}{c.theatre && !inside ? `, ${c.theatre.name}` : ''}{c.state === 'ended' ? `, ${plural(c.entryCount, 'entry', 'entries')}` : ''}</T></View>
       {c.covers[0] && <Picture uri={c.covers[0]} style={{ width: 62, height: 62, borderRadius: 4 }} />}
     </Pressable>))}</View>;
-}
-
-/** A work beside the one that answers it. */
-export function PairTile({ pair: { original, answer } }: { pair: InterpretationPair }) {
-  const nav = useNav();
-  const half = (w: WorkCard) => <Pressable accessibilityRole="link" accessibilityLabel={w.title} onPress={() => nav.push('Work', { id: w.id })} style={{ flex: 1, height: 220 }}><Cover work={w} /></Pressable>;
-  return (
-    <View>
-      <View style={[s.frame, hang, { flexDirection: 'row', gap: 4 }]}>{half(original)}{half(answer)}</View>
-      <T size={18} w={600} style={{ marginTop: 10 }}>{original.discipline === answer.discipline ? original.discipline : `${original.discipline}, answered with ${answer.discipline.toLowerCase()}`}</T>
-      <T color={C.muted}><T onPress={() => nav.push('Profile', { username: answer.owner.username })}>{answer.owner.displayName}</T> interpreted “{original.title}” by {original.owner.displayName}</T>
-    </View>
-  );
 }
 
 /** Opens the video on the big screen in Watch. */
@@ -234,17 +218,6 @@ export function VideoTile({ v }: { v: VideoCard }) {
 }
 
 export const place = (t: Theatre) => [THEATRE_KINDS[t.kind], t.city].filter(Boolean).join(', ');
-/** `ring` outlines it, for dark backgrounds. */
-export function TheatreTile({ t, ring }: { t: TheatreCard; ring?: boolean }) {
-  const nav = useNav();
-  return (
-    <Pressable accessibilityRole="link" onPress={() => nav.push('Theatre', { id: t.id })} style={[s.card, hang, { backgroundColor: C.ink }, ring && { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }]}>
-      {t.covers.length > 0 && <View style={{ flexDirection: 'row', gap: 2, height: 130 }}>{t.covers.map((u, i) => <Picture key={i} uri={u} style={{ flex: 1, height: 130 }} />)}</View>}
-      <View style={{ padding: 18 }}><T size={20} w={600} color="#fff">{t.name}</T><T color="rgba(255,255,255,0.75)">{t.partOf ? `Club in ${t.partOf.name}` : place(t)}</T>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>{t.visibility === 'members' && <Lock size={14} color={C.marigold} />}<T color={C.marigold}>{t.role === 'director' ? 'You’re a director' : t.role ? 'You’re a member' : plural(t.memberCount, 'member')}</T></View></View>
-    </Pressable>
-  );
-}
 /** A small card that links to a work. */
 export const WorkLink = ({ work, over, under }: { work: WorkCard; over?: string; under: string }) => {
   const nav = useNav();
@@ -266,6 +239,5 @@ const s = StyleSheet.create({
   frame: { borderRadius: 4, overflow: 'hidden', backgroundColor: C.surface },
   card: { borderRadius: 16, overflow: 'hidden', backgroundColor: C.surface },
   kind: { position: 'absolute', right: 8, bottom: 8, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(32,32,31,0.8)' },
-  like: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, minWidth: 44, paddingHorizontal: 8 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, backgroundColor: C.greenSoft, padding: 12 },
 });

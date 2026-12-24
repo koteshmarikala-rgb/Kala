@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useQuery } from '@tanstack/react-query';
-import { DISCIPLINES, INTERESTS, NOTIFICATION_KINDS, REPORT_REASONS, type NotificationKind, type Profile, type Severity } from '@kala/types';
+import { DISCIPLINES, INTERESTS, NOTIFICATION_KINDS, REPORT_REASONS, STAGE_ROLES, type NotificationKind, type Profile, type Severity, type StageRole } from '@kala/types';
 import { LEGAL_TEXT } from '@kala/business-logic';
 import { ago, api, demo, flip, useAct, useScreenQuery, useSession } from '../lib/app';
 import { chooseAvatar } from '../lib/media';
@@ -20,7 +20,7 @@ export function Settings() {
 }
 function Form({ me }: { me: Profile }) {
   const { act, say } = useAct(), nav = useNav();
-  const [f, setF] = useState({ displayName: me.displayName, bio: me.bio, city: me.city, showCity: me.showCity, link: me.link, disciplines: me.disciplines, interests: me.interests }), set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
+  const [f, setF] = useState({ displayName: me.displayName, bio: me.bio, city: me.city, showCity: me.showCity, link: me.link, disciplines: me.disciplines, interests: me.interests, stageRoles: me.stageRoles, showTheatres: me.showTheatres }), set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const [copy, setCopy] = useState(''), [deleting, setDeleting] = useState(false), [busy, setBusy] = useState(false);
   const { data: blocked } = useScreenQuery({ queryKey: ['blocked', me.id], queryFn: () => api.blocked() });
   const photo = () => act(async () => { const p = await chooseAvatar(); if (p) { await api.setAvatar(p); say('Photo updated.'); } });
@@ -30,12 +30,14 @@ function Form({ me }: { me: Profile }) {
       <Row style={{ gap: 14, marginBottom: 22 }}><Avatar person={me} size={80} /><Button look="quiet" label="Change photo" onPress={photo} />{me.avatarUrl && <Button look="bare" label="Remove" onPress={() => act(() => api.setAvatar(null), 'Photo removed.')} />}</Row>
       <View style={{ gap: 18 }}>
         <Field label="Name"><Input accessibilityLabel="Name" maxLength={60} value={f.displayName} onChangeText={(displayName) => set({ displayName })} /></Field>
-        <Field label="About you"><Input accessibilityLabel="About you" rows={3} maxLength={300} value={f.bio} onChangeText={(bio) => set({ bio })} /></Field>
+        <Field label="One line about you"><Input accessibilityLabel="One line about you" rows={2} maxLength={300} value={f.bio} onChangeText={(bio) => set({ bio })} /></Field>
         <Field label="Website or social link"><Input accessibilityLabel="Website or social link" keyboardType="url" autoCapitalize="none" autoCorrect={false} placeholder="https://" value={f.link} onChangeText={(link) => set({ link })} /></Field>
         <Field label="City"><Input accessibilityLabel="City" maxLength={60} value={f.city} onChangeText={(city) => set({ city })} /></Field>
         <Check on={f.showCity} onChange={(showCity) => set({ showCity })}>Show my city on my profile and use it to suggest people nearby</Check>
+        <Check on={f.showTheatres} onChange={(showTheatres) => set({ showTheatres })}>Show my theatres and clubs on my profile. Members-only ones are shown only to their members.</Check>
+        <Field label="My roles, one or both"><Chips>{(Object.keys(STAGE_ROLES) as StageRole[]).map((r) => <Chip key={r} label={STAGE_ROLES[r]} on={f.stageRoles.includes(r)} onPress={() => set({ stageRoles: flip(f.stageRoles, r) })} />)}</Chips></Field>
         <Field label="Art forms"><Chips>{DISCIPLINES.map((d) => <Chip key={d} label={d} on={f.disciplines.includes(d)} onPress={() => set({ disciplines: flip(f.disciplines, d) })} />)}</Chips></Field>
-        <Field label="Interests, at least 5"><Chips>{INTERESTS.map((d) => <Chip key={d} label={d} on={f.interests.includes(d)} onPress={() => set({ interests: flip(f.interests, d) })} />)}</Chips></Field>
+        <Field label="What I love, at least 5"><Chips>{INTERESTS.map((d) => <Chip key={d} label={d} on={f.interests.includes(d)} onPress={() => set({ interests: flip(f.interests, d) })} />)}</Chips></Field>
         <Button wide busy={busy} label="Save profile" onPress={async () => { setBusy(true); await act(() => api.updateProfile(f), 'Profile saved.'); setBusy(false); }} />
       </View>
       <Part title="Tell me about">{(Object.keys(NOTIFICATION_KINDS) as NotificationKind[]).filter((k) => k !== 'content_hidden').map((k) => <Check key={k} on={!me.mutedNotifications.includes(k)} onChange={(on) => act(() => api.setNotificationMuted(k, !on))}>{NOTIFICATION_KINDS[k]}</Check>)}</Part>

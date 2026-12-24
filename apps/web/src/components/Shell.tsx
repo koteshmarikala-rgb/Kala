@@ -53,6 +53,7 @@ export function Shell({ embedded }: { embedded?: boolean }) {
               <nav aria-label="Main" className="mr-auto hidden items-center gap-1 md:flex">
                 {TABS.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-11 items-center rounded-full px-3 lg:px-4 font-medium transition duration-200 hover:-translate-y-px ${isActive ? 'bg-green-soft text-green-deep' : 'hover:bg-ink/5'}`}>{label}</NavLink>)}
                 <NavLink to="/watch" className={({ isActive }) => `hidden min-h-11 items-center rounded-full px-4 font-medium transition duration-200 hover:-translate-y-px lg:flex ${isActive ? 'bg-green-soft text-green-deep' : 'hover:bg-ink/5'}`}>Watch</NavLink>
+                <NavLink to="/challenges" className={({ isActive }) => `hidden min-h-11 items-center rounded-full px-4 font-medium transition duration-200 hover:-translate-y-px xl:flex ${isActive ? 'bg-green-soft text-green-deep' : 'hover:bg-ink/5'}`}>Challenges</NavLink>
               </nav>
               <NavLink to="/watch" aria-label="Watch" title="Watch" className="flex size-11 items-center justify-center rounded-full hover:bg-ink/5 lg:hidden"><Play size={22} /></NavLink>
               {me.isAdmin && <NavLink to="/admin" aria-label={`Moderation, ${badges?.reports ?? 0} open reports`} title="Moderation" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><ShieldCheck size={22} /><Badge n={badges?.reports} /></NavLink>}

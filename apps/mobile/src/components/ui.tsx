@@ -52,7 +52,7 @@ export function Avatar({ person, size = 40 }: { person: Profile; size?: number }
 export const Pill = ({ children, bg = C.marigold, color, icon: I }: { children: string; bg?: string; color?: string; icon?: Icon }) => (
   <View style={[s.pill, { backgroundColor: bg }]}>{I && <I size={13} color={color ?? C.ink} />}<T size={14} w={500} color={color} numberOfLines={1} style={{ flexShrink: 1 }}>{children}</T></View>
 );
-export const Founding = () => <Pill>Founding creator</Pill>;
+export const Founding = () => <Pill>Founding member</Pill>;
 
 /** A panel that slides up from the bottom. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

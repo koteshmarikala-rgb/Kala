@@ -1,6 +1,6 @@
 import type {
   Arrival, ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, Happenings, HomeSections, LaunchNumbers, NotificationKind,
-  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, TheatreCard, TheatreDetail, TheatreRole, Update, VideoCard, WorkCard, WorkDetail,
+  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, TheatreCard, TheatreDetail, TheatreRole, Update, VideoCard, Win, WorkCard, WorkDetail,
 } from '@kala/types';
 import type {
   ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, ReportFields, TheatreFields, UpdateFields, WorkFields,
@@ -38,6 +38,10 @@ export interface KalaApi {
   /** Notes how someone who just joined found KALA. Only the first answer counts. */
   recordArrival(via: Arrival): Promise<void>;
   updateProfile(patch: ProfileUpdate): Promise<void>;
+  /** Puts a work in the member's spotlight, which holds three, or takes it out. */
+  setPinned(workId: string, on: boolean): Promise<void>;
+  /** The ids of the works in the member's own spotlight. */
+  mySpotlight(): Promise<string[]>;
   setAvatar(image: Blob | null): Promise<void>;
   setNotificationMuted(kind: NotificationKind, muted: boolean): Promise<void>;
   exportData(): Promise<string>;
@@ -80,6 +84,14 @@ export interface KalaApi {
   updateChallenge(id: string, f: ChallengeFields): Promise<void>;
   /** The works made for it stay on KALA. */
   deleteChallenge(id: string): Promise<void>;
+  /** One vote for each challenge, and never for your own work. Null takes it back. */
+  castVote(challengeId: string, workId: string | null): Promise<void>;
+  /** For moderators: makes this the challenge of the week, in place of any other. */
+  featureChallenge(id: string, on: boolean): Promise<void>;
+  /** The people running a challenge choose one answer as its example. */
+  setExample(challengeId: string, workId: string | null): Promise<void>;
+  /** Works chosen in recent challenges that are over. */
+  winners(): Promise<Win[]>;
   setPicked(workId: string, picked: boolean): Promise<void>;
 
   /** The caller's own first. Visitors can see these too. */

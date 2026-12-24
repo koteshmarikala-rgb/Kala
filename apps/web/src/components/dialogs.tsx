@@ -4,7 +4,7 @@ import { Check as Tick, Plus } from 'lucide-react';
 import { CONNECTION_REASONS, DISCIPLINES, REPORT_REASONS, type Challenge, type Collection, type ConnectionReason, type Profile, type ReportReason, type ReportTarget, type WorkCard } from '@kala/types';
 import type { ChallengeFields } from '@kala/schemas';
 import { track } from '@kala/analytics';
-import { api, plural, useAct } from '../lib/api';
+import { TIMES, api, plural, useAct } from '../lib/api';
 import { Button, Check, Chip, Dialog, Field } from './ui';
 
 export function CollectionForm({ initial, submit, onSubmit }: { initial?: Collection; submit: string; onSubmit: (f: { title: string; description: string; isPublic: boolean }) => void }) {
@@ -103,18 +103,20 @@ const at = (date: string, time: string) => (date ? new Date(`${date}T${time}`).t
 
 export function ChallengeForm({ initial, theatre, submit, onSubmit }: { initial?: Challenge; theatre?: { name: string } | null; submit: string; onSubmit: (f: ChallengeFields) => void }) {
   const [f, setF] = useState({
-    title: initial?.title ?? '', brief: initial?.brief ?? '', disciplines: initial?.disciplines ?? [], openToAll: initial?.openToAll ?? false,
+    title: initial?.title ?? '', brief: initial?.brief ?? '', disciplines: initial?.disciplines ?? [], openToAll: initial?.openToAll ?? false, minutes: initial?.minutes ?? null, needs: initial?.needs ?? '',
     first: day(initial ? new Date(initial.startsAt) : new Date()), last: day(initial ? new Date(initial.endsAt) : inDays(6)),
   });
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSubmit({ title: f.title, brief: f.brief, disciplines: f.disciplines, openToAll: f.openToAll, startsAt: at(f.first, '00:00:00'), endsAt: at(f.last, '23:59:59') }); }}>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSubmit({ title: f.title, brief: f.brief, disciplines: f.disciplines, openToAll: f.openToAll, minutes: f.minutes, needs: f.needs, startsAt: at(f.first, '00:00:00'), endsAt: at(f.last, '23:59:59') }); }}>
       <Field label="Name">{(id) => <input id={id} className="field" autoFocus maxLength={80} placeholder="Hyderabad through your eyes" value={f.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
       <Field label="The prompt">{(id) => <textarea id={id} className="field" rows={4} maxLength={1000} value={f.brief} onChange={(e) => set({ brief: e.target.value })} />}</Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="First day">{(id) => <input id={id} type="date" required className="field" value={f.first} onChange={(e) => set({ first: e.target.value })} />}</Field>
         <Field label="Last day">{(id) => <input id={id} type="date" required className="field" min={f.first} value={f.last} onChange={(e) => set({ last: e.target.value })} />}</Field>
       </div>
+      <Field label="How long does it take? (optional)">{(id) => <select id={id} className="field" value={f.minutes ?? ''} onChange={(e) => set({ minutes: e.target.value ? Number(e.target.value) : null })}><option value="">Don’t say</option>{TIMES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}</select>}</Field>
+      <Field label="What’s enough? (optional)" hint="The less people need, the easier it is to join in.">{(id) => <input id={id} className="field" maxLength={80} placeholder="A phone camera is enough" value={f.needs} onChange={(e) => set({ needs: e.target.value })} />}</Field>
       {theatre && <Check checked={f.openToAll} onChange={(openToAll) => set({ openToAll })}>Let people outside {theatre.name} take part, if they can see the theatre</Check>}
       <fieldset><legend className="font-medium">Art forms</legend><p className="mb-2 text-[15px] text-muted">Choose none to welcome all of them.</p>
         <div className="flex flex-wrap gap-2">{DISCIPLINES.map((d) => <Chip key={d} on={f.disciplines.includes(d)} onClick={() => set({ disciplines: f.disciplines.includes(d) ? f.disciplines.filter((x) => x !== d) : [...f.disciplines, d] })}>{d}</Chip>)}</div></fieldset>

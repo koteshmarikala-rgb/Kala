@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -28,6 +28,19 @@ function Playing({ uri, title }: { uri: string; title: string }) {
   const player = useVideoPlayer({ uri: source }, (p) => { p.play(); });
   useEffect(() => { if (!inView) player.pause(); }, [inView, player]);
   return <VideoView player={player} accessibilityLabel={title} nativeControls contentFit="contain" allowsPictureInPicture={false} style={{ width: '100%', height: '100%' }} />;
+}
+
+/** Fills its place, plays by itself and repeats. A tap pauses it. */
+export function FullVideo({ uri, title }: { uri: string; title: string }) {
+  const inView = useIsFocused(), [source] = useState(uri), [paused, setPaused] = useState(false);
+  const player = useVideoPlayer({ uri: source }, (p) => { p.loop = true; p.play(); });
+  useEffect(() => { if (inView && !paused) player.play(); else player.pause(); }, [inView, paused, player]);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${paused ? 'Play' : 'Pause'} ${title}`} onPress={() => setPaused(!paused)} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+      <VideoView player={player} nativeControls={false} contentFit="contain" allowsPictureInPicture={false} pointerEvents="none" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} />
+      {paused && <Big><Play size={28} color="#fff" fill="#fff" /></Big>}
+    </Pressable>
+  );
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
