@@ -284,11 +284,19 @@ export interface TheatreCard extends Theatre {
   canManage: boolean;
   /** False for outsiders of a members-only theatre: they see its name and description, and nothing inside. */
   canWatch: boolean;
+  /** Set for a club: the theatre it belongs to. */
+  partOf: { id: string; name: string; joined: boolean; needsInvite: boolean } | null;
   /** Only members and moderators receive it. */
   inviteCode: string | null;
   covers: string[];
 }
 export interface TheatreDetail extends TheatreCard {
+  /** What the directors put at the top. `starOf` finds it, or chooses for them. */
+  star: { kind: 'work' | 'challenge'; id: string } | null;
+  /** Up to three works the most people appreciated this week. */
+  loved: WorkCard[];
+  /** Smaller theatres inside this one. A club has none. */
+  clubs: TheatreCard[];
   challenges: ChallengeCard[];
   works: WorkCard[];
   /** Empty for visitors who aren't signed in. */

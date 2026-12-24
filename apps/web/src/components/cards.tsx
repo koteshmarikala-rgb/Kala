@@ -31,12 +31,13 @@ export function LikeButton({ work }: { work: WorkCard }) {
 
 export const Picked = ({ work }: { work: WorkCard }) => <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-marigold px-2.5 py-0.5 text-sm font-medium whitespace-nowrap"><Star size={14} className="shrink-0" /><span className="truncate">Picked by {work.theatre?.name ?? 'KALA'}</span></span>;
 
-export function WorkTile({ work, below }: { work: WorkCard; below?: (w: WorkCard) => ReactNode }) {
+/** `crop` gives every picture the same height, for works in a row. */
+export function WorkTile({ work, crop, below }: { work: WorkCard; crop?: boolean; below?: (w: WorkCard) => ReactNode }) {
   const gate = useGate();
   const [collecting, setCollecting] = useState(false);
   return (
-    <article className="mb-8 break-inside-avoid">
-      <Link to={`/w/${work.id}`} className="hang relative block overflow-hidden rounded-[4px] transition-transform duration-200 hover:-translate-y-1">
+    <article className={crop ? 'min-w-0' : 'mb-8 break-inside-avoid'}>
+      <Link to={`/w/${work.id}`} className={`hang relative block overflow-hidden rounded-[4px] transition-transform duration-200 hover:-translate-y-1 ${crop ? 'h-64 [&>*:first-child]:h-full [&>*:first-child]:object-cover' : ''}`}>
         <Cover work={work} />
         {(work.mediaKind === 'audio' || work.mediaKind === 'video') && work.thumbUrl && <span className="absolute right-2.5 bottom-2.5 flex size-9 items-center justify-center rounded-full bg-ink/80 text-white">{work.mediaKind === 'audio' ? <AudioLines size={18} /> : <Play size={17} />}</span>}
       </Link>
@@ -123,10 +124,10 @@ export function CollectionTile({ c, showOwner = true, position = 0 }: { c: Colle
   );
 }
 
-/** The current challenge, large. `inside` leaves out the name of the theatre it's in. */
-export function ChallengePanel({ c, inside }: { c: ChallengeCard; inside?: boolean }) {
+/** The current challenge, large. `inside` leaves out the name of the theatre it's in, and `stacked` is for narrow places. */
+export function ChallengePanel({ c, inside, stacked }: { c: ChallengeCard; inside?: boolean; stacked?: boolean }) {
   return (
-    <article className="grid overflow-hidden rounded-2xl bg-terracotta md:grid-cols-[1.2fr_1fr]">
+    <article className={`grid overflow-hidden rounded-2xl bg-terracotta text-ink ${stacked ? '' : 'md:grid-cols-[1.2fr_1fr]'}`}>
       <div className="flex flex-col items-start p-6 sm:p-9">
         <p className="font-medium">{c.theatre && !inside ? <><Link to={`/theatres/${c.theatre.id}`} className="underline underline-offset-4">{c.theatre.name}</Link> challenge</> : 'Challenge'}, {timing(c)}</p>
         <h2 className="mt-2 text-[32px] leading-[1.05] font-semibold break-words sm:text-[44px]"><Link to={`/challenges/${c.id}`}>{c.title}</Link></h2>
@@ -136,7 +137,7 @@ export function ChallengePanel({ c, inside }: { c: ChallengeCard; inside?: boole
           <ButtonLink to={`/challenges/${c.id}`} look="quiet" className="!border-transparent">{c.entryCount ? `See ${plural(c.entryCount, 'answer')}` : 'Read more'}</ButtonLink>
         </div>
       </div>
-      {c.covers.length > 0 && <Link to={`/challenges/${c.id}`} tabIndex={-1} aria-hidden className="grid h-48 auto-cols-fr grid-flow-col gap-1 md:h-full md:min-h-80">
+      {c.covers.length > 0 && <Link to={`/challenges/${c.id}`} tabIndex={-1} aria-hidden className={`grid h-48 auto-cols-fr grid-flow-col gap-1 ${stacked ? '' : 'md:h-full md:min-h-80'}`}>
         {c.covers.map((u, i) => <span key={i} className="relative block"><img src={u} alt="" className="absolute inset-0 size-full object-cover" /></span>)}
       </Link>}
     </article>

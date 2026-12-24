@@ -9,7 +9,7 @@ export interface Events {
   interpretation_create: { media_kind: string };
   theatre_create: { kind: string };
   theatre_join: { kind: string; invited: boolean };
-  share_link: { what: 'work' | 'collection' | 'challenge' | 'theatre'; method: 'copy' | 'share' };
+  share_link: { what: 'work' | 'collection' | 'challenge' | 'theatre'; method: 'copy' | 'share' | 'poster' };
   collection_create: { source: 'sheet' | 'page' };
   collection_add: Record<string, never>;
   follow: { source: 'discover' | 'profile' | 'work' | 'onboarding' };

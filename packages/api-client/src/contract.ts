@@ -86,13 +86,18 @@ export interface KalaApi {
   theatres(): Promise<TheatreCard[]>;
   theatre(id: string): Promise<TheatreDetail>;
   /** Any member can open one, and becomes its first director. */
-  createTheatre(f: TheatreFields): Promise<string>;
+  /** With `partOf` it's a club inside that theatre, which any of its members can start. */
+  createTheatre(f: TheatreFields, partOf?: string): Promise<string>;
   /** For its directors and KALA moderators. Closing it to outsiders makes the work already in it members-only. */
   updateTheatre(id: string, f: TheatreFields): Promise<void>;
   /** Its challenges go with it. Works stay on KALA; members-only ones are then visible to their owner alone. */
   deleteTheatre(id: string): Promise<void>;
   joinTheatre(id: string, inviteCode?: string): Promise<void>;
   leaveTheatre(id: string): Promise<void>;
+  /** Directors take a club off their theatre's page. The club carries on by itself. */
+  releaseClub(clubId: string): Promise<void>;
+  /** What stands at the top of a theatre's page. Null lets the app choose. */
+  setStar(id: string, star: TheatreDetail['star']): Promise<void>;
   /** "removed" also stops someone from joining again. */
   setTheatreRole(id: string, personId: string, role: TheatreRole | 'removed'): Promise<void>;
 

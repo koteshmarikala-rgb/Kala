@@ -106,12 +106,15 @@ export function useGate() {
   };
 }
 
+/** The demo has no pages of its own to link to, so its links open the live site. */
+export const sharedLink = (what: SharedKind, path: string) => (isSingleFile ? 'https://kala-dusky.vercel.app/' : `${window.location.origin}${path}?from=${what}`);
+
 /** Sends a link through the phone's share sheet, or copies it on a computer. */
 export function useShare() {
   const { say } = useAct();
   return async (what: SharedKind, path: string, title: string) => {
     if (isSingleFile) return say('Links can be shared in the live app, not in this demo.');
-    const url = `${window.location.origin}${path}?from=${what}`;
+    const url = sharedLink(what, path);
     if (typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
       try { await navigator.share({ title: `${title} on KALA`, url }); track('share_link', { what, method: 'share' }); } catch { /* closed without sharing */ }
       return;

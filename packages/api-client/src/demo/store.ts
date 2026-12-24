@@ -1,4 +1,4 @@
-import type { Arrival, Challenge, Collection, Comment, ConnectionReason, Profile, ReportReason, ReportTarget, Theatre, TheatreRole, Update, Work } from '@kala/types';
+import type { Arrival, Challenge, Collection, Comment, ConnectionReason, Profile, ReportReason, ReportTarget, Theatre, TheatreDetail, TheatreRole, Update, Work } from '@kala/types';
 import type { RawNotification } from '@kala/business-logic';
 
 export type ProfileRow = Omit<Profile, 'avatarUrl'> & { email: string; avatar: string | null };
@@ -23,7 +23,7 @@ export interface Data {
   profiles: ProfileRow[];
   works: WorkRow[];
   challenges: Challenge[];
-  theatres: (Theatre & { inviteCode: string; createdAt: string })[];
+  theatres: (Theatre & { inviteCode: string; createdAt: string; partOf?: string | null; star?: TheatreDetail['star'] })[];
   /** a is the person, b the theatre. */
   members: (Pair & { role: TheatreRole | 'removed' })[];
   collections: Collection[];
@@ -52,7 +52,7 @@ export const memoryStore = (): Store => {
 };
 
 /** Keeps demo data in this browser. If storage is refused, the demo still works until reload. */
-export function browserStore(name = 'kala-demo-v5'): Store {
+export function browserStore(name = 'kala-demo-v6'): Store {
   const open = () => new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('data');

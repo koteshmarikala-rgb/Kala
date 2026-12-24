@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Flag, Lock, Pencil, Plus, Star, Trash2, UserPlus } from 'lucide-react';
+import { Flag, Lock, Pencil, Plus, QrCode, Star, Trash2, X } from 'lucide-react';
 import { DISCIPLINES, THEATRE_KINDS, type Theatre, type TheatreCard, type TheatreDetail, type TheatreKind, type WorkCard } from '@kala/types';
 import type { TheatreFields } from '@kala/schemas';
 import { track } from '@kala/analytics';
-import { api, plural, useAct, useGate, useSession, useShare } from '../lib/api';
-import { ChallengePanel, ChallengeRows, Cover, Wall } from '../components/cards';
+import { starOf } from '@kala/business-logic';
+import { api, plural, useAct, useGate, useSession } from '../lib/api';
+import { ChallengePanel, ChallengeRows, Cover, Wall, WorkTile } from '../components/cards';
 import { PostUpdate, Updates } from '../components/news';
+import { Invite } from '../components/Invite';
 import { ChallengeForm, ReportDialog } from '../components/dialogs';
 import { Avatar, Button, ButtonLink, Check, Chip, Confirm, Dialog, Empty, Field, IconButton, Load, Page, Title } from '../components/ui';
 import { Section } from './Home';
@@ -19,7 +21,7 @@ export function TheatreTile({ t }: { t: TheatreCard }) {
   return (
     <Link to={`/theatres/${t.id}`} className="hang flex flex-col overflow-hidden rounded-2xl bg-ink text-white transition-transform duration-200 hover:-translate-y-1">
       {t.covers.length > 0 && <span className="grid h-36 auto-cols-fr grid-flow-col gap-0.5">{t.covers.map((u, i) => <img key={i} src={u} alt="" loading="lazy" className="h-36 w-full object-cover" />)}</span>}
-      <span className="block p-5"><span className="block text-xl leading-snug font-semibold">{t.name}</span><span className="block text-white/75">{place(t)}</span>
+      <span className="block p-5"><span className="block text-xl leading-snug font-semibold">{t.name}</span><span className="block text-white/75">{t.partOf ? `Club in ${t.partOf.name}` : place(t)}</span>
         <span className="mt-2 flex items-center gap-1.5 text-marigold">{t.visibility === 'members' && <Lock size={15} aria-label="Members only" />}{t.role === 'director' ? 'You’re a director' : t.role ? 'You’re a member' : plural(t.memberCount, 'member')}</span></span>
     </Link>
   );
@@ -33,9 +35,9 @@ export function Theatres() {
     <Page>
       <div className="flex flex-wrap items-start justify-between gap-x-6"><Title sub="A university, a company, a city, a group of friends. Each theatre has its own people, stages and challenges.">Theatres</Title><Button className="mb-7" onClick={() => gate(() => setCreating(true))}><Plus size={19} />Open a theatre</Button></div>
       <Load q={q}>{(all) => {
-        const word = find.trim().toLowerCase(), list = all.filter((t) => `${t.name} ${place(t)}`.toLowerCase().includes(word));
+        const word = find.trim().toLowerCase(), list = all.filter((t) => `${t.name} ${t.partOf?.name ?? ''} ${place(t)}`.toLowerCase().includes(word));
         const grid = (ts: TheatreCard[]) => <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">{ts.map((t) => <TheatreTile key={t.id} t={t} />)}</div>;
-        const mine = list.filter((t) => t.role), rest = list.filter((t) => !t.role);
+        const mine = list.filter((t) => t.role), rest = list.filter((t) => !t.role && (!t.partOf || !!word));
         return <>
           {all.length > 6 && <input type="search" aria-label="Find a theatre" placeholder="Find a theatre by name or city" className="field mb-8" value={find} onChange={(e) => setFind(e.target.value)} />}
           <Section title="Yours" show={mine.length}>{grid(mine)}</Section>
@@ -56,49 +58,67 @@ export function TheatrePage() {
 }
 
 function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string }) {
-  const { act } = useAct(), gate = useGate(), navigate = useNavigate(), share = useShare();
+  const { act } = useAct(), gate = useGate(), navigate = useNavigate();
   const [params, setParams] = useSearchParams(), stage = params.get('stage') ?? '';
-  const [open, setOpen] = useState<'edit' | 'delete' | 'leave' | 'report' | 'challenge' | 'news' | null>(null), close = () => setOpen(null);
+  const [open, setOpen] = useState<'edit' | 'delete' | 'leave' | 'report' | 'challenge' | 'news' | 'invite' | 'star' | 'club' | null>(null), close = () => setOpen(null);
+  const [releasing, setReleasing] = useState<TheatreCard | null>(null), [everything, setEverything] = useState(false);
   const { data: updates } = useQuery({ queryKey: ['updates', t.id, me], queryFn: () => api.updates(t.id), enabled: t.canWatch });
-  const running = t.challenges.filter((c) => c.state === 'open'), others = t.challenges.filter((c) => c.state !== 'open');
+  const star = starOf(t), what = t.partOf ? 'club' : 'theatre';
+  const running = t.challenges.filter((c) => c.state === 'open' && !(star?.kind === 'challenge' && star.challenge.id === c.id)), others = t.challenges.filter((c) => c.state !== 'open');
   const stages = DISCIPLINES.filter((d) => t.works.some((w) => w.discipline === d));
-  const centre = t.works.filter((w) => w.picked).slice(0, 3), shown = t.works.filter((w) => !stage || w.discipline === stage);
-  const canJoin = !t.role && (!t.needsInvite || !!code);
+  const board = !!updates?.length || t.canManage, clubs = !t.partOf && (t.clubs.length > 0 || !!t.role), shown = t.works.filter((w) => !stage || w.discipline === stage);
+  const invited = !t.needsInvite || !!code, canJoin = !t.role && invited && (!t.partOf || t.partOf.joined || !t.partOf.needsInvite);
   const join = () => gate(async () => { if (await act(async () => { await api.joinTheatre(t.id, code); return true; }, `Welcome to ${t.name}.`)) track('theatre_join', { kind: t.kind, invited: !!code }); });
-  const pick = t.canManage ? (w: WorkCard) => <Button look={w.picked ? 'quiet' : 'soft'} className="mt-2" aria-label={`${w.picked ? 'Unpick' : 'Pick'} ${w.title}`} onClick={() => act(() => api.setPicked(w.id, !w.picked), w.picked ? 'No longer centre stage.' : `On centre stage. ${w.owner.displayName} is told.`)}><Star size={18} />{w.picked ? 'Take off centre stage' : 'Put centre stage'}</Button> : undefined;
+  const pick = t.canManage ? (w: WorkCard) => <Button look={w.picked ? 'quiet' : 'soft'} className="mt-2" aria-label={`${w.picked ? 'Unpick' : 'Pick'} ${w.title}`} onClick={() => act(() => api.setPicked(w.id, !w.picked), w.picked ? 'No longer picked.' : `Picked. ${w.owner.displayName} is told.`)}><Star size={18} />{w.picked ? 'Unpick' : 'Pick'}</Button> : undefined;
   return (
     <>
       {t.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">KALA has hidden this theatre. Only its directors and KALA moderators can see it.</p>}
-      <header className={`mb-14 grid items-center gap-8 rounded-2xl bg-ink p-6 text-white sm:p-10 ${centre.length ? 'lg:grid-cols-[1fr_1.1fr]' : ''}`}>
-        <div>
-          <p className="flex flex-wrap items-center gap-x-3 text-white/75">{place(t)}{t.visibility === 'members' && <span className="inline-flex items-center gap-1.5"><Lock size={15} />Members only</span>}</p>
+      <header className={`mb-14 grid items-center gap-8 rounded-2xl bg-ink p-6 text-white sm:p-10 ${star ? 'lg:grid-cols-[1fr_1.1fr]' : ''}`}>
+        <div className="min-w-0">
+          {t.partOf && <p className="mb-1 text-marigold">A club in <Link to={`/theatres/${t.partOf.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">{t.partOf.name}</Link></p>}
+          <p className="flex flex-wrap items-center gap-x-3 text-white/75">{t.partOf ? t.city : place(t)}{t.visibility === 'members' && <span className="inline-flex items-center gap-1.5"><Lock size={15} />Members only</span>}</p>
           <h1 className="mt-2 text-[38px] leading-[1.04] font-semibold break-words sm:text-[54px]">{t.name}</h1>
           {t.about && <p className="mt-4 max-w-2xl text-xl break-words whitespace-pre-line text-white/85">{t.about}</p>}
           <p className="mt-4 text-marigold">{plural(t.memberCount, 'member')}</p>
           <div className="mt-6 flex flex-wrap items-center gap-2">
-            {canJoin && <Button className={GOLD} onClick={join}>Join this theatre</Button>}
+            {canJoin && <Button className={`${GOLD} max-sm:w-full`} onClick={join}>Join this {what}</Button>}
             {t.role && <ButtonLink className={GOLD} to={`/upload/theatre/${t.id}`}>Go on stage</ButtonLink>}
-            {t.role && <Button look="bare" className={`border border-white/50 ${ON_DARK}`} onClick={() => share('theatre', t.needsInvite ? `/theatres/${t.id}/join/${t.inviteCode}` : `/theatres/${t.id}`, t.name)}><UserPlus size={18} />Invite people</Button>}
+            {t.role && <Button look="bare" className={`border border-white/50 ${ON_DARK}`} onClick={() => setOpen('invite')}><QrCode size={18} />Invite people</Button>}
             {t.role && <Button look="bare" className={ON_DARK} onClick={() => setOpen('leave')}>Leave</Button>}
-            {t.canManage && <><IconButton label="Edit theatre" className="hover:!bg-white/10" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Close theatre" className="hover:!bg-white/10" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>}
-            {t.role !== 'director' && <IconButton label="Report theatre" className="hover:!bg-white/10" onClick={() => gate(() => setOpen('report'))}><Flag size={20} /></IconButton>}
+            {t.canManage && <><IconButton label={`Edit ${what}`} className="hover:!bg-white/10" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label={`Close ${what}`} className="hover:!bg-white/10" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>}
+            {t.role !== 'director' && <IconButton label={`Report ${what}`} className="hover:!bg-white/10" onClick={() => gate(() => setOpen('report'))}><Flag size={20} /></IconButton>}
           </div>
-          {canJoin && <p className="mt-4 max-w-xl text-white/75">Come to perform or to watch. Members can see who else belongs{t.visibility === 'public' && ', and so can anyone signed in to KALA'}. You can leave at any time.</p>}
-          {!t.role && !canJoin && <p className="mt-4 max-w-xl text-white/75">To join, ask a member for the invite link.</p>}
+          {canJoin && <p className="mt-4 max-w-xl text-white/75">Come to perform or to watch. {t.partOf && !t.partOf.joined && `You’ll join ${t.partOf.name} too. `}Members can see who else belongs{t.visibility === 'public' && ', and so can anyone signed in to KALA'}. You can leave at any time.</p>}
+          {!t.role && !canJoin && <p className="mt-4 max-w-xl text-white/75">{invited ? `To join this club, join ${t.partOf?.name} first.` : 'To join, ask a member for the invite link.'}</p>}
         </div>
-        {centre.length > 0 && <div>
-          <h2 className="mb-3 text-lg text-white/75">Centre stage</h2>
-          <div className="grid h-64 auto-cols-fr grid-flow-col gap-2 sm:h-96">{centre.map((w) => <Link key={w.id} to={`/w/${w.id}`} aria-label={`${w.title} by ${w.owner.displayName}`} className="block min-w-0 overflow-hidden rounded-[4px] text-ink [&>*]:h-full [&>*]:object-cover"><Cover work={w} /></Link>)}</div>
+        {t.canWatch && star && <div className="min-w-0">
+          <div className="mb-3 flex min-h-11 items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-lg"><Star size={18} className="fill-marigold text-marigold" />Now on stage</h2>{t.canManage && <Button look="bare" className={ON_DARK} onClick={() => setOpen('star')}>Change</Button>}</div>
+          {star.kind === 'work' ? <>
+            <Link to={`/w/${star.work.id}`} aria-label={`${star.work.title} by ${star.work.owner.displayName}`} className="block h-72 overflow-hidden rounded-[4px] text-ink sm:h-96 [&>*]:h-full [&>*]:object-cover"><Cover work={star.work} /></Link>
+            <p className="mt-3 text-xl leading-snug font-semibold break-words"><Link to={`/w/${star.work.id}`}>{star.work.title}</Link></p>
+            <p className="text-white/75"><Link to={`/u/${star.work.owner.username}`} className="hover:text-white">{star.work.owner.displayName}</Link>, {star.work.discipline.toLowerCase()}</p>
+          </> : <ChallengePanel c={star.challenge} inside stacked />}
         </div>}
       </header>
-      {!t.canWatch ? <Empty title="This theatre is for its members">Join to see what’s on its stages.</Empty> : <>
+      {!t.canWatch ? <Empty title={`This ${what} is for its members`}>Join to see what’s on its stages.</Empty> : <>
         {(running.length > 0 || t.canManage) && <div className="mb-14 space-y-6">
           {running.map((c) => <ChallengePanel key={c.id} c={c} inside />)}
           {t.canManage && <Button look="quiet" onClick={() => setOpen('challenge')}><Plus size={19} />New challenge</Button>}
         </div>}
-        {(!!updates?.length || t.canManage) && <section className="mb-14">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">News</h2>{t.canManage && <Button look="quiet" onClick={() => setOpen('news')}><Plus size={19} />Post news</Button>}</div>
-          {updates?.length ? <div className="rounded-2xl bg-surface p-5 sm:p-6"><Updates updates={updates.slice(0, 5)} inside /></div> : <p className="text-lg text-muted">Tell your members about the next meeting, show or idea. It appears on their homepage.</p>}
+        {(board || clubs) && <div className={`mb-14 grid items-start gap-x-10 gap-y-14 ${board && clubs ? 'lg:grid-cols-2' : ''}`}>
+          {board && <section className="min-w-0">
+            <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">Notice board</h2>{t.canManage && <Button look="quiet" onClick={() => setOpen('news')}><Plus size={19} />Post a notice</Button>}</div>
+            {updates?.length ? <div className="rounded-2xl bg-surface p-5 sm:p-6"><Updates updates={everything ? updates : updates.slice(0, 3)} inside />{updates.length > 3 && !everything && <button type="button" className="mt-3 min-h-11 underline" onClick={() => setEverything(true)}>Older notices</button>}</div> : <p className="text-lg text-muted">Tell your members about the next meeting, show or idea. It appears on their homepage too.</p>}
+          </section>}
+          {clubs && <section className="min-w-0">
+            <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">Clubs</h2>{t.role && <Button look="quiet" onClick={() => setOpen('club')}><Plus size={19} />Start a club</Button>}</div>
+            {t.clubs.length ? <ul className="space-y-3">{t.clubs.map((c) => <ClubRow key={c.id} c={c} onRelease={t.canManage ? () => setReleasing(c) : undefined} />)}</ul> : <p className="text-lg text-muted">Dance, film, poetry: smaller groups with a stage of their own. Any member can start one.</p>}
+          </section>}
+        </div>}
+        {t.loved.length > 0 && t.works.length > 3 && <section className="mb-14">
+          <h2 className="text-[28px] leading-tight font-semibold">Audience’s choice</h2>
+          <p className="mt-1 mb-5 text-lg text-muted">What people here appreciated most this week.</p>
+          <div className="rail grid gap-6 sm:grid-cols-3">{t.loved.map((w) => <WorkTile key={w.id} work={w} crop />)}</div>
         </section>}
         <section className="mb-14">
           <h2 className="mb-5 text-[28px] leading-tight font-semibold">On stage</h2>
@@ -108,7 +128,7 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
         <Section title="Other challenges" show={others.length}><ChallengeRows cs={others} inside /></Section>
         <Section title="Members" show={t.people.length}>
           <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">{t.people.map(({ person: p, role }) => (
-            <li key={p.id} className="border-b border-line py-3">
+            <li key={p.id} className="min-w-0 border-b border-line py-3">
               <Link to={`/u/${p.username}`} className="flex items-center gap-3"><Avatar person={p} size={44} /><span className="min-w-0"><span className="block truncate font-semibold">{p.displayName}</span><span className="block truncate text-muted">{role === 'director' ? 'Director' : p.disciplines.slice(0, 2).join(', ')}</span></span></Link>
               {t.canManage && p.id !== me && <div className="mt-1 flex flex-wrap gap-x-4 pl-14 text-[15px] text-muted">
                 <button type="button" className="min-h-11 underline" onClick={() => act(() => api.setTheatreRole(t.id, p.id, role === 'director' ? 'member' : 'director'), role === 'director' ? `${p.displayName} is a member now.` : `${p.displayName} is a director now.`)}>{role === 'director' ? 'Make a member' : 'Make a director'}</button>
@@ -120,25 +140,58 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
       </>}
       {open === 'challenge' && <Dialog title="New challenge" onClose={close}><ChallengeForm theatre={t} submit="Create challenge" onSubmit={async (f) => { const id = await act(() => api.createChallenge(f, t.id)); if (id) navigate(`/challenges/${id}`); }} /></Dialog>}
       {open === 'news' && <PostUpdate kind="update" theatre={t} onClose={close} />}
-      {open === 'edit' && <Dialog title="Edit theatre" onClose={close}><TheatreForm initial={t} submit="Save changes" onSubmit={async (f) => { if (await act(async () => { await api.updateTheatre(t.id, f); return true; }, 'Saved.')) close(); }} /></Dialog>}
+      {open === 'invite' && <Invite theatre={t} onClose={close} />}
+      {open === 'star' && <ChooseStar t={t} onClose={close} />}
+      {open === 'club' && <Dialog title={`Start a club in ${t.name}`} onClose={close}><TheatreForm home={t} submit="Start club" onSubmit={async (f) => { const id = await act(() => api.createTheatre(f, t.id), 'Your club is open. You’re its director.'); if (id) { track('theatre_create', { kind: 'club' }); navigate(`/theatres/${id}`); } }} /></Dialog>}
+      {releasing && <Confirm title={`Take ${releasing.name} off this page?`} action="Take it off" onClose={() => setReleasing(null)} onYes={async () => { const c = releasing; setReleasing(null); await act(() => api.releaseClub(c.id), `${c.name} is a theatre of its own now.`); }}>It carries on as a theatre of its own, with the same people and works. Only a new club can be added here, so it can’t be put back.</Confirm>}
+      {open === 'edit' && <Dialog title={`Edit ${what}`} onClose={close}><TheatreForm initial={t} club={!!t.partOf} submit="Save changes" onSubmit={async (f) => { if (await act(async () => { await api.updateTheatre(t.id, f); return true; }, 'Saved.')) close(); }} /></Dialog>}
       {open === 'report' && <ReportDialog type="theatre" id={t.id} what={t.name} onClose={close} />}
-      {open === 'leave' && <Confirm title={`Leave ${t.name}?`} action="Leave" onClose={close} onYes={async () => { close(); await act(() => api.leaveTheatre(t.id), 'You’ve left.'); }}>Work you shared here stays here. To take it away, delete it first.{t.needsInvite && ' You’ll need an invite link to come back.'}</Confirm>}
-      {open === 'delete' && <Confirm title="Close this theatre for good?" action="Close it" onClose={close} onYes={async () => { navigate('/theatres', { replace: true }); await act(() => api.deleteTheatre(t.id), 'Closed.'); }}>Its challenges are deleted with it. Public works stay on KALA, and members-only works become visible to their owner alone. This can’t be undone.</Confirm>}
+      {open === 'leave' && <Confirm title={`Leave ${t.name}?`} action="Leave" onClose={close} onYes={async () => { close(); await act(() => api.leaveTheatre(t.id), 'You’ve left.'); }}>Work you shared here stays here. To take it away, delete it first.{t.clubs.length > 0 && ' You stay in the clubs you’ve joined here until you leave them too.'}{t.needsInvite && ' You’ll need an invite link to come back.'}</Confirm>}
+      {open === 'delete' && <Confirm title={`Close this ${what} for good?`} action="Close it" onClose={close} onYes={async () => { navigate('/theatres', { replace: true }); await act(() => api.deleteTheatre(t.id), 'Closed.'); }}>Its challenges are deleted with it. Public works stay on KALA, and members-only works become visible to their owner alone.{t.clubs.length > 0 && ' Its clubs carry on as theatres of their own.'} This can’t be undone.</Confirm>}
     </>
   );
 }
 
-function TheatreForm({ initial, submit, onSubmit }: { initial?: Theatre; submit: string; onSubmit: (f: TheatreFields) => void }) {
-  const [f, setF] = useState<TheatreFields>({ name: initial?.name ?? '', kind: initial?.kind ?? 'university', about: initial?.about ?? '', city: initial?.city ?? '', visibility: initial?.visibility ?? 'public', needsInvite: initial?.needsInvite ?? false });
+function ClubRow({ c, onRelease }: { c: TheatreCard; onRelease?: () => void }) {
+  return (
+    <li className="flex items-center rounded-2xl bg-surface pr-2">
+      <Link to={`/theatres/${c.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl p-3 hover:bg-ink/5">
+        {c.covers[0] ? <img src={c.covers[0]} alt="" loading="lazy" className="size-20 shrink-0 rounded-xl object-cover" /> : <span className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-ink text-3xl font-semibold text-marigold">{[...c.name][0]}</span>}
+        <span className="min-w-0"><span className="block text-lg leading-snug font-semibold break-words">{c.name}</span>
+          {c.about && <span className="line-clamp-1 text-muted">{c.about}</span>}
+          <span className="flex items-center gap-1.5 text-[15px] text-green">{c.visibility === 'members' && <Lock size={14} aria-label="Members only" />}{c.role === 'director' ? 'You’re a director' : c.role ? 'You’re a member' : plural(c.memberCount, 'member')}</span></span>
+      </Link>
+      {onRelease && <IconButton label={`Take ${c.name} off this page`} className="text-muted" onClick={onRelease}><X size={19} /></IconButton>}
+    </li>
+  );
+}
+
+function ChooseStar({ t, onClose }: { t: TheatreDetail; onClose: () => void }) {
+  const { act } = useAct(), open = t.challenges.filter((c) => c.state === 'open');
+  const choose = async (star: TheatreDetail['star']) => { if (await act(async () => { await api.setStar(t.id, star); return true; }, star ? 'Now on stage.' : 'KALA chooses from now on.')) onClose(); };
+  const mark = (kind: 'work' | 'challenge', id: string) => t.star?.kind === kind && t.star.id === id;
+  return (
+    <Dialog title="Who’s on stage now?" onClose={onClose}>
+      <p className="mb-4 text-muted">One work or one running challenge stands at the top of the page. When you choose a work, its maker is told.</p>
+      {open.length > 0 && <ul className="mb-4 space-y-2">{open.map((c) => <li key={c.id}><button type="button" aria-pressed={mark('challenge', c.id)} onClick={() => choose({ kind: 'challenge', id: c.id })} className="w-full rounded-xl bg-terracotta px-4 py-3 text-left font-semibold aria-pressed:outline-3 aria-pressed:outline-ink">{c.title}</button></li>)}</ul>}
+      <ul className="grid grid-cols-3 gap-2">{t.works.map((w) => <li key={w.id}><button type="button" aria-pressed={mark('work', w.id)} aria-label={`${w.title} by ${w.owner.displayName}`} onClick={() => choose({ kind: 'work', id: w.id })} className="block aspect-square w-full overflow-hidden rounded-[4px] aria-pressed:outline-3 aria-pressed:outline-ink [&>*]:h-full [&>*]:object-cover"><Cover work={w} mini /></button></li>)}</ul>
+      {t.star && <Button look="quiet" className="mt-5 w-full" onClick={() => choose(null)}>Let KALA choose</Button>}
+    </Dialog>
+  );
+}
+
+/** `home` is the theatre a new club belongs to. `club` is for editing one. */
+function TheatreForm({ initial, home, club = !!home, submit, onSubmit }: { initial?: Theatre; home?: Theatre; club?: boolean; submit: string; onSubmit: (f: TheatreFields) => void }) {
+  const [f, setF] = useState<TheatreFields>({ name: initial?.name ?? '', kind: initial?.kind ?? (home ? 'group' : 'university'), about: initial?.about ?? '', city: initial?.city ?? home?.city ?? '', visibility: initial?.visibility ?? home?.visibility ?? 'public', needsInvite: initial?.needsInvite ?? false });
   const set = (p: Partial<TheatreFields>) => setF((x) => ({ ...x, ...p }));
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSubmit(f); }}>
       <Field label="Name">{(id) => <input id={id} className="field" autoFocus maxLength={80} value={f.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
-      <Field label="What is it?">{(id) => <select id={id} className="field" value={f.kind} onChange={(e) => set({ kind: e.target.value as TheatreKind })}>{Object.entries(THEATRE_KINDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>}</Field>
+      {!club && <Field label="What is it?">{(id) => <select id={id} className="field" value={f.kind} onChange={(e) => set({ kind: e.target.value as TheatreKind })}>{Object.entries(THEATRE_KINDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>}</Field>}
       <Field label="Who it’s for (optional)">{(id) => <textarea id={id} className="field" rows={3} maxLength={1000} value={f.about} onChange={(e) => set({ about: e.target.value })} />}</Field>
       <Field label="City (optional)">{(id) => <input id={id} className="field" maxLength={60} value={f.city} onChange={(e) => set({ city: e.target.value })} />}</Field>
-      <Check checked={f.visibility === 'members'} onChange={(on) => set({ visibility: on ? 'members' : 'public' })}>Only members can see the work inside. Its name and description stay public.</Check>
-      {initial?.visibility === 'public' && f.visibility === 'members' && <p className="rounded-xl bg-marigold px-4 py-3">Work already here becomes members-only too, and stays that way if you open up again.</p>}
+      {home?.visibility === 'members' ? <p className="rounded-xl bg-green-soft px-4 py-3">Only the club’s own members see the work inside, because {home.name} is for members.</p> : <Check checked={f.visibility === 'members'} onChange={(on) => set({ visibility: on ? 'members' : 'public' })}>Only members can see the work inside. Its name and description stay public.</Check>}
+      {initial?.visibility === 'public' && f.visibility === 'members' && <p className="rounded-xl bg-marigold px-4 py-3">Work already here becomes members-only too, and stays that way if you open up again.{!club && ' Its clubs close as well, each to its own members.'}</p>}
       <Check checked={f.needsInvite} onChange={(needsInvite) => set({ needsInvite })}>People need an invite link to join</Check>
       <Button type="submit" className="w-full">{submit}</Button>
     </form>

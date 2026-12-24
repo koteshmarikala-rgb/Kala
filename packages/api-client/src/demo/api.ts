@@ -140,18 +140,23 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     const inside = worksIn(c.id);
     return { ...c, owner: toProfile(person(c.ownerId)!), count: inside.length, covers: inside.map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3), ...extra };
   };
-  const seenTheatre = (id: string) => { const t = d.theatres.find((x) => x.id === id); if (!t || (t.hidden && !directs(id))) throw new KalaError('not_available', 'This theatre isn’t available.'); return t; };
+  /** The clubs of a members-only theatre are only shown to its members, and to the club's own. */
+  const findable = (t: Data['theatres'][number]) => directs(t.id) || (!t.hidden && (!t.partOf || canWatch(t.partOf) || !!roleIn(t.id)));
+  const seenTheatre = (id: string) => { const t = d.theatres.find((x) => x.id === id); if (!t || !findable(t)) throw new KalaError('not_available', 'This theatre isn’t available.'); return t; };
   const runs = (theatre: string | null) => { need(); if (!directs(theatre)) throw new KalaError('not_allowed', theatre ? 'Only a director can do that.' : 'Only KALA moderators can do that.'); };
-  const theatreRef = (id: string | null) => d.theatres.filter((t) => t.id === id && (!t.hidden || directs(id))).map((t) => ({ id: t.id, name: t.name }))[0] ?? null;
-  const toTheatre = (t: Data['theatres'][number]): TheatreCard => {
-    const role = roleIn(t.id);
+  const theatreRef = (id: string | null) => d.theatres.filter((t) => t.id === id && findable(t)).map((t) => ({ id: t.id, name: t.name }))[0] ?? null;
+  const toTheatre = ({ star: _, partOf, ...t }: Data['theatres'][number]): TheatreCard => {
+    const role = roleIn(t.id), home = d.theatres.find((x) => x.id === partOf && findable(x));
     return {
-      ...t, role, canManage: directs(t.id), canWatch: canWatch(t.id), memberCount: d.members.filter((m) => m.b === t.id && m.role !== 'removed').length, inviteCode: role || meRow()?.isAdmin ? t.inviteCode : null,
+      ...t, partOf: home ? { id: home.id, name: home.name, joined: !!roleIn(home.id), needsInvite: home.needsInvite } : null, role, canManage: directs(t.id), canWatch: canWatch(t.id), memberCount: d.members.filter((m) => m.b === t.id && m.role !== 'removed').length, inviteCode: role || meRow()?.isAdmin ? t.inviteCode : null,
       covers: works().filter((w) => w.theatreId === t.id).sort((a, b) => Number(b.picked) - Number(a.picked) || by<WorkRow>((w) => w.createdAt)(a, b)).map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3),
     };
   };
   const toUpdate = ({ theatreId, authorId, ...u }: Data['updates'][number]): Update => ({ ...u, author: toProfile(person(authorId)!), theatre: theatreRef(theatreId), canDelete: directs(theatreId) });
-  const sameName = (name: string, id?: string) => { if (d.theatres.some((t) => t.id !== id && t.name.toLowerCase() === name.toLowerCase())) throw new KalaError('invalid', 'There’s already a theatre with that name.'); };
+  const nameUsed = (name: string, partOf: string | null, id?: string) => d.theatres.some((t) => t.id !== id && (t.partOf ?? null) === partOf && t.name.toLowerCase() === name.toLowerCase());
+  const sameName = (name: string, partOf: string | null, id?: string) => { if (nameUsed(name, partOf, id)) throw new KalaError('invalid', 'There’s already a theatre with that name.'); };
+  /** A club that goes its own way may find its name taken. */
+  const release = (t: Data['theatres'][number]) => { const plain = t.name; for (let n = 2; nameUsed(t.name, null, t.id); n++) t.name = `${plain.slice(0, 74)} (${n})`; t.partOf = null; };
   const entriesOf = (c: Challenge) => works().filter((w) => w.challengeId === c.id).sort((a, b) => Number(b.picked) - Number(a.picked) || by<WorkRow>((w) => w.createdAt)(a, b));
   const toChallenge = (c: Challenge): ChallengeCard => {
     const entries = entriesOf(c);
@@ -520,35 +525,46 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     createChallenge: write((f, theatreId?: string) => { runs(theatreId ?? null); const id = uid(); d.challenges.push({ id, theatreId: theatreId ?? null, ...check(challengeFields, f) }); return id; }),
     updateChallenge: write((id: string, f) => { const c = seenChallenge(id); runs(c.theatreId); Object.assign(c, check(challengeFields, f)); }),
     deleteChallenge: write((id: string) => { runs(seenChallenge(id).theatreId); removeChallenges(new Set([id])); }),
-    theatres: read(() => d.theatres.filter((t) => !t.hidden || directs(t.id)).map(toTheatre).sort((a, b) => Number(!!b.role) - Number(!!a.role) || b.memberCount - a.memberCount || a.name.localeCompare(b.name))),
+    theatres: read(() => d.theatres.filter(findable).map(toTheatre).sort((a, b) => Number(!!b.role) - Number(!!a.role) || b.memberCount - a.memberCount || a.name.localeCompare(b.name))),
     theatre: read((id: string) => {
       const t = seenTheatre(id);
       return {
-        ...toTheatre(t), works: works().filter((w) => w.theatreId === id).sort(by((w) => w.createdAt)).map((w) => toWork(w)),
+        ...toTheatre(t), star: t.star ?? null, clubs: d.theatres.filter((c) => c.partOf === id && findable(c)).map(toTheatre).sort((a, b) => b.memberCount - a.memberCount || a.name.localeCompare(b.name)),
+        loved: works().filter((w) => w.theatreId === id).map((w) => ({ w, n: d.likes.filter((l) => l.b === w.id && l.a !== w.ownerId && age(l.at) < 7 * DAY).length })).filter((x) => x.n)
+          .sort((a, b) => b.n - a.n || by<WorkRow>((w) => w.createdAt)(a.w, b.w)).slice(0, 3).map((x) => toWork(x.w)),
+        works: works().filter((w) => w.theatreId === id).sort(by((w) => w.createdAt)).map((w) => toWork(w)),
         challenges: d.challenges.filter((c) => c.theatreId === id && (directs(id) || (age(c.startsAt) >= 0 && canWatch(id)))).map(toChallenge).sort(by((c) => c.endsAt)),
         people: !d.me || !canWatch(id) ? [] : d.members.filter((m) => m.b === id && canSee(m.a)).sort((a, b) => a.role.localeCompare(b.role) || a.at.localeCompare(b.at))
           .flatMap((m) => (m.role === 'removed' ? [] : [{ person: toProfile(person(m.a)!), role: m.role }])),
       };
     }),
-    createTheatre: write((f) => {
-      const p = need(), id = uid(), t = check(theatreFields, f);
-      sameName(t.name);
-      d.theatres.push({ id, inviteCode: id.slice(0, 8), hidden: false, createdAt: iso(), ...t });
+    createTheatre: write((f, partOf?: string) => {
+      const p = need(), id = uid(), t = check(theatreFields, f), home = partOf ? seenTheatre(partOf) : null;
+      if (home && !roleIn(home.id)) throw new KalaError('not_allowed', 'Join this theatre to start a club in it.');
+      if (home?.partOf) throw new KalaError('not_allowed', 'A club can’t have clubs of its own.');
+      if (home?.visibility === 'members') t.visibility = 'members';
+      sameName(t.name, partOf ?? null);
+      d.theatres.push({ id, inviteCode: id.slice(0, 8), hidden: false, createdAt: iso(), partOf: partOf ?? null, ...t });
       d.members.push({ a: p.id, b: id, role: 'director', at: iso() });
       return id;
     }),
     updateTheatre: write((id: string, f) => {
       const t = seenTheatre(id), next = check(theatreFields, f);
       runs(id);
-      sameName(next.name, id);
-      if (next.visibility === 'members') for (const w of d.works) if (w.theatreId === id) w.membersOnly = true;
+      sameName(next.name, t.partOf ?? null, id);
+      if (d.theatres.find((h) => h.id === t.partOf)?.visibility === 'members') next.visibility = 'members';
       Object.assign(t, next);
+      if (t.visibility !== 'members') return;
+      const closed = d.theatres.filter((c) => c === t || c.partOf === id);
+      for (const c of closed) c.visibility = 'members';
+      for (const w of d.works) if (closed.some((c) => c.id === w.theatreId)) w.membersOnly = true;
     }),
     deleteTheatre: write((id: string) => {
       runs(seenTheatre(id).id);
       removeChallenges(new Set(d.challenges.filter((c) => c.theatreId === id).map((c) => c.id)));
       for (const w of d.works) if (w.theatreId === id) w.theatreId = null;
       d.theatres = d.theatres.filter((t) => t.id !== id);
+      for (const c of d.theatres) if (c.partOf === id) release(c);
       d.members = d.members.filter((m) => m.b !== id);
       d.updates = d.updates.filter((u) => u.theatreId !== id);
       d.reports = d.reports.filter((r) => r.targetId !== id);
@@ -557,6 +573,13 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const p = need(), t = seenTheatre(id), row = d.members.find((m) => m.a === p.id && m.b === id);
       if (row?.role === 'removed') throw new KalaError('not_allowed', 'A director removed you from this theatre, so you can’t join it.');
       if (t.needsInvite && code !== t.inviteCode && !p.isAdmin) throw new KalaError('not_allowed', 'You need an invite link from a member to join.');
+      const home = d.theatres.find((h) => h.id === t.partOf);
+      if (home && !roleIn(home.id)) {
+        if (home.hidden) throw new KalaError('not_available', 'This theatre isn’t available.');
+        if (d.members.some((m) => m.a === p.id && m.b === home.id)) throw new KalaError('not_allowed', `A director removed you from ${home.name}, so you can’t join its clubs.`);
+        if (home.needsInvite && !p.isAdmin) throw new KalaError('not_allowed', `Join ${home.name} first. This club is part of it.`);
+        d.members.push({ a: p.id, b: home.id, role: 'member', at: iso() });
+      }
       if (!row) d.members.push({ a: p.id, b: id, role: 'member', at: iso() });
     }),
     leaveTheatre: write((id: string) => {
@@ -570,6 +593,24 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const row = d.members.find((m) => m.a === who && m.b === id);
       if (!row) throw new KalaError('not_available', 'They aren’t a member any more.');
       row.role = role;
+      if (role !== 'removed') return;
+      // Someone removed from a theatre is removed from its clubs. If that leaves a club without a director, whoever removed them takes over.
+      for (const c of d.theatres.filter((x) => x.partOf === id)) {
+        const inClub = d.members.find((m) => m.a === who && m.b === c.id && m.role !== 'removed');
+        if (!inClub) continue;
+        inClub.role = 'removed';
+        if (d.members.some((m) => m.b === c.id && m.role === 'director')) continue;
+        d.members = [...d.members.filter((m) => !(m.a === d.me && m.b === c.id)), { a: d.me!, b: c.id, role: 'director', at: iso() }];
+      }
+    }),
+    releaseClub: write((id: string) => { const c = seenTheatre(id); if (!c.partOf) throw new KalaError('not_allowed', 'Only a director can do that.'); runs(c.partOf); release(c); }),
+    setStar: write((id: string, star) => {
+      const t = seenTheatre(id);
+      runs(id);
+      const work = star?.kind === 'work' ? works().find((w) => w.id === star.id && w.theatreId === id) : null;
+      if (star && !work && !(star.kind === 'challenge' && d.challenges.some((c) => c.id === star.id && c.theatreId === id))) throw new KalaError('not_available', 'That isn’t in this theatre any more.');
+      t.star = star;
+      if (work && !work.picked) { work.picked = true; notify(work.ownerId, 'picked', { system: true, workId: work.id, text: t.name }); }
     }),
     setPicked: write((id: string, on: boolean) => {
       const w = seenWork(id);

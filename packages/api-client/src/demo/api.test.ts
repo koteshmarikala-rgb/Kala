@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { DAY } from '@kala/business-logic';
+import { DAY, starOf } from '@kala/business-logic';
 import type { KalaError } from '@kala/types';
 import { createDemoApi, type DemoApi } from './api';
 import { memoryStore } from './store';
@@ -142,6 +142,7 @@ it('shows members-only videos to members alone', async () => {
   expect((await api.videos()).map((v) => v.id)).toEqual(['kite-film', 'chai-loop', 'strings']);
   await as('kavya');
   await api.updateTheatre('musi', { name: 'Musi University', kind: 'university', about: '', city: '', visibility: 'members', needsInvite: false });
+  await as('arjun'); // In the film club, which closes with its theatre.
   expect((await api.videos()).map((v) => v.id)).toContain('kite-film');
   await as('sara');
   expect((await api.videos()).map((v) => v.id)).toEqual(['chai-loop', 'strings']);
@@ -183,4 +184,37 @@ it('shows members news and activity from their own theatres, and what’s nearby
   expect(await code(api.postUpdate({ kind: 'news', body: 'A story', link: 'https://example.com' }))).toBe('not_allowed');
   await as('meher'); // Not a member.
   expect((await api.happenings()).updates.map((u) => u.id)).toEqual(['u2']);
+});
+
+it('gives a theatre clubs, a star and an audience’s choice', async () => {
+  await as('ananya');
+  const club = { name: 'Poetry Club', kind: 'group' as const, about: '', city: '', visibility: 'public' as const, needsInvite: false };
+  const id = await api.createTheatre(club, 'musi');
+  expect((await api.theatre('musi')).clubs.map((c) => c.id)).toContain(id);
+  expect((await api.theatre(id)).partOf).toMatchObject({ id: 'musi', joined: true });
+  await expect(api.createTheatre({ ...club, name: 'Haiku' }, id)).rejects.toMatchObject({ code: 'not_allowed' });
+  await expect(api.createTheatre(club, 'drums')).rejects.toMatchObject({ code: 'not_allowed' });
+  await expect(api.setStar('musi', { kind: 'work', id: 'poem' })).rejects.toMatchObject({ code: 'not_allowed' });
+  expect((await api.theatre('musi')).loved.length).toBeGreaterThan(0);
+
+  await as('imran'); // Joining a club joins its theatre.
+  await api.joinTheatre(id);
+  expect((await api.theatre('musi')).role).toBe('member');
+
+  await as('kavya');
+  await api.setStar('musi', { kind: 'work', id: 'poem' });
+  expect(starOf(await api.theatre('musi'))).toMatchObject({ kind: 'work', work: { id: 'poem' } });
+  await api.setStar('musi', { kind: 'challenge', id: 'lectures' });
+  expect(starOf(await api.theatre('musi'))).toMatchObject({ kind: 'challenge', challenge: { id: 'lectures' } });
+  await expect(api.setStar('musi', { kind: 'work', id: 'lotus' })).rejects.toMatchObject({ code: 'not_available' });
+  await api.setTheatreRole('musi', 'ananya', 'removed'); // Ananya ran the club alone.
+  expect((await api.theatre(id)).role).toBe('director');
+  await api.updateTheatre('musi', { name: 'Musi University', kind: 'university', about: '', city: '', visibility: 'members', needsInvite: true });
+  expect((await api.theatre(id)).visibility).toBe('members');
+  await as('meher');
+  expect((await api.theatres()).map((t) => t.id)).not.toContain(id);
+  await as('kavya');
+  await api.createTheatre(club);
+  await api.releaseClub(id);
+  expect(await api.theatre(id)).toMatchObject({ partOf: null, name: 'Poetry Club (2)' });
 });

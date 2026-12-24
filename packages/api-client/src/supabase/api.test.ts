@@ -408,6 +408,56 @@ describe.skipIf(!url)('Supabase', () => {
     expect((await mod.api.launchNumbers()).creators.joined).toBe(before.creators.joined);
   });
 
+  it('keeps clubs inside their theatre, and the star in the directors’ hands', async () => {
+    const [jo, kim, lee] = await Promise.all([join('jo'), join('kim'), join('lee')]);
+    const f = (name: string, more: object = {}) => ({ name: `${name} ${stamp}`, kind: 'group' as const, about: '', city: '', visibility: 'public' as const, needsInvite: false, ...more });
+    const home = await jo.api.createTheatre(f('Campus')), other = await jo.api.createTheatre(f('Other campus'));
+    expect(await code(kim.api.createTheatre(f('Dance'), home))).toBe('not_allowed'); // Not a member.
+    await kim.api.joinTheatre(home);
+    const club = await kim.api.createTheatre(f('Dance'), home);
+    expect(await code(jo.api.createTheatre(f('Dance'), other))).toBe('ok'); // Two campuses can each have one.
+    expect(await code(jo.api.createTheatre(f('dance'), home))).toBe('invalid');
+    expect(await code(kim.api.createTheatre(f('Tango'), club))).toBe('not_allowed');
+    expect((await kim.db.from('theatres').update({ part_of: other } as never).eq('id', club)).error).toBeTruthy();
+    expect((await kim.db.from('theatres').update({ star_work_id: null } as never).eq('id', club)).error).toBeTruthy();
+    expect((await visitor.theatre(home)).clubs.map((c) => [c.id, c.partOf!.joined])).toEqual([[club, false]]);
+    await lee.api.joinTheatre(club);
+    expect((await lee.api.theatre(home)).role).toBe('member');
+
+    const photo = (p: Person, theatreId: string) => p.api.createWork({ title: 'Leap', description: '', discipline: 'Dance', tags: [], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, theatreId });
+    const here = await photo(lee, home), inClub = await photo(kim, club);
+    expect(await code(lee.api.setStar(home, { kind: 'work', id: here }))).toBe('not_allowed');
+    expect(await code(jo.api.setStar(home, { kind: 'work', id: inClub }))).toBe('not_available');
+    await jo.api.setStar(home, { kind: 'work', id: here });
+    expect((await lee.api.notifications()).some((n) => n.kind === 'picked')).toBe(true);
+    await lee.api.setLiked(here, true);
+    expect((await visitor.theatre(home)).loved).toEqual([]); // Their own doesn't count.
+    await kim.api.setLiked(here, true);
+    expect(await visitor.theatre(home)).toMatchObject({ star: { kind: 'work', id: here }, loved: [{ id: here }] });
+    await lee.api.deleteWork(here);
+    expect((await visitor.theatre(home)).star).toBeNull();
+
+    // Closing the theatre closes its clubs, and what's in them.
+    await jo.api.updateTheatre(home, f('Campus', { visibility: 'members' }));
+    expect(await code(visitor.theatre(club))).toBe('not_available');
+    expect(await code(visitor.work(inClub))).toBe('not_available');
+    expect((await visitor.theatre(home)).clubs).toEqual([]);
+    await kim.api.updateTheatre(club, f('Dance'));
+    expect((await kim.api.theatre(club)).visibility).toBe('members');
+    expect((await kim.api.theatre(await kim.api.createTheatre(f('Film'), home))).visibility).toBe('members');
+
+    // Kim ran the club alone, so whoever removes them takes over.
+    await jo.api.setTheatreRole(home, kim.id, 'removed');
+    expect((await jo.api.theatre(club)).role).toBe('director');
+    expect(await code(kim.api.theatre(club))).toBe('not_available');
+    expect(await code(kim.api.joinTheatre(club))).toBe('not_allowed');
+    expect(await code(lee.api.releaseClub(club))).toBe('not_allowed');
+    const taken = await lee.api.createTheatre(f('Dance'));
+    await jo.api.deleteTheatre(home);
+    expect(await jo.api.theatre(club)).toMatchObject({ name: `Dance ${stamp} (2)`, partOf: null, visibility: 'members' });
+    expect((await visitor.theatre(taken)).name).toBe(`Dance ${stamp}`);
+  });
+
   it('keeps news and activity to the people they’re for', async () => {
     const hana = await join('hana');
     const make = async (who: Person, name: string, more: object = {}) => who.api.createTheatre({ name: `${name} ${stamp}`, kind: 'group', about: '', city: 'Warangal', visibility: 'members', needsInvite: true, ...more });

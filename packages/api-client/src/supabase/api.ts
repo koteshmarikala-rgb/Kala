@@ -219,15 +219,17 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     async deleteChallenge(id) { done(await db.from('challenges').delete().eq('id', id)); },
     theatres: () => get('theatres'),
     theatre: (id) => get('theatre_page', { theatre: id }),
-    async createTheatre(input) {
+    async createTheatre(input, partOf) {
       const id = crypto.randomUUID();
-      nameTaken((await db.from('theatres').insert({ id, ...theatreRow(input) })).error);
+      nameTaken((await db.from('theatres').insert({ id, ...theatreRow(input), ...(partOf && { part_of: partOf }) })).error);
       return id;
     },
     async updateTheatre(id, input) { nameTaken((await db.from('theatres').update(theatreRow(input)).eq('id', id)).error); },
     async deleteTheatre(id) { done(await db.from('theatres').delete().eq('id', id)); },
     joinTheatre: (theatre, code) => call('join_theatre', { theatre, code: code ?? '' }),
     leaveTheatre: (theatre) => call('leave_theatre', { theatre }),
+    releaseClub: (club) => call('release_club', { club }),
+    setStar: (theatre, star) => call('set_star', { theatre, work: star?.kind === 'work' ? star.id : null, challenge: star?.kind === 'challenge' ? star.id : null }),
     setTheatreRole: (theatre, person, new_role) => call('set_theatre_role', { theatre, person, new_role }),
     setPicked: (work, pick) => call('set_picked', { work, pick }),
     launchNumbers: () => call('launch_numbers'),
