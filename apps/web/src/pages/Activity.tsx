@@ -45,7 +45,7 @@ export function sentence(n: NotificationView): { text: ReactNode; to: string } {
     case 'follow': return { text: <>{b} followed you</>, to: first };
     case 'like': { const felt = n.actors.length === 1 && FELT[n.text as Feeling]; return { text: felt ? <>{b} says {t} {felt}</> : <>{b} liked {t}</>, to: work }; }
     case 'collect': return { text: <>{b} added {t} to a collection</>, to: work };
-    case 'comment': if (n.actors.length === 1 && n.actors[0]!.id === n.work?.ownerId) return { text: <>{b} answered you about {t}: {n.text}</>, to: work };
+    case 'comment': if (n.actors.length === 1 && n.actors[0]!.id === n.work?.ownerId) return { text: <>{b} answered you: {n.text}. It’s about {t}</>, to: work };
       return { text: <>{b} commented on {t}: {n.text}</>, to: work };
     case 'interpretation': return { text: <>{b} interpreted “{n.text}” with {t}</>, to: work };
     case 'picked': return { text: <><strong>{n.text}</strong> picked {t}</>, to: work };
