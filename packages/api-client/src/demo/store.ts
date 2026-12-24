@@ -29,7 +29,10 @@ export interface Data {
   /** a is the person, b the theatre. */
   members: (Pair & { role: TheatreRole | 'removed' })[];
   collections: Collection[];
-  items: { collectionId: string; workId: string; position: number; at: string }[];
+  items: { collectionId: string; workId: string; position: number; at: string; by?: string }[];
+  /** a is the person, b the work. */
+  makers: (Pair & { accepted: boolean })[];
+  showcases: { id: string; theatreId: string; title: string; statement: string; opensAt: string; closesAt: string | null; rooms: { workId: string; label: string }[] }[];
   likes: (Pair & { feeling?: Feeling })[];
   follows: Pair[];
   /** a is the person, b the work. */
@@ -56,7 +59,7 @@ export const memoryStore = (): Store => {
 };
 
 /** Keeps demo data in this browser. If storage is refused, the demo still works until reload. */
-export function browserStore(name = 'kala-demo-v9'): Store {
+export function browserStore(name = 'kala-demo-v10'): Store {
   const open = () => new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('data');

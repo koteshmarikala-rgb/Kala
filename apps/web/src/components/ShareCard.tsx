@@ -1,5 +1,6 @@
 import { Copy, Download, Share2 } from 'lucide-react';
 import type { WorkCard } from '@kala/types';
+import { credit } from '@kala/business-logic';
 import { track } from '@kala/analytics';
 import { isSingleFile, sharedLink, useAct, useShare } from '../lib/api';
 import { download, fit, font, picture, POSTER, usePoster } from '../lib/poster';
@@ -30,7 +31,7 @@ async function draw(g: CanvasRenderingContext2D, logo: CanvasImageSource, w: Wor
   const title = fit(g, w.title, W - EDGE * 2, 2, 72, 44);
   g.fillStyle = POSTER.cream; title.lines.forEach((l, i) => g.fillText(l, EDGE, bottom + i * title.size * 1.1));
   bottom += (title.lines.length - 1) * title.size * 1.1 + 62;
-  const by = fit(g, `by ${w.owner.displayName}`, W - EDGE * 2, 1, 44, 30); g.font = font(400, by.size); g.fillText(by.lines[0]!, EDGE, bottom);
+  const by = fit(g, `by ${credit(w)}`, W - EDGE * 2, 1, 44, 30); g.font = font(400, by.size); g.fillText(by.lines[0]!, EDGE, bottom);
   if (w.challenge) {
     const c = fit(g, `My answer to “${w.challenge.title}”`, W - EDGE * 2, 2, 50, 36);
     g.fillStyle = POSTER.marigold; c.lines.forEach((l, i) => g.fillText(l, EDGE, bottom + 85 + i * c.size * 1.15));

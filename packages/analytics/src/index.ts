@@ -11,8 +11,10 @@ export interface Events {
   theatre_create: { kind: string };
   theatre_join: { kind: string; invited: boolean };
   share_link: { what: 'work' | 'collection' | 'challenge' | 'theatre'; method: 'copy' | 'share' | 'poster' | 'card' };
-  collection_create: { source: 'sheet' | 'page' };
+  collection_create: { source: 'sheet' | 'page' | 'theatre' };
   collection_add: Record<string, never>;
+  maker_ask: { from: 'work' | 'upload' };
+  showcase_create: { works: number };
   follow: { source: 'discover' | 'profile' | 'work' | 'onboarding' };
   like: Record<string, never>;
   feeling: { feeling: string };

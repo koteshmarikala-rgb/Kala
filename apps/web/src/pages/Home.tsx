@@ -8,6 +8,7 @@ import { ChallengePanel, ChallengeRows, CollectionTile, Cover, PairTile, VideoTi
 import { ArtsNews, Happened, PostUpdate, Updates } from '../components/news';
 import { sentence } from './Activity';
 import { Tile } from '../components/Logo';
+import { ShowcaseTile } from '../components/together';
 import { Feelings, Perception } from '../components/Perception';
 import { Suggestions } from '../components/Suggestions';
 import { Avatar, Button, ButtonLink, Chip, Load, Page } from '../components/ui';
@@ -27,6 +28,7 @@ export function Home() {
   const q = useQuery({ queryKey: ['home', me?.id], queryFn: () => api.home() });
   const { data: now } = useQuery({ queryKey: ['happenings', me?.id], queryFn: () => api.happenings() });
   const { data: videos } = useQuery({ queryKey: ['videos', me?.id], queryFn: () => api.videos() });
+  const { data: shows } = useQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() });
   return (
     <Page>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -41,6 +43,7 @@ export function Home() {
           <ForYou />
         </div>
         <Suggestions title="Three to say hello to" />
+        <Section title={shows?.length === 1 ? 'A showcase is open' : 'Showcases open now'} show={shows?.length ?? 0}><div className={`rail grid gap-6 ${shows?.length === 1 ? '' : 'sm:grid-cols-2'}`}>{shows?.slice(0, 2).map((s) => <ShowcaseTile key={s.id} s={s} />)}</div></Section>
         {!h.challenges.length && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-5 sm:p-6"><p className="max-w-xl text-lg">{me?.isAdmin ? 'No challenge is running. A new one each week gives people a reason to come back.' : 'The next challenge is on its way. Until then, see what people made for the last ones.'}</p><ButtonLink to="/challenges" look={me?.isAdmin ? 'primary' : 'quiet'}>{me?.isAdmin ? 'Start one' : 'Past challenges'}</ButtonLink></div>}
         <Section title={h.challenges.length === 1 ? 'Challenge running now' : 'Challenges running now'} show={h.challenges.length} more="/challenges">
           <ChallengePanel c={h.challenges[0]!} />
@@ -69,7 +72,7 @@ export function Home() {
 function LookFirst({ h }: { h: HomeSections }) {
   const { data: me } = useSession();
   const [looked, setLooked] = useState<string[]>([]);
-  const waiting = [...h.forYou, ...h.newArtists, ...h.trending].filter((w) => !w.answered && w.ownerId !== me?.id);
+  const waiting = [...h.forYou, ...h.newArtists, ...h.trending].filter((w) => !w.answered && ![w.owner, ...w.makers].some((p) => p.id === me?.id));
   const left = waiting.filter((w) => !looked.includes(w.id)), next = left.find((w) => w.hasMeaning) ?? left[0];
   // Stays on the same work once it's answered, so the artist's words can be read.
   const shown = looked.at(-1) ?? next?.id;
@@ -172,7 +175,7 @@ function FirstSteps({ h }: { h: HomeSections }) {
   const steps: { letter: 0 | 1 | 2 | 3; done: boolean; title: string; text: string; to: string }[] = [
     { letter: 1, done: h.theatres.length > 0, title: 'Find your theatre', text: 'Your university, city or friends.', to: '/theatres' },
     { letter: 0, done: profile.data.followingCount >= 3, title: 'Follow three people', text: 'Their new work comes to you.', to: '/discover' },
-    { letter: 3, done: mine.data.some((c) => c.count > 0), title: 'Collect a work you love', text: 'Start a list in your own order.', to: '/discover?tab=works' },
+    { letter: 3, done: mine.data.some((c) => c.count > 0 && !c.theatreId), title: 'Collect a work you love', text: 'Start a list in your own order.', to: '/discover?tab=works' },
   ];
   const left = steps.filter((s) => !s.done).length;
   if (!left) return null;

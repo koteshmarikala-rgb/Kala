@@ -294,3 +294,32 @@ it('suggests three people or places that fit, with a hello that can be sent', as
   await api.requestConnection(s.person.id, { reason: s.reason, note: s.hello });
   expect((await api.suggestions()).some((x) => x.kind === 'person' && x.person.id === s.person.id)).toBe(false);
 });
+
+it('puts a second name on a work only after they say yes', async () => {
+  await as('ananya');
+  expect(await api.work('film')).toMatchObject({ askedToMake: true, makers: [], isMaker: false });
+  await api.answerMaker('film', true);
+  expect(await api.work('film')).toMatchObject({ askedToMake: false, isMaker: true, makers: [{ id: 'ananya' }] });
+  expect((await api.profile('ananya')).works.map((w) => w.id)).toContain('film');
+  expect(await code(api.shareView('film', 'Mine too'))).toBe('not_allowed');
+  await api.removeMaker('film', 'ananya');
+  expect((await api.work('film')).makers).toEqual([]);
+});
+
+it('lets members add to their theatre’s collection, and directors make a showcase of it', async () => {
+  await as('kavya');
+  const c = await api.createCollection({ title: 'Ours', description: '', isPublic: false, theatreId: 'musi' }, 'monsoon');
+  expect(await api.collection(c)).toMatchObject({ isPublic: true, theatre: { id: 'musi' }, addedBy: { monsoon: { id: 'kavya' } } });
+  const today = new Date(now).toISOString();
+  const boss = (await api.theatre('musi')).people.find((p) => p.role === 'director')!.person.id, member = (await api.theatre('musi')).people.find((p) => p.role === 'member' && p.person.id !== 'kavya')!.person.id;
+  await as(member);
+  await api.setInCollection(c, 'poem', true);
+  expect(await code(api.setInCollection(c, 'monsoon', false))).toBe('not_allowed');
+  const show = { title: 'Ours, on the wall', statement: '', opensAt: today, closesAt: null, rooms: [{ workId: 'monsoon', label: 'First' }, { workId: 'poem', label: '' }] };
+  expect(await code(api.saveShowcase('musi', show))).toBe('not_allowed');
+  await as(boss);
+  const id = await api.saveShowcase('musi', show);
+  expect((await api.showcase(id)).rooms.map((r) => r.work.id)).toEqual(['monsoon', 'poem']);
+  expect((await api.showcases())[0]).toMatchObject({ id, state: 'open' });
+  expect((await api.work('monsoon')).showcases.map((s) => s.id)).toContain(id);
+});

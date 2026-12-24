@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Brush, Flag, Image, Layers, Lock, Pencil, Share2, Trash2 } from 'lucide-react';
+import { Brush, Flag, Image, UsersRound, Layers, Lock, Pencil, Share2, Trash2 } from 'lucide-react';
 import type { CommentView, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useGate, useSession, useShare } from '../lib/api';
+import { Media } from '../components/Media';
+import { MakersDialog } from '../components/together';
 import { CollectionTile, Cover, LikeButton, Picked, PinButton, VoteButton, Wall } from '../components/cards';
 import { Feelings, Perception, Starters } from '../components/Perception';
 import { Suggestions } from '../components/Suggestions';
@@ -23,31 +25,32 @@ export function WorkPage() {
 function Detail({ w }: { w: WorkDetail }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), navigate = useNavigate(), share = useShare();
   const fresh = (useLocation().state as { fresh?: boolean } | null)?.fresh;
-  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'card' | null>(null);
-  const close = () => setOpen(null), mine = w.ownerId === me?.id;
+  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'card' | 'makers' | null>(null);
+  const close = () => setOpen(null), mine = w.ownerId === me?.id, ours = mine || w.isMaker;
   const { data: challenge } = useQuery({ queryKey: ['challenge', w.challenge?.id, me?.id], queryFn: () => api.challenge(w.challenge!.id), enabled: !!w.challenge && !mine });
   return (
     <>
       {w.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">Moderators have hidden this work. Only its artist and KALA moderators can see it.</p>}
       <div className="grid items-start gap-8 lg:grid-cols-[1.6fr_1fr] lg:gap-12">
         <div className="lg:sticky lg:top-24">
-          {w.mediaKind === 'video' ? <video src={w.mediaUrl!} poster={w.thumbUrl ?? undefined} controls playsInline className="hang max-h-[80dvh] w-full rounded-[4px] bg-ink" />
-            : w.mediaKind === 'image' ? <img src={w.mediaUrl!} alt={w.title} width={w.width} height={w.height} className="hang mx-auto block h-auto max-h-[82dvh] w-auto max-w-full rounded-[4px]" />
-              : w.mediaKind === 'text' ? <div className="hang mx-auto max-w-2xl rounded-[4px] bg-surface px-6 py-10 text-xl leading-relaxed break-words whitespace-pre-line sm:px-12 sm:py-16 sm:text-2xl sm:leading-relaxed">{w.body}</div>
-              : <div className="hang mx-auto max-w-xl overflow-hidden rounded-[4px] bg-surface"><Cover work={w} /><audio src={w.mediaUrl!} controls className="w-full p-3" /></div>}
+          <Media w={w} url={w.mediaUrl} body={w.body} />
         </div>
         <div>
           <h1 className="text-[34px] leading-[1.1] font-semibold break-words">{w.title}</h1>
           <Link to={`/u/${w.owner.username}`} className="mt-4 flex items-center gap-3"><Avatar person={w.owner} size={46} /><span><span className="block font-semibold">{w.owner.displayName}</span><span className="text-muted">{w.owner.city}</span></span>{w.owner.isFounding && <Founding />}</Link>
+          {w.makers.length > 0 && <ul aria-label="Made with">{w.makers.map((p) => <li key={p.id} className="mt-2 flex items-center gap-3"><Link to={`/u/${p.username}`} className="flex min-w-0 items-center gap-3"><Avatar person={p} size={46} /><span className="min-w-0"><span className="block font-semibold">{p.displayName}</span><span className="text-muted">Made it together</span></span></Link>{p.id === me?.id && <button type="button" className="min-h-11 text-muted underline underline-offset-4" onClick={() => act(() => api.removeMaker(w.id, p.id), 'Your name is off this work.')}>Take my name off</button>}</li>)}</ul>}
+          {w.asked.length > 0 && <button type="button" className="mt-2 min-h-11 text-left text-muted underline underline-offset-4" onClick={() => setOpen('makers')}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</button>}
+          {w.askedToMake && <section className="mt-5 rounded-2xl bg-marigold p-5"><h2 className="text-xl font-semibold">Did you make this with {w.owner.displayName}?</h2><p className="mt-1">Say yes, and your name goes beside theirs. It shows on your profile too. You can take it off at any time.</p>
+            <div className="mt-3 flex flex-wrap gap-2"><Button className="!bg-ink !text-canvas hover:!bg-black" onClick={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')}>Yes, add my name</Button><Button look="bare" onClick={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')}>No</Button></div></section>}
           <div className="my-5 flex flex-wrap items-center gap-1.5">
             <Button onClick={() => gate(() => setOpen('collect'))}><Layers size={19} />{w.collected ? 'In your collections' : 'Collect'}</Button>
-            {!mine && <ButtonLink look="soft" to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret</ButtonLink>}
+            {!ours && <ButtonLink look="soft" to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret</ButtonLink>}
             <LikeButton work={w} />
             {!w.hidden && <PinButton work={w} />}
             {!w.hidden && <IconButton label="Share work" onClick={() => share('work', `/w/${w.id}`, w.title)}><Share2 size={20} /></IconButton>}
             {mine && !w.hidden && !w.membersOnly && <IconButton label="Make a card for WhatsApp or Instagram" onClick={() => setOpen('card')}><Image size={20} /></IconButton>}
-            {mine ? <><IconButton label="Edit work" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Delete work" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>
-              : <IconButton label="Report work" onClick={() => gate(() => setOpen('report'))}><Flag size={20} /></IconButton>}
+            {mine ? <>{!w.hidden && <IconButton label="People who made this with you" onClick={() => setOpen('makers')}><UsersRound size={20} /></IconButton>}<IconButton label="Edit work" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Delete work" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>
+              : !w.isMaker && <IconButton label="Report work" onClick={() => gate(() => setOpen('report'))}><Flag size={20} /></IconButton>}
           </div>
           {w.original && <Link to={`/w/${w.original.id}`} className="mb-5 flex items-center gap-4 rounded-2xl bg-green-soft p-3 hover:bg-[#d5e2d9]">
             <span className="block size-20 shrink-0 overflow-hidden rounded-[4px] [&>*]:h-full [&>*]:object-cover"><Cover work={w.original} mini /></span>
@@ -55,6 +58,7 @@ function Detail({ w }: { w: WorkDetail }) {
           </Link>}
           {(w.challenge || w.picked || w.theatre || w.membersOnly) && <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">{w.picked && <Picked work={w} />}{(w.theatre || w.membersOnly) && <span className="inline-flex items-center gap-1.5">{w.membersOnly && <Lock size={15} />}{w.theatre ? <span>{w.membersOnly ? 'Only for members of ' : 'On stage at '}<Link to={`/theatres/${w.theatre.id}`} className="font-medium text-green underline underline-offset-4">{w.theatre.name}</Link></span> : 'Its theatre has closed, so only you can see this'}</span>}{w.challenge && <span>Made for <Link to={`/challenges/${w.challenge.id}`} className="font-medium text-green underline underline-offset-4">{w.challenge.title}</Link></span>}</p>}
           {challenge?.voting && challenge.canEnter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-green-soft p-4"><p className="text-green-deep">{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</p><VoteButton c={challenge} work={w} /></div>}
+          {w.showcases.length > 0 && <p className="mb-5">Shown in {w.showcases.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link to={`/showcases/${s.id}`} className="font-medium text-green underline underline-offset-4">{s.title}</Link></span>)}</p>}
           <Feelings w={w} />
           {!w.hidden && <Perception w={w} one={(c) => <One key={c.id} c={c} w={w} />} onAddMeaning={() => setOpen('edit')} />}
           {w.description && <p className="text-lg break-words whitespace-pre-line">{w.description}</p>}
@@ -65,11 +69,12 @@ function Detail({ w }: { w: WorkDetail }) {
       </div>
       <div className="mt-16">
         {mine && fresh && <Suggestions title="Your work is up. Now meet someone" />}
-        {w.interpretations.length > 0 ? <Section title={plural(w.interpretations.length, 'interpretation')} show={1}><Wall works={w.interpretations} wide below={mine ? (x) => <Button look="bare" className="-ml-5 text-muted" onClick={() => act(() => api.unlinkInterpretation(x.id), 'It’s no longer linked to your work.')}>Unlink from my work</Button> : undefined} /></Section>
-          : !mine && !w.hidden && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-6"><p className="max-w-xl text-lg">Does this make you want to make something? Answer it with a picture, a sound or a few lines, and the two stay linked.</p><ButtonLink to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret this</ButtonLink></div>}
+        {w.interpretations.length > 0 ? <Section title={plural(w.interpretations.length, 'interpretation')} show={1}><Wall works={w.interpretations} wide below={mine ? (x) => <Button look="bare" className="-ml-5 text-muted" aria-label={`Unlink ${x.title} from my work`} onClick={() => act(() => api.unlinkInterpretation(x.id), 'It’s no longer linked to your work.')}>Unlink</Button> : undefined} /></Section>
+          : !ours && !w.hidden && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-6"><p className="max-w-xl text-lg">Does this make you want to make something? Answer it with a picture, a sound or a few lines, and the two stay linked.</p><ButtonLink to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret this</ButtonLink></div>}
         <Section title="Collected in" show={w.inCollections.length}><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{w.inCollections.map((c) => <CollectionTile key={c.id} c={c} />)}</div></Section>
         <Section title={`More from ${w.owner.displayName}`} show={w.moreByOwner.length}><Wall works={w.moreByOwner} wide /></Section>
       </div>
+      {open === 'makers' && <MakersDialog w={w} onClose={close} />}
       {open === 'card' && <ShareCard work={w} onClose={close} />}
       {open === 'collect' && <CollectSheet work={w} onClose={close} />}
       {open === 'report' && <ReportDialog type="work" id={w.id} what="this work" onClose={close} />}

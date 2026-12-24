@@ -19,6 +19,7 @@ import { CollectionPage, Collections } from './pages/Collections';
 import { ProfilePage } from './pages/ProfilePage';
 import { Connections, Notifications } from './pages/Activity';
 import { Messages } from './pages/Messages';
+import { ShowcasePage } from './pages/Showcase';
 import { Watch } from './pages/Watch';
 import { Settings } from './pages/Settings';
 import { Moderation } from './pages/Moderation';
@@ -60,6 +61,7 @@ const routes = [{
     { path: '/theatres', element: <Theatres /> },
     { path: '/theatres/:id', element: <TheatrePage /> },
     { path: '/theatres/:id/join/:code', element: <TheatrePage /> },
+    { path: '/showcases/:id', element: <ShowcasePage /> },
     { path: '/watch', element: <Watch /> },
     { path: '/u/:username', element: <ProfilePage /> },
     { path: '/legal/:page', element: <Legal /> },

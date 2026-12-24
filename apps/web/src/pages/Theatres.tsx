@@ -7,10 +7,11 @@ import type { TheatreFields } from '@kala/schemas';
 import { track } from '@kala/analytics';
 import { starOf } from '@kala/business-logic';
 import { api, plural, useAct, useGate, useSession } from '../lib/api';
-import { ChallengePanel, ChallengeRows, Cover, Wall, WorkTile } from '../components/cards';
+import { PickGrid, ShowcaseForm, ShowcaseTile } from '../components/together';
+import { ChallengePanel, ChallengeRows, CollectionTile, Cover, Wall, WorkTile } from '../components/cards';
 import { PostUpdate, Updates } from '../components/news';
 import { Invite } from '../components/Invite';
-import { ChallengeForm, ReportDialog } from '../components/dialogs';
+import { ChallengeForm, CollectionForm, ReportDialog } from '../components/dialogs';
 import { Avatar, Button, ButtonLink, Check, Chip, Confirm, Dialog, Empty, Field, IconButton, Load, Page, Title } from '../components/ui';
 import { Section } from './Home';
 import { EmptyStage, FirstSteps, stepsLeft, type Step } from '../components/FirstSteps';
@@ -115,7 +116,7 @@ export function TheatrePage() {
 function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string }) {
   const { act } = useAct(), gate = useGate(), navigate = useNavigate();
   const [params, setParams] = useSearchParams(), stage = params.get('stage') ?? '';
-  const [open, setOpen] = useState<'edit' | 'delete' | 'leave' | 'report' | 'challenge' | 'news' | 'invite' | 'star' | 'club' | null>(null), close = () => setOpen(null);
+  const [open, setOpen] = useState<'edit' | 'delete' | 'leave' | 'report' | 'challenge' | 'news' | 'invite' | 'star' | 'club' | 'collection' | 'showcase' | null>(null), close = () => setOpen(null);
   const [releasing, setReleasing] = useState<TheatreCard | null>(null), [everything, setEverything] = useState(false), [skipped, setSkipped] = useState(false);
   const { data: updates } = useQuery({ queryKey: ['updates', t.id, me], queryFn: () => api.updates(t.id), enabled: t.canWatch });
   // The list of theatres sends a director straight to a step, as ?do=invite.
@@ -130,6 +131,7 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
   const invited = !t.needsInvite || !!code, canJoin = !t.role && invited && (!t.partOf || t.partOf.joined || !t.partOf.needsInvite);
   const join = () => gate(async () => { if (await act(async () => { await api.joinTheatre(t.id, code); return true; }, `Welcome to ${t.name}.`)) track('theatre_join', { kind: t.kind, invited: !!code }); });
   const pick = t.canManage ? (w: WorkCard) => <Button look={w.picked ? 'quiet' : 'soft'} className="mt-2" aria-label={`${w.picked ? 'Unpick' : 'Pick'} ${w.title}`} onClick={() => act(() => api.setPicked(w.id, !w.picked), w.picked ? 'No longer picked.' : `Picked. ${w.owner.displayName} is told.`)}><Star size={18} />{w.picked ? 'Unpick' : 'Pick'}</Button> : undefined;
+  const curating = t.collections.length > 0 || (!!t.role && t.works.length > 0), showing = t.showcases.length > 0 || (t.canManage && t.works.length > 1);
   return (
     <>
       {t.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">KALA has hidden this theatre. Only its directors and KALA moderators can see it.</p>}
@@ -167,6 +169,10 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
           {running.map((c) => <ChallengePanel key={c.id} c={c} inside />)}
           {t.canManage && !settingUp && <Button look="quiet" onClick={() => setOpen('challenge')}><Plus size={19} />New challenge</Button>}
         </div>}
+        {showing && <section className="mb-14">
+          <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">{t.showcases.length === 1 ? 'Showcase' : 'Showcases'}</h2>{t.canManage && <Button look="quiet" onClick={() => setOpen('showcase')}><Plus size={19} />New showcase</Button>}</div>
+          {t.showcases.length ? <div className={`grid gap-6 ${t.showcases.length === 1 ? '' : 'sm:grid-cols-2'}`}>{t.showcases.map((s) => <ShowcaseTile key={s.id} s={s} inside />)}</div> : <p className="max-w-2xl text-lg text-muted">Turn the best of this {what} into an exhibition: a page of its own that people walk through, ready to share anywhere.</p>}
+        </section>}
         {(board || clubs) && <div className={`mb-14 grid items-start gap-x-10 gap-y-14 ${board && clubs ? 'lg:grid-cols-2' : ''}`}>
           {board && <section className="min-w-0">
             <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">Notice board</h2>{t.canManage && <Button look="quiet" onClick={() => setOpen('news')}><Plus size={19} />Post a notice</Button>}</div>
@@ -187,6 +193,10 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
           {stages.length > 1 && <div className="mb-7 flex flex-wrap gap-2">{['', ...stages].map((d) => <Chip key={d} on={stage === d} onClick={() => setParams(d ? { stage: d } : {}, { replace: true, preventScrollReset: true })}>{d || 'Every stage'}</Chip>)}</div>}
           {shown.length ? <Wall key={stage} works={shown} wide below={pick} /> : <Empty title={stage ? 'Nothing on this stage yet' : 'The stage is empty'}>{t.role ? <>Share something, or invite the people whose work you’d like to see here.<div className="mt-4"><ButtonLink to={`/upload/theatre/${t.id}`}>Go on stage</ButtonLink></div></> : 'Come back soon.'}</Empty>}
         </section>
+        {curating && <section className="mb-14">
+          <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">Collections</h2>{t.role && <Button look="quiet" onClick={() => setOpen('collection')}><Plus size={19} />New collection</Button>}</div>
+          {t.collections.length ? <div className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{t.collections.map((c) => <CollectionTile key={c.id} c={c} showOwner={false} />)}</div> : <p className="max-w-2xl text-lg text-muted">Gather works around one idea, together. Any member can start a collection, and everyone can add to it.</p>}
+        </section>}
         <Section title="Other challenges" show={others.length}><ChallengeRows cs={others} inside /></Section>
         <Section title="Members" show={t.people.length}>
           <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">{t.people.map(({ person: p, role }) => (
@@ -201,6 +211,8 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
         </Section>
       </>}
       {open === 'challenge' && <Dialog title="New challenge" onClose={close}><ChallengeForm theatre={t} submit="Create challenge" onSubmit={async (f) => { const id = await act(() => api.createChallenge(f, t.id)); if (id) navigate(`/challenges/${id}`); }} /></Dialog>}
+      {open === 'collection' && <Dialog title="New collection" onClose={close}><CollectionForm theatreId={t.id} submit="Create collection" onSubmit={async (f) => { const id = await act(() => api.createCollection(f)); if (id) { track('collection_create', { source: 'theatre' }); navigate(`/c/${id}`); } }} /></Dialog>}
+      {open === 'showcase' && <ShowcaseForm theatreId={t.id} onClose={close} onSaved={(id) => navigate(`/showcases/${id}`)} />}
       {open === 'news' && <PostUpdate kind="update" theatre={t} onClose={close} />}
       {open === 'invite' && <Invite theatre={t} onClose={close} />}
       {open === 'star' && <ChooseStar t={t} onClose={close} />}
@@ -236,7 +248,7 @@ function ChooseStar({ t, onClose }: { t: TheatreDetail; onClose: () => void }) {
     <Dialog title="Who’s on stage now?" onClose={onClose}>
       <p className="mb-4 text-muted">One work or one running challenge stands at the top of the page. When you choose a work, its maker is told.</p>
       {open.length > 0 && <ul className="mb-4 space-y-2">{open.map((c) => <li key={c.id}><button type="button" aria-pressed={mark('challenge', c.id)} onClick={() => choose({ kind: 'challenge', id: c.id })} className="w-full rounded-xl bg-terracotta px-4 py-3 text-left font-semibold aria-pressed:outline-3 aria-pressed:outline-ink">{c.title}</button></li>)}</ul>}
-      <ul className="grid grid-cols-3 gap-2">{t.works.map((w) => <li key={w.id}><button type="button" aria-pressed={mark('work', w.id)} aria-label={`${w.title} by ${w.owner.displayName}`} onClick={() => choose({ kind: 'work', id: w.id })} className="block aspect-square w-full overflow-hidden rounded-[4px] aria-pressed:outline-3 aria-pressed:outline-ink [&>*]:h-full [&>*]:object-cover"><Cover work={w} mini /></button></li>)}</ul>
+      <PickGrid works={t.works} isOn={(w) => mark('work', w.id)} onPick={(w) => choose({ kind: 'work', id: w.id })} />
       {t.star && <Button look="quiet" className="mt-5 w-full" onClick={() => choose(null)}>Let KALA choose</Button>}
     </Dialog>
   );

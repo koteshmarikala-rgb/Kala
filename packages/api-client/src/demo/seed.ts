@@ -36,7 +36,7 @@ const WORKS: W[] = [
   ['poem', 'ravi', 'Rain keeps no address', 'Literature and poetry', ['monsoon', 'typography', 'storytelling'], 1, 'వాన గురించి రాసినది. Written on a bus, finished on a balcony.', { interprets: 'monsoon', theatre: 'musi' }],
   ['wires', 'ananya', 'Parliament', 'Photography', ['monochrome', 'street photography'], 17, 'They were discussing me.'],
   ['tree', 'lakshmi', 'Tree with two peacocks', 'Craft and design', ['kalamkari', 'nature', 'folk'], 24, 'After an old hanging in my grandmother’s house.'],
-  ['tabla', 'vikram', 'Rain on a tin roof', 'Music', ['monsoon', 'folk', 'ambient'], 10, 'Played along with the actual roof, then without it.', { tone: 'rain' }],
+  ['tabla', 'vikram', 'Rain on a tin roof', 'Music', ['monsoon', 'folk', 'ambient'], 10, 'Played along with the actual roof, then without it.', { tone: 'rain', interprets: 'monsoon', theatre: 'musi' }],
   ['auto', 'sara', 'Meter not working', 'Illustration', ['everyday life', 'old city'], 19, 'It has never been working.'],
   ['lotus', 'studio', 'Lotus tank, morning class', 'Painting and drawing', ['nature', 'watercolour'], 12, 'A demonstration piece from our Saturday session.', { theatre: 'saturday', membersOnly: true }],
   ['film', 'ravi', 'Kite, in three frames', 'Film and animation', ['animation', 'storytelling', 'short film'], 5, 'Storyboard for a one-minute film about a very long string.', { theatre: 'musi' }],
@@ -50,7 +50,8 @@ const WORKS: W[] = [
   ['strings', 'vikram', 'Four strings, one breath', 'Music', ['carnatic', 'ambient'], 6.5, 'What the veena does after you stop playing it.', { clip: [360, 640] }],
 ];
 
-const COLLECTIONS: [id: string, owner: string, title: string, about: string, works: string[], isPublic?: boolean, featured?: boolean][] = [
+const COLLECTIONS: [id: string, owner: string, title: string, about: string, works: string[], isPublic?: boolean, featured?: boolean, theatreId?: string][] = [
+  ['c-onerain', 'kavya', 'One rain, many hands', 'Everything that came out of one wet afternoon on campus. Add yours.', ['monsoon', 'poem', 'tabla', 'dancer'], true, false, 'musi'],
   ['c-oldcity', 'arjun', 'Portraits of the old city', 'Ranked by how badly I want to be standing there.', ['dusk', 'arches', 'windows', 'monsoon', 'auto'], true, true],
   ['c-mono', 'arjun', 'Without colour', 'If it still works in grey, it works.', ['arches', 'wires', 'banyan'], true, true],
   ['c-rain', 'kavya', 'Things that sound like rain', 'Pictures, poems and actual sound.', ['poem', 'tabla', 'monsoon'], true, true],
@@ -164,8 +165,15 @@ export function seed(now: number): Data {
     votes: 'arjun>weave ananya>weave meher>weave ravi>chai lakshmi>chai kavya>monsoon arjun>monsoon vikram>dusk sara>lane'.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, challengeId: i < 5 ? 'colour' : 'hyderabad', at: ago(i < 5 ? 5 * DAY : (i - 4) * HOUR) }; }),
     members: 'kavya>musi>director ananya>musi>member ravi>musi>member arjun>musi>member vikram>musi>member studio>saturday>director imran>saturday>member vikram>drums>director studio>drums>member ravi>musi-film>director arjun>musi-film>member kavya>musi-dance>director ananya>musi-dance>member vikram>musi-dance>member'.split(' ')
       .map((x, i) => { const [a, b, role] = x.split('>') as [string, string, 'member' | 'director']; return { a, b, role, at: ago(b === 'drums' ? (8 - i) * HOUR + 2 * DAY : (20 - 4 * i) * DAY > DAY ? (20 - 4 * i) * DAY : (i + 1) * DAY) }; }),
-    collections: COLLECTIONS.map(([id, ownerId, title, description, , isPublic = true, featured = false], i) => ({ id, ownerId, title, description, isPublic, featured, createdAt: ago((4 + i) * DAY) })),
-    items: COLLECTIONS.flatMap(([collectionId, , , , ids], c) => ids.map((workId, position) => ({ collectionId, workId, position, at: ago((c + position + 0.5) * DAY) }))),
+    collections: COLLECTIONS.map(([id, ownerId, title, description, , isPublic = true, featured = false, theatreId = null], i) => ({ id, ownerId, title, description, theatreId, isPublic, featured, createdAt: ago((4 + i) * DAY) })),
+    // The dancer was photographed by Kavya and drawn over by Lakshmi.
+    makers: [{ a: 'lakshmi', b: 'dancer', at: ago(2 * DAY), accepted: true }, { a: 'ananya', b: 'film', at: ago(3 * HOUR), accepted: false }],
+    showcases: [{
+      id: 'one-rain', theatreId: 'musi', title: 'One rain, many hands', opensAt: ago(1 * DAY), closesAt: ago(-13 * DAY),
+      statement: 'It began with one photograph of a wet lane. Then someone wrote to it, someone played to it, and someone danced. Walk through in order.',
+      rooms: [{ workId: 'monsoon', label: 'Where it started. A lane near the old city, a little after four.' }, { workId: 'poem', label: 'Ravi saw the photograph on a bus and finished this on a balcony.' }, { workId: 'tabla', label: 'Turn the sound up. The first ten seconds are the real roof.' }, { workId: 'dancer', label: 'Kavya’s stance, Lakshmi’s line.' }],
+    }],
+    items: COLLECTIONS.flatMap(([collectionId, owner, , , ids, , , theatre], c) => ids.map((workId, position) => ({ by: theatre && position % 2 ? 'ravi' : owner, collectionId, workId, position, at: ago((c + position + 0.5) * DAY) }))),
     likes: Object.entries(LIKES).flatMap(([b, who]) => who.split(' ').map((a, i) => ({ a, b, at: ago((i * 1.6 + 0.4) * DAY), feeling: FELT[b]?.split(' ').find((f) => f.startsWith(`${a}:`))?.split(':')[1] as Feeling | undefined }))),
     follows: FOLLOWS.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, at: ago((i + 1) * DAY) }; }),
     spotlight: 'ananya>arches ananya>monsoon ananya>dancer arjun>arches arjun>dusk arjun>veena kavya>dancer ravi>poem ravi>monsoon'.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, at: ago((20 - i) * HOUR) }; }),
@@ -179,6 +187,7 @@ export function seed(now: number): Data {
       note(2, 'connection_request', 'imran', 24, null, CONNECTIONS[3]![3]),
       note(3, 'like', 'arjun', 10, 'monsoon', 'moved'), note(4, 'like', 'imran', 10.1, 'monsoon', 'create'), note(5, 'like', 'kavya', 10.2, 'monsoon'),
       note(10, 'comment', 'arjun', 16, 'monsoon', VIEWS[1]![4]),
+      note(11, 'maker_request', 'ravi', 3, 'film'), note(12, 'showcase', 'kavya', 23, 'monsoon', 'One rain, many hands'),
       note(6, 'follow', 'studio', 30), note(7, 'follow', 'ravi', 30.1),
       note(8, 'collect', 'imran', 50, 'arches'), note(9, 'interpretation', 'ravi', 21, 'poem', 'First rain, second umbrella'),
     ],

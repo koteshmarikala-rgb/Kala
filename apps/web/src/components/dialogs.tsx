@@ -4,16 +4,20 @@ import { Check as Tick, Plus } from 'lucide-react';
 import { CONNECTION_REASONS, DISCIPLINES, REPORT_REASONS, type Challenge, type Collection, type ConnectionReason, type Profile, type ReportReason, type ReportTarget, type WorkCard } from '@kala/types';
 import type { ChallengeFields } from '@kala/schemas';
 import { track } from '@kala/analytics';
-import { TIMES, api, plural, useAct } from '../lib/api';
+import { TIMES, api, at, day, plural, useAct, useSession } from '../lib/api';
 import { Button, Check, Chip, Dialog, Field } from './ui';
 
-export function CollectionForm({ initial, submit, onSubmit }: { initial?: Collection; submit: string; onSubmit: (f: { title: string; description: string; isPublic: boolean }) => void }) {
+/** A new one can belong to a theatre, whose members then curate it together. `theatreId` starts it there. */
+export function CollectionForm({ initial, theatreId = '', submit, onSubmit }: { initial?: Collection; theatreId?: string; submit: string; onSubmit: (f: { title: string; description: string; isPublic: boolean; theatreId: string | null }) => void }) {
+  const { data: me } = useSession(), { data: all } = useQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres(), enabled: !initial });
+  const [where, setWhere] = useState(theatreId), mine = all?.filter((t) => t.role) ?? [], theatre = mine.find((t) => t.id === where), shared = initial ? !!initial.theatreId : !!where;
   const [f, set] = useState({ title: initial?.title ?? '', description: initial?.description ?? '', isPublic: initial?.isPublic ?? true });
   return (
-    <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(f); }}>
+    <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit({ ...f, theatreId: where || null }); }}>
       <Field label="Name">{(id) => <input id={id} className="field" autoFocus maxLength={80} placeholder="Things that sound like rain" value={f.title} onChange={(e) => set({ ...f, title: e.target.value })} />}</Field>
       <Field label="What ties it together (optional)">{(id) => <textarea id={id} className="field" rows={2} maxLength={500} value={f.description} onChange={(e) => set({ ...f, description: e.target.value })} />}</Field>
-      <Check checked={f.isPublic} onChange={(isPublic) => set({ ...f, isPublic })}>Public. Anyone with the link can see it, and it helps KALA introduce you.</Check>
+      {!initial && mine.length > 0 && <Field label="Who puts it together?">{(id) => <select id={id} className="field" value={where} onChange={(e) => setWhere(e.target.value)}><option value="">Only me</option>{mine.map((t) => <option key={t.id} value={t.id}>Everyone in {t.name}</option>)}</select>}</Field>}
+      {shared ? theatre && <p className="rounded-xl bg-green-soft px-4 py-3">Every member can add works. {theatre.visibility === 'members' ? 'Only members can see it.' : 'Anyone can see it.'}</p> : <Check checked={f.isPublic} onChange={(isPublic) => set({ ...f, isPublic })}>Public. Anyone with the link can see it, and it helps KALA introduce you.</Check>}
       <Button type="submit" className="w-full">{submit}</Button>
     </form>
   );
@@ -39,7 +43,7 @@ export function CollectSheet({ work, onClose }: { work: WorkCard; onClose: () =>
                 <button type="button" aria-pressed={c.containsWork} onClick={() => { if (!c.containsWork) track('collection_add', {}); act(() => api.setInCollection(c.id, work.id, !c.containsWork), c.containsWork ? `Removed from ${c.title}.` : `Added to ${c.title}.`); }}
                   className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-canvas">
                   {c.covers[0] ? <img src={c.covers[0]} alt="" className="size-14 rounded-md object-cover" /> : <span className="size-14 rounded-md bg-green-soft" />}
-                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.title}</span><span className="text-muted">{plural(c.count, 'work')}{!c.isPublic && ', private'}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.title}</span><span className="text-muted">{c.theatre ? `With ${c.theatre.name}` : <>{plural(c.count, 'work')}{!c.isPublic && ', private'}</>}</span></span>
                   <span className={`flex size-8 items-center justify-center rounded-full ${c.containsWork ? 'bg-green text-white' : 'border border-[#cfc9bd]'}`}>{c.containsWork ? <Tick size={18} /> : <Plus size={18} />}</span>
                 </button>
               </li>
@@ -97,10 +101,7 @@ export function ReportDialog({ type, id, what, hint, onClose }: { type: ReportTa
   );
 }
 
-/** A date input's value, in the viewer's own time zone. */
-const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
-const at = (date: string, time: string) => (date ? new Date(`${date}T${time}`).toISOString() : '');
 
 export function ChallengeForm({ initial, theatre, submit, onSubmit }: { initial?: Challenge; theatre?: { name: string } | null; submit: string; onSubmit: (f: ChallengeFields) => void }) {
   const [f, setF] = useState({

@@ -60,6 +60,9 @@ export const NOTIFICATION_KINDS = {
   picked: 'Your work being picked',
   connection_request: 'Connection requests',
   connection_accepted: 'Accepted connections',
+  maker_request: 'Requests to make something together',
+  maker_accepted: 'People joining your work',
+  showcase: 'Your work being shown in a showcase',
   report_outcome: 'Outcomes of your reports',
   content_hidden: 'Moderation of your work',
 } as const;
@@ -131,6 +134,8 @@ export interface Work {
 
 export interface WorkCard extends Work {
   owner: Profile;
+  /** People who made it with the owner and said yes to their name on it. */
+  makers: Profile[];
   theatre: { id: string; name: string } | null;
   challenge: { id: string; title: string } | null;
   /** Null when the original is gone or can't be seen. */
@@ -162,6 +167,13 @@ export interface CommentView extends Comment { author: Profile; replies: Comment
 export interface WorkDetail extends WorkCard {
   /** Null for written pieces. */
   mediaUrl: string | null;
+  /** The caller made this with its owner. */
+  isMaker: boolean;
+  /** The owner has asked the caller to put their name on it. */
+  askedToMake: boolean;
+  /** Asked, and yet to answer. Only the owner receives them. */
+  asked: Profile[];
+  showcases: { id: string; title: string }[];
   original: WorkCard | null;
   interpretations: WorkCard[];
   /** Most felt first. */
@@ -185,18 +197,29 @@ export interface Collection {
   ownerId: string;
   title: string;
   description: string;
+  /** The theatre that curates it together. Null for a personal one. */
+  theatreId: string | null;
+  /** For a theatre's collection, this follows the theatre. */
   isPublic: boolean;
   featured: boolean;
   createdAt: string;
 }
 export interface CollectionCard extends Collection {
   owner: Profile;
+  theatre: { id: string; name: string } | null;
+  /** Members add works to their theatre's collections, and take out their own. */
+  canAdd: boolean;
+  canManage: boolean;
   count: number;
   covers: string[];
   containsWork?: boolean;
   reason?: string;
 }
-export interface CollectionDetail extends CollectionCard { works: WorkCard[] }
+export interface CollectionDetail extends CollectionCard {
+  works: WorkCard[];
+  /** Who chose each work, by its id. Empty for a personal collection. */
+  addedBy: Record<string, { id: string; name: string }>;
+}
 
 export type ConnectionState = 'none' | 'incoming' | 'outgoing' | 'connected';
 export interface ConnectionView {
@@ -367,9 +390,31 @@ export interface TheatreDetail extends TheatreCard {
   /** Smaller theatres inside this one. A club has none. */
   clubs: TheatreCard[];
   challenges: ChallengeCard[];
+  collections: CollectionCard[];
+  /** Newest first. Only directors receive planned ones. */
+  showcases: ShowcaseCard[];
   works: WorkCard[];
   /** Empty for visitors who aren't signed in. */
   people: { person: Profile; role: TheatreRole }[];
+}
+
+/** An exhibition a theatre puts on, with a page of its own. */
+export interface ShowcaseCard {
+  id: string;
+  title: string;
+  statement: string;
+  opensAt: string;
+  /** Null when it stays open. */
+  closesAt: string | null;
+  state: 'planned' | 'open' | 'past';
+  theatre: { id: string; name: string } | null;
+  canManage: boolean;
+  count: number;
+  covers: string[];
+}
+export interface ShowcaseDetail extends ShowcaseCard {
+  /** One work to a room, in the order people walk through. `work.body` has all the words of a written piece. */
+  rooms: { work: WorkCard; mediaUrl: string | null; label: string }[];
 }
 
 /** Someone to meet or somewhere to belong. A person comes with a hello to send through requestConnection. */

@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ImagePlus } from 'lucide-react';
 import type { ChallengeDetail, TheatreCard, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
-import { api, messageOf, timing, useAct, useSession } from '../lib/api';
+import { api, messageOf, plural, timing, useAct, useSession } from '../lib/api';
 import { prepare, type Prepared } from '../lib/media';
 import { toFields, useWorkDraft, WordsInput, WorkInputs } from '../components/WorkForm';
 import { Cover } from '../components/cards';
-import { Button, ButtonLink, Check, Empty, Field, Load, Page, Title } from '../components/ui';
+import { Button, ButtonLink, Check, Chip, Empty, Field, Load, Page, Title } from '../components/ui';
 
 export function Upload() {
   const { id } = useParams();
@@ -50,6 +50,10 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
   const [where, setWhere] = useState(theatreId), [membersOnly, setMembersOnly] = useState(!!original?.membersOnly);
   const { act } = useAct(), navigate = useNavigate(), { data: me } = useSession();
   const { data: all } = useQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
+  // A conversation can lead straight here, as ?with=their-username.
+  const [params] = useSearchParams(), [withIds, setWithIds] = useState<string[] | null>(null);
+  const { data: known } = useQuery({ queryKey: ['connections', me?.id], queryFn: () => api.connections() });
+  const friends = known?.connected.map((c) => c.person) ?? [], chosen = withIds ?? friends.filter((p) => p.username === params.get('with')).map((p) => p.id);
   const mine = all?.filter((t) => t.role) ?? [], theatre = mine.find((t) => t.id === where);
   const choose = async (file?: File) => {
     if (!file) return;
@@ -67,11 +71,12 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
     const { previewUrl: _p, kind, ...m } = written || !media ? { previewUrl: '', kind: 'text', file: null, thumb: null, width: 800, height: 800 } : media;
     const fields = toFields(draft, written);
     setBusy(true);
-    const id = await act(() => api.createWork({ ...fields, ownershipConfirmed: own as true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, ...m }),
+    const id = await act(() => api.createWork({ ...fields, ownershipConfirmed: own as true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, withIds: chosen, ...m }),
       challenge ? 'You’re in. Now see what everyone else made.' : original ? `Your interpretation is up. ${original.owner.displayName} is told.` : 'Your work is up.');
     setBusy(false);
     if (!id) return; // The form stays filled, so trying again is one tap.
     track('work_upload', { media_kind: kind, discipline: fields.discipline, tags_count: fields.tags.length });
+    if (chosen.length) track('maker_ask', { from: 'upload' });
     if (challenge) track('challenge_enter', { media_kind: kind });
     if (original) track('interpretation_create', { media_kind: kind });
     navigate(challenge ? `/challenges/${challenge.id}` : `/w/${id}`, { state: challenge ? { entered: id } : { fresh: true } });
@@ -101,6 +106,11 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
           <Field label="Where should it be shown?" hint={theatre?.visibility === 'members' ? 'Only members of this theatre will see it.' : theatre ? undefined : 'Shown on your profile and across KALA.'}>{(fid) => <select id={fid} className="field" value={theatre?.id ?? ''} onChange={(e) => { setWhere(e.target.value); setMembersOnly(false); }}><option value="">All of KALA</option>{mine.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field>
           {theatre?.visibility === 'public' && <Check checked={membersOnly} onChange={setMembersOnly}>Only members of {theatre.name} can see this</Check>}
         </div>}
+        {friends.length > 0 && <details open={!!params.get('with')} className="rounded-2xl border border-line px-4">
+          <summary className="flex min-h-12 cursor-pointer items-center font-medium">Made with someone?{chosen.length > 0 && ` ${plural(chosen.length, 'person', 'people')}`}</summary>
+          <p className="mb-3 text-muted">They’re asked first. When they say yes, the work carries both names and shows on both profiles.</p>
+          <div className="flex flex-wrap gap-2 pb-4">{friends.map((p) => { const on = chosen.includes(p.id); return <Chip key={p.id} on={on} onClick={() => (on || chosen.length < 5) && setWithIds(on ? chosen.filter((x) => x !== p.id) : [...chosen, p.id])}>{p.displayName}</Chip>; })}</div>
+        </details>}
         <Check checked={own} onChange={setOwn}>I made this work, or I have the right to share it.</Check>
         <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Preparing…' : 'Publish'}</Button>
       </div>

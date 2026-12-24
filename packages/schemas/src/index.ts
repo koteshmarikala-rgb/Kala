@@ -81,8 +81,19 @@ export const collectionFields = z.object({
   title: z.string().trim().min(1, 'Name your collection.').max(80, 'Keep the name under 80 characters.'),
   description: z.string().trim().max(500, 'Keep the description under 500 characters.'),
   isPublic: z.boolean(),
+  /** Only when it's made: the theatre that will curate it together. */
+  theatreId: z.string().nullish().transform((v) => v ?? null),
 });
 export type CollectionFields = z.input<typeof collectionFields>;
+
+export const showcaseFields = z.object({
+  title: z.string().trim().min(1, 'Name the showcase.').max(80, 'Keep the name under 80 characters.'),
+  statement: z.string().trim().max(1000, 'Keep the introduction under 1,000 characters.'),
+  opensAt: z.iso.datetime('Choose a first day.'),
+  closesAt: z.iso.datetime('Choose a last day.').nullable(),
+  rooms: z.array(z.object({ workId: z.string(), label: z.string().trim().max(300, 'Keep each label under 300 characters.') })).min(1, 'Choose at least one work.').max(40, 'A showcase holds up to 40 works.'),
+}).refine((s) => !s.closesAt || s.closesAt > s.opensAt, 'The last day can’t be before the first.');
+export type ShowcaseFields = z.input<typeof showcaseFields>;
 
 export const commentBody = z.string().trim().min(1, 'Write something first.').max(1000, 'Keep comments under 1,000 characters.');
 

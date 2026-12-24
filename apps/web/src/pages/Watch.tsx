@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Film, Lock, Play, Plus } from 'lucide-react';
 import type { VideoCard } from '@kala/types';
+import { credit } from '@kala/business-logic';
+import { Names } from '../components/together';
 import { track } from '@kala/analytics';
 import { ago, api, useSession } from '../lib/api';
 import { LikeButton } from '../components/cards';
@@ -45,7 +47,7 @@ function Screen({ videos }: { videos: VideoCard[] }) {
         <div className="mt-4 flex items-start gap-3">
           <Link to={`/u/${now.owner.username}`} tabIndex={-1} aria-hidden><Avatar person={now.owner} size={46} /></Link>
           <div className="min-w-0 flex-1"><h2 className="text-2xl leading-tight font-semibold break-words"><Link to={`/w/${now.id}`} className="hover:underline">{now.title}</Link></h2>
-            <p className="mt-1 text-muted"><Link to={`/u/${now.owner.username}`} className="text-ink hover:underline">{now.owner.displayName}</Link>, {ago(now.createdAt)}{now.theatre && <>, at <Link to={`/theatres/${now.theatre.id}`} className="text-ink hover:underline">{now.theatre.name}</Link></>}</p></div>
+            <p className="mt-1 text-muted"><Names w={now} className="text-ink hover:underline" />, {ago(now.createdAt)}{now.theatre && <>, at <Link to={`/theatres/${now.theatre.id}`} className="text-ink hover:underline">{now.theatre.name}</Link></>}</p></div>
           <LikeButton work={now} />
         </div>
         {now.membersOnly && <p className="mt-3 flex items-center gap-1.5 text-muted"><Lock size={15} />Only members of its theatre can see this.</p>}
@@ -56,7 +58,7 @@ function Screen({ videos }: { videos: VideoCard[] }) {
         {forms.length > 1 && <div className="mb-4 flex flex-wrap gap-2"><Chip on={!form} onClick={() => setForm('')}>All</Chip>{forms.map((f) => <Chip key={f} on={form === f} onClick={() => setForm(form === f ? '' : f)}>{f}</Chip>)}</div>}
         <ul className="-mx-2">{list.map((v) => (
           <li key={v.id}><button type="button" aria-pressed={v.id === now.id} aria-label={`Play ${v.title} by ${v.owner.displayName}`} onClick={() => pick(v)} className={`flex w-full items-center gap-4 rounded-xl p-2 text-left ${v.id === now.id ? 'bg-green-soft' : 'hover:bg-surface'}`}>
-            <Poster v={v} /><span className="min-w-0"><span className="line-clamp-2 leading-snug font-semibold">{v.title}</span><span className="block truncate text-muted">{v.owner.displayName}</span></span>
+            <Poster v={v} /><span className="min-w-0"><span className="line-clamp-2 leading-snug font-semibold">{v.title}</span><span className="block truncate text-muted">{credit(v)}</span></span>
           </button></li>))}</ul>
       </div>
     </div>
