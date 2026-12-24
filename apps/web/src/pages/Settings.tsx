@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { DISCIPLINES, INTERESTS, NOTIFICATION_KINDS, type NotificationKind, type Profile } from '@kala/types';
+import { DISCIPLINES, INTERESTS, NOTIFICATION_KINDS, STAGE_ROLES, type NotificationKind, type Profile, type StageRole } from '@kala/types';
 import { api, useAct, useSession } from '../lib/api';
 import { prepareAvatar } from '../lib/media';
 import { Avatar, Button, Check, Chip, Confirm, Dialog, Field, Page, Title } from '../components/ui';
@@ -16,7 +16,7 @@ export function Settings() {
 
 function Form({ me }: { me: Profile }) {
   const { act, say } = useAct(), navigate = useNavigate();
-  const [f, setF] = useState({ displayName: me.displayName, bio: me.bio, city: me.city, showCity: me.showCity, link: me.link, disciplines: me.disciplines, interests: me.interests });
+  const [f, setF] = useState({ displayName: me.displayName, bio: me.bio, city: me.city, showCity: me.showCity, link: me.link, disciplines: me.disciplines, interests: me.interests, stageRoles: me.stageRoles, showTheatres: me.showTheatres });
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const [copy, setCopy] = useState(''), [deleting, setDeleting] = useState(false);
   const { data: blocked } = useQuery({ queryKey: ['blocked', me.id], queryFn: () => api.blocked() });
@@ -30,12 +30,14 @@ function Form({ me }: { me: Profile }) {
       </div>
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); act(() => api.updateProfile(f), 'Profile saved.'); }}>
         <Field label="Name">{(id) => <input id={id} className="field" maxLength={60} value={f.displayName} onChange={(e) => set({ displayName: e.target.value })} />}</Field>
-        <Field label="About you">{(id) => <textarea id={id} className="field" rows={3} maxLength={300} value={f.bio} onChange={(e) => set({ bio: e.target.value })} />}</Field>
+        <Field label="One line about you">{(id) => <textarea id={id} className="field" rows={2} maxLength={300} value={f.bio} onChange={(e) => set({ bio: e.target.value })} />}</Field>
         <Field label="Website or social link">{(id) => <input id={id} className="field" inputMode="url" placeholder="https://" value={f.link} onChange={(e) => set({ link: e.target.value })} />}</Field>
         <Field label="City">{(id) => <input id={id} className="field" maxLength={60} value={f.city} onChange={(e) => set({ city: e.target.value })} />}</Field>
         <Check checked={f.showCity} onChange={(showCity) => set({ showCity })}>Show my city on my profile and use it to suggest people nearby</Check>
+        <Check checked={f.showTheatres} onChange={(showTheatres) => set({ showTheatres })}>Show my theatres and clubs on my profile. Members-only ones are shown only to their members.</Check>
+        <fieldset><legend className="font-medium">My roles</legend><p className="mb-2 text-[15px] text-muted">Choose one or both. If you run a theatre and show your theatres, Director is added by itself.</p><div className="flex flex-wrap gap-2">{(Object.keys(STAGE_ROLES) as StageRole[]).map((r) => <Chip key={r} on={f.stageRoles.includes(r)} onClick={() => set({ stageRoles: flip(f.stageRoles, r) })}>{STAGE_ROLES[r]}</Chip>)}</div></fieldset>
         <fieldset><legend className="mb-2 font-medium">Art forms</legend><div className="flex flex-wrap gap-2">{DISCIPLINES.map((d) => <Chip key={d} on={f.disciplines.includes(d)} onClick={() => set({ disciplines: flip(f.disciplines, d) })}>{d}</Chip>)}</div></fieldset>
-        <fieldset><legend className="mb-2 font-medium">Interests, at least 5</legend><div className="flex flex-wrap gap-2">{INTERESTS.map((d) => <Chip key={d} on={f.interests.includes(d)} onClick={() => set({ interests: flip(f.interests, d) })}>{d}</Chip>)}</div></fieldset>
+        <fieldset><legend className="mb-2 font-medium">What I love, at least 5</legend><div className="flex flex-wrap gap-2">{INTERESTS.map((d) => <Chip key={d} on={f.interests.includes(d)} onClick={() => set({ interests: flip(f.interests, d) })}>{d}</Chip>)}</div></fieldset>
         <Button type="submit">Save profile</Button>
       </form>
       <H>Tell me about</H>

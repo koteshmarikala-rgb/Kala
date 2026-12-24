@@ -5,7 +5,7 @@ import { Brush, Flag, Image, Layers, Lock, Pencil, Share2, Trash2 } from 'lucide
 import type { CommentView, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useGate, useSession, useShare } from '../lib/api';
-import { CollectionTile, Cover, LikeButton, Picked, VoteButton, Wall } from '../components/cards';
+import { CollectionTile, Cover, LikeButton, Picked, PinButton, VoteButton, Wall } from '../components/cards';
 import { ShareCard } from '../components/ShareCard';
 import { CollectSheet, ReportDialog } from '../components/dialogs';
 import { toFields, useWorkDraft, WordsInput, WorkInputs } from '../components/WorkForm';
@@ -41,6 +41,7 @@ function Detail({ w }: { w: WorkDetail }) {
             <Button onClick={() => gate(() => setOpen('collect'))}><Layers size={19} />{w.collected ? 'In your collections' : 'Collect'}</Button>
             {!mine && <ButtonLink look="soft" to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret</ButtonLink>}
             <LikeButton work={w} />
+            {!w.hidden && <PinButton work={w} />}
             {!w.hidden && <IconButton label="Share work" onClick={() => share('work', `/w/${w.id}`, w.title)}><Share2 size={20} /></IconButton>}
             {mine && !w.hidden && !w.membersOnly && <IconButton label="Make a card for WhatsApp or Instagram" onClick={() => setOpen('card')}><Image size={20} /></IconButton>}
             {mine ? <><IconButton label="Edit work" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Delete work" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>

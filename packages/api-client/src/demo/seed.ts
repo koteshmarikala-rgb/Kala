@@ -62,8 +62,8 @@ const COLLECTIONS: [id: string, owner: string, title: string, about: string, wor
 ];
 
 const LIKES: Record<string, string> = {
-  dusk: 'ananya arjun sara kavya', monsoon: 'imran arjun ravi vikram kavya', kolam: 'sara meher', arches: 'imran arjun studio', veena: 'kavya ravi', mask: 'kavya sara',
-  chai: 'ravi meher arjun', portrait: 'ananya', dancer: 'vikram lakshmi ananya', poem: 'kavya sara vikram', wires: 'arjun', kites: 'ravi lakshmi', film: 'sara', pots: 'sara studio', night: 'ananya', windows: 'ananya arjun',
+  dusk: 'ananya arjun sara kavya', monsoon: 'imran arjun ravi vikram kavya', kolam: 'sara meher arjun', arches: 'imran arjun studio', veena: 'kavya ravi', mask: 'kavya sara arjun',
+  chai: 'ravi meher arjun', portrait: 'ananya arjun', dancer: 'vikram lakshmi ananya', poem: 'kavya sara vikram', wires: 'arjun', kites: 'ravi lakshmi', film: 'sara', pots: 'sara studio arjun', night: 'ananya', windows: 'ananya arjun',
 };
 const FOLLOWS = 'ananya>arjun ananya>vikram imran>ananya arjun>ananya arjun>imran kavya>vikram kavya>lakshmi sara>imran sara>meher ravi>ananya vikram>kavya lakshmi>kavya studio>ananya meher>sara';
 const COMMENTS: [id: string, work: string, by: string, hours: number, text: string, parent?: string][] = [
@@ -99,7 +99,7 @@ const MESSAGES: [from: string, to: string, hours: number, text: string][] = [
 export function seed(now: number): Data {
   const ago = (ms: number) => new Date(now - ms).toISOString();
   const profile = (id: string, displayName: string, more: Partial<Data['profiles'][number]>): Data['profiles'][number] => ({
-    id, email: `${id}@example.com`, username: id, displayName, role: 'artist', bio: '', city: '', showCity: true, link: '', disciplines: [], interests: [], avatar: null,
+    id, email: `${id}@example.com`, username: id, displayName, role: 'artist', bio: '', city: '', showCity: true, showTheatres: false, link: '', disciplines: [], interests: [], avatar: null,
     isFounding: false, isAdmin: false, onboarded: true, termsAcceptedAt: ago(30 * DAY), termsVersion: TERMS_VERSION, mutedNotifications: [], createdAt: ago(30 * DAY), ...more,
   });
   const works: Data['works'] = WORKS.map(([art, ownerId, title, discipline, tags, days, description, more = {}]) => {
@@ -117,7 +117,7 @@ export function seed(now: number): Data {
   return {
     me: null,
     profiles: [
-      ...PEOPLE.map(([id, name, role, city, disciplines, interests, bio, isFounding = false], i) => profile(id, name, { role, city, disciplines, interests, bio, isFounding, termsAcceptedAt: ago(joinedDaysAgo(i) * DAY) })),
+      ...PEOPLE.map(([id, name, role, city, disciplines, interests, bio, isFounding = false], i) => profile(id, name, { role, city, disciplines, interests, bio, isFounding, showTheatres: ['ananya', 'kavya', 'arjun', 'ravi'].includes(id), ...(['ananya', 'kavya'].includes(id) && { stageRoles: ['performer' as const, 'audience' as const] }), termsAcceptedAt: ago(joinedDaysAgo(i) * DAY) })),
       profile('kala_team', 'KALA team', { role: 'organisation', isAdmin: true, bio: 'Curation and moderation.', disciplines: ['Painting and drawing'] }),
     ],
     works,
@@ -143,6 +143,7 @@ export function seed(now: number): Data {
     items: COLLECTIONS.flatMap(([collectionId, , , , ids], c) => ids.map((workId, position) => ({ collectionId, workId, position, at: ago((c + position + 0.5) * DAY) }))),
     likes: Object.entries(LIKES).flatMap(([b, who]) => who.split(' ').map((a, i) => ({ a, b, at: ago((i * 1.6 + 0.4) * DAY) }))),
     follows: FOLLOWS.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, at: ago((i + 1) * DAY) }; }),
+    spotlight: 'ananya>arches ananya>monsoon ananya>dancer arjun>arches arjun>dusk arjun>veena kavya>dancer ravi>poem ravi>monsoon'.split(' ').map((x, i) => { const [a, b] = x.split('>') as [string, string]; return { a, b, at: ago((20 - i) * HOUR) }; }),
     blocks: [], dismissed: [],
     comments: COMMENTS.map(([id, workId, authorId, hours, body, parentId = null]) => ({ id, workId, authorId, body, parentId, createdAt: ago(hours * HOUR) })),
     connections: CONNECTIONS.map(([from, to, reason, text, status, days], i) => ({ id: `k${i}`, from, to, reason, note: text, status, createdAt: ago(days * DAY), respondedAt: status === 'accepted' ? ago(days * DAY - HOUR) : null })),

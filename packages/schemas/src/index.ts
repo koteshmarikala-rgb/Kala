@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CONNECTION_REASONS, DISCIPLINES, KalaError, REPORT_REASONS, ROLES, THEATRE_KINDS, type ReportReason, type Role, type TheatreKind } from '@kala/types';
+import { CONNECTION_REASONS, DISCIPLINES, KalaError, REPORT_REASONS, ROLES, STAGE_ROLES, THEATRE_KINDS, type ReportReason, type Role, type StageRole, type TheatreKind } from '@kala/types';
 
 export const TERMS_VERSION = '2026-12-draft';
 
@@ -25,7 +25,10 @@ export const onboarding = profileFields.omit({ link: true }).extend({
 });
 export type OnboardingInput = z.input<typeof onboarding>;
 
-export const profileUpdate = profileFields.partial();
+export const profileUpdate = profileFields.extend({
+  stageRoles: z.array(z.enum(Object.keys(STAGE_ROLES) as [StageRole, ...StageRole[]])).min(1, 'Choose at least one role.').transform((r) => [...new Set(r)]),
+  showTheatres: z.boolean(),
+}).partial();
 export type ProfileUpdate = z.input<typeof profileUpdate>;
 
 export const workFields = z.object({

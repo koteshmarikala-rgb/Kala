@@ -38,6 +38,10 @@ export interface KalaApi {
   /** Notes how someone who just joined found KALA. Only the first answer counts. */
   recordArrival(via: Arrival): Promise<void>;
   updateProfile(patch: ProfileUpdate): Promise<void>;
+  /** Puts a work in the member's spotlight, which holds three, or takes it out. */
+  setPinned(workId: string, on: boolean): Promise<void>;
+  /** The ids of the works in the member's own spotlight. */
+  mySpotlight(): Promise<string[]>;
   setAvatar(image: Blob | null): Promise<void>;
   setNotificationMuted(kind: NotificationKind, muted: boolean): Promise<void>;
   exportData(): Promise<string>;

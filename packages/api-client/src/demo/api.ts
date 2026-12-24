@@ -1,5 +1,5 @@
 import {
-  KalaError, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
+  BADGES, KalaError, type Badge, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
   type Message, type Profile, type TheatreCard, type Update, type Win, type WorkCard,
 } from '@kala/types';
 import {
@@ -123,7 +123,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     return made;
   };
   const toProfile = ({ email: _email, avatar, ...p }: ProfileRow): Profile =>
-    ({ ...p, city: p.showCity || p.id === d.me ? p.city : '', avatarUrl: url(avatar) });
+    ({ ...p, stageRoles: p.stageRoles ?? [p.role === 'enthusiast' ? 'audience' : 'performer'], city: p.showCity || p.id === d.me ? p.city : '', avatarUrl: url(avatar) });
   const toWork = (w: WorkRow, reason?: string): WorkCard => {
     const { media: _m, thumb, ...rest } = w;
     const challenge = d.challenges.find((c) => c.id === w.challengeId), original = works().find((o) => o.id === w.interpretsId);
@@ -158,6 +158,16 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
   /** A club that goes its own way may find its name taken. */
   const release = (t: Data['theatres'][number]) => { const plain = t.name; for (let n = 2; nameUsed(t.name, null, t.id); n++) t.name = `${plain.slice(0, 74)} (${n})`; t.partOf = null; };
   const entriesOf = (c: Challenge) => works().filter((w) => w.challengeId === c.id).sort((a, b) => Number(b.picked) - Number(a.picked) || by<WorkRow>((w) => w.createdAt)(a, b));
+  /** Badges count only what everyone can see. */
+  const badgesOf = (p: ProfileRow): Badge[] => {
+    const open = d.works.filter((w) => !w.hidden && !w.membersOnly), byThem = open.filter((w) => w.ownerId === p.id);
+    const seen = open.filter((w) => w.ownerId !== p.id && (d.likes.some((l) => l.a === p.id && l.b === w.id) || d.comments.some((c) => c.authorId === p.id && c.workId === w.id)));
+    const earned: Record<Badge, boolean> = {
+      founding: p.isFounding, front_row: seen.length >= 10, curator: d.collections.some((c) => c.ownerId === p.id && c.isPublic && d.items.filter((i) => i.collectionId === c.id && open.some((w) => w.id === i.workId)).length >= 5),
+      interpreter: byThem.some((w) => w.interpretsId), debut: byThem.length > 0,
+    };
+    return (Object.keys(BADGES) as Badge[]).filter((b) => earned[b]);
+  };
   /** Votes are taken until two days after the last day, so that late answers get a fair chance. */
   const votesClose = (c: Challenge) => Date.parse(c.endsAt) + 2 * DAY;
   /** The most voted for, once voting has closed. A tie is shared, and one vote alone isn't an audience. */
@@ -285,6 +295,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     }
     d.works = d.works.filter((x) => x.id !== id);
     d.votes = d.votes.filter((v) => v.b !== id);
+    d.spotlight = d.spotlight.filter((s) => s.b !== id);
     for (const x of d.works) if (x.interpretsId === id) x.interpretsId = null;
     d.items = d.items.filter((i) => i.workId !== id);
     d.likes = d.likes.filter((l) => l.b !== id);
@@ -315,7 +326,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       let p = d.profiles.find((x) => x.email === e);
       if (!p) {
         p = {
-          id: uid(), email: e, username: '', displayName: '', role: 'artist', bio: '', city: '', showCity: true, link: '', disciplines: [], interests: [],
+          id: uid(), email: e, username: '', displayName: '', role: 'artist', bio: '', city: '', showCity: true, showTheatres: false, link: '', disciplines: [], interests: [],
           avatar: null, isFounding: false, isAdmin: false, onboarded: false, termsAcceptedAt: null, termsVersion: null, mutedNotifications: [], createdAt: iso(),
         };
         d.profiles.push(p);
@@ -335,6 +346,14 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     recordVisit: write(() => { const id = need().id, day = indiaDay(now()), mine = (d.visits[id] ??= []); if (!mine.includes(day)) mine.push(day); }),
     recordArrival: write((via: Arrival) => { d.arrivals[need().id] ??= via; }),
     updateProfile: write((patch) => { Object.assign(need(), check(profileUpdate, patch)); }),
+    setPinned: write((id: string, on: boolean) => {
+      const me = need().id;
+      if (on && seenWork(id).hidden) throw gone();
+      const shown = d.spotlight.filter((s) => s.a === me && s.b !== id && works().some((w) => w.id === s.b));
+      if (on && shown.length >= 3) throw new KalaError('not_allowed', 'Your spotlight holds three works. Unpin one first.');
+      d.spotlight = toggle(d.spotlight, id, on);
+    }),
+    mySpotlight: read(() => d.spotlight.filter((s) => s.a === d.me).map((s) => s.b)),
     setAvatar: write((image: Blob | null) => {
       if (image && checkFile(image) !== 'image') throw new KalaError('invalid', 'Choose an image for your photo.');
       const p = need();
@@ -355,6 +374,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         comments: d.comments.filter((c) => c.authorId === p.id),
         messagesSent: d.messages.filter((m) => m.from === p.id).map((m) => ({ to: person(m.to)?.username, body: m.body, sentAt: m.createdAt })),
         updates: d.updates.filter((u) => u.authorId === p.id).map((u) => ({ body: u.body, link: u.link, postedAt: u.createdAt })),
+        spotlight: d.spotlight.filter((s) => s.a === p.id).map((s) => d.works.find((w) => w.id === s.b)?.title),
         votes: d.votes.filter((v) => v.a === p.id).map((v) => ({ challenge: d.challenges.find((c) => c.id === v.challengeId)?.title, work: d.works.find((w) => w.id === v.b)?.title, votedAt: v.at })),
         daysVisited: d.visits[p.id] ?? [], arrivedFrom: d.arrivals[p.id] ?? null,
       }, null, 2);
@@ -372,7 +392,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         me: null,
         collections: d.collections.filter((c) => !mine.has(c.id)), items: d.items.filter((i) => !mine.has(i.collectionId)),
         comments: d.comments.filter((c) => !comments.has(c.id) && !(c.parentId && comments.has(c.parentId))),
-        likes: without(d.likes), votes: d.votes.filter((v) => v.a !== id), members: d.members.filter((m) => m.a !== id), follows: without(d.follows), blocks: without(d.blocks), dismissed: without(d.dismissed),
+        likes: without(d.likes), votes: d.votes.filter((v) => v.a !== id), spotlight: d.spotlight.filter((s) => s.a !== id), members: d.members.filter((m) => m.a !== id), follows: without(d.follows), blocks: without(d.blocks), dismissed: without(d.dismissed),
         connections: d.connections.filter((c) => c.from !== id && c.to !== id),
         messages: d.messages.filter((m) => m.from !== id && m.to !== id),
         notifications: d.notifications.filter((n) => n.userId !== id && n.actorId !== id), updates: d.updates.filter((u) => u.authorId !== id),
@@ -698,7 +718,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         ...toArtist(p, myTaste()), isMe,
         followingCount: d.follows.filter((f) => f.a === p.id && canSee(f.b)).length, connectionCount: theirs.length,
         mutuals: isMe ? [] : theirs.filter((id) => mine.has(id)).map((id) => toProfile(person(id)!)),
-        theatres: d.theatres.filter((t) => roleIn(t.id, p.id) && !t.hidden && canWatch(t.id)).map((t) => ({ id: t.id, name: t.name })), wins: winsOf(p.id),
+        theatres: !isMe && !p.showTheatres ? [] : d.theatres.filter((t) => roleIn(t.id, p.id) && !t.hidden && canWatch(t.id)).sort((a, b) => Number(!!a.partOf) - Number(!!b.partOf) || a.name.localeCompare(b.name)).map((t) => ({ id: t.id, name: t.name, role: roleIn(t.id, p.id)! })),
+        spotlight: d.spotlight.filter((s) => s.a === p.id).flatMap((s) => works().filter((w) => w.id === s.b)).slice(0, 3).map((w) => toWork(w)), badges: badgesOf(p), wins: winsOf(p.id),
         works: d.works.filter((w) => w.ownerId === p.id && workVisible(w)).sort(by((w) => w.createdAt)).map((w) => toWork(w)),
         collections: d.collections.filter((c) => c.ownerId === p.id && (isMe || c.isPublic)).map((c) => toCollection(c)),
       };

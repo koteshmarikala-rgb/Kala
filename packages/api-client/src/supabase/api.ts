@@ -131,9 +131,11 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     recordArrival: (via) => call('record_arrival', { via }),
     async updateProfile(patch) {
       const f = check(profileUpdate, patch);
-      const row = { display_name: f.displayName, bio: f.bio, city: f.city, show_city: f.showCity, link: f.link, disciplines: f.disciplines, interests: f.interests };
+      const row = { display_name: f.displayName, bio: f.bio, city: f.city, show_city: f.showCity, link: f.link, disciplines: f.disciplines, interests: f.interests, stage_roles: f.stageRoles, show_theatres: f.showTheatres };
       done(await db.from('profiles').update(row).eq('id', await uid()));
     },
+    setPinned: (work, pinned) => call('set_spotlight', { work, pinned }),
+    mySpotlight: () => call('my_spotlight'),
     async setAvatar(image) {
       if (image && checkFile(image) !== 'image') throw new KalaError('invalid', 'Choose an image for your photo.');
       const me = await uid();

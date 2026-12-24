@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { AudioLines, Check, Heart, Layers, Lock, Palette, Play, Star, TextQuote, Timer, Trophy, Vote } from 'lucide-react';
+import { AudioLines, Check, Heart, Layers, Lock, Palette, Pin, Play, Star, TextQuote, Timer, Trophy, Vote } from 'lucide-react';
 import type { ArtistCard, ChallengeCard, CollectionCard, InterpretationPair, VideoCard, Win, WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
+import { useQuery } from '@tanstack/react-query';
 import { api, plural, takes, timing, useAct, useGate, useSession } from '../lib/api';
 import { Avatar, Button, ButtonLink, Founding, IconButton } from './ui';
 import { CollectSheet, ConnectDialog } from './dialogs';
@@ -196,6 +197,14 @@ export const Chosen = ({ picked, votes, by }: { picked: boolean; votes: number |
   {votes !== null && <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-sm font-medium text-marigold"><Trophy size={14} className="shrink-0" />Audience’s choice, {plural(votes, 'vote')}</span>}
   {picked && <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-marigold px-2.5 py-0.5 text-sm font-medium"><Star size={14} className="shrink-0" /><span className="truncate">Picked by {by ?? 'KALA'}</span></span>}
 </>;
+
+/** Puts a work in the member's own spotlight, or takes it out. */
+export function PinButton({ work }: { work: WorkCard }) {
+  const { data: me } = useSession(), { act } = useAct(), gate = useGate();
+  const { data: pins } = useQuery({ queryKey: ['spotlight', me?.id], queryFn: () => api.mySpotlight(), enabled: !!me?.onboarded });
+  const on = !!pins?.includes(work.id);
+  return <IconButton label={on ? 'Take out of my spotlight' : 'Put in my spotlight'} aria-pressed={on} onClick={() => gate(() => act(() => api.setPinned(work.id, !on), on ? 'Out of your spotlight.' : 'In your spotlight, at the top of your profile.'))}><Pin size={20} className={on ? 'fill-marigold' : ''} /></IconButton>;
+}
 
 /** One vote for each challenge. Voting again elsewhere moves it. */
 export function VoteButton({ c, work, className = '' }: { c: Pick<ChallengeCard, 'id' | 'voting' | 'canEnter' | 'myVote'>; work: WorkCard; className?: string }) {

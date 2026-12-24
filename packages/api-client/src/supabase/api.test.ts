@@ -18,7 +18,7 @@ describe.skipIf(!url)('Supabase', () => {
   const stamp = Date.now().toString(36);
   let ana: Person, ben: Person, cy: Person, mod: Person, visitor: KalaApi, visitorDb: SupabaseClient;
 
-  async function join(name: string, more: { city?: string; showCity?: boolean; onboard?: boolean } = {}): Promise<Person> {
+  async function join(name: string, more: { city?: string; showCity?: boolean; onboard?: boolean; role?: 'enthusiast' } = {}): Promise<Person> {
     const email = `${name}-${stamp}@example.com`, password = `pw-${stamp}-${name}`, username = `${name}_${stamp}`;
     const { data, error } = await root.auth.admin.createUser({ email, password, email_confirm: true });
     if (error) throw error;
@@ -26,7 +26,7 @@ describe.skipIf(!url)('Supabase', () => {
     await db.auth.signInWithPassword({ email, password });
     const api = createSupabaseApi(url, key, { siteUrl: 'http://localhost:5173', client: db });
     if (more.onboard !== false) await api.completeOnboarding({
-      role: 'artist', displayName: name, username, bio: '', city: more.city ?? 'Hyderabad', showCity: more.showCity ?? true,
+      role: more.role ?? 'artist', displayName: name, username, bio: '', city: more.city ?? 'Hyderabad', showCity: more.showCity ?? true,
       disciplines: ['Photography'], interests: ['Ink', 'Folk', 'Monsoon', 'Colour', 'Nature'], adult: true, terms: true,
     });
     return { id: data.user!.id, name: username, db, api };
@@ -507,6 +507,54 @@ describe.skipIf(!url)('Supabase', () => {
     expect(await code(oz.api.castVote(own, entry))).toBe('ok');
     await max.api.updateTheatre(t, { name: `Jury ${stamp}`, kind: 'group', about: '', city: '', visibility: 'members', needsInvite: false });
     expect(await code(mod.api.featureChallenge(own, true))).toBe('not_allowed');
+  });
+
+  it('shows a profile’s roles, spotlight and badges, and its theatres only when asked to', async () => {
+    const [pia, quin, rex] = await Promise.all([join('pia', { role: 'enthusiast' }), join('quin'), join('rex')]);
+    const photo = (p: Person, title: string, more: object = {}) => p.api.createWork({ title, description: '', discipline: 'Photography', tags: [], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, ...more });
+    const page = (who: { profile: Person['api']['profile'] }, p: Person) => who.profile(p.name);
+    expect((await page(visitor, pia)).stageRoles).toEqual(['audience']);
+    expect((await page(visitor, quin)).stageRoles).toEqual(['performer']);
+    await pia.api.updateProfile({ stageRoles: ['audience', 'performer'] });
+    expect((await page(quin.api, pia)).stageRoles).toEqual(['audience', 'performer']);
+    expect(await code(pia.api.updateProfile({ stageRoles: [] }))).toBe('invalid');
+    expect((await pia.db.from('profiles').update({ stage_roles: ['director'] } as never).eq('id', pia.id)).error).toBeTruthy();
+
+    const club = { kind: 'group' as const, about: '', city: '', needsInvite: false }, open_ = await quin.api.createTheatre({ ...club, name: `Shown ${stamp}`, visibility: 'public' }), closed = await quin.api.createTheatre({ ...club, name: `Unshown ${stamp}`, visibility: 'members' });
+    expect((await page(pia.api, quin)).theatres).toEqual([]);
+    expect((await page(quin.api, quin)).theatres).toHaveLength(2);
+    await quin.api.updateProfile({ showTheatres: true });
+    expect((await page(pia.api, quin)).theatres).toEqual([{ id: open_, name: `Shown ${stamp}`, role: 'director' }]); // The other is only for its members.
+
+    const ids = []; for (const t of ['One', 'Two', 'Three', 'Four']) ids.push(await photo(quin, t));
+    const inside = await photo(quin, 'Inside', { theatreId: closed });
+    expect(await code(pia.api.setPinned(inside, true))).toBe('not_available');
+    for (const id of ids.slice(0, 3)) await pia.api.setPinned(id, true);
+    expect(await code(pia.api.setPinned(ids[3]!, true))).toBe('not_allowed');
+    await pia.api.setPinned(ids[0]!, false); await pia.api.setPinned(ids[3]!, true);
+    expect((await page(rex.api, pia)).spotlight.map((w) => w.id)).toEqual([ids[1], ids[2], ids[3]]);
+    expect((await pia.api.mySpotlight()).sort()).toEqual([ids[1], ids[2], ids[3]].sort());
+    expect((await pia.db.from('spotlight').insert({ user_id: rex.id, work_id: ids[0] } as never)).error).toBeTruthy();
+    expect(JSON.parse(await pia.api.exportData())).toMatchObject({ spotlight: ['Two', 'Three', 'Four'], votes: [] });
+    await quin.api.setPinned(inside, true);
+    expect((await page(quin.api, quin)).spotlight).toHaveLength(1);
+    expect((await page(rex.api, quin)).spotlight).toEqual([]);
+
+    expect((await page(visitor, pia)).badges).toEqual([]);
+    expect((await page(visitor, quin)).badges).toEqual(['debut']);
+    for (let i = 0; i < 6; i++) ids.push(await photo(quin, `More ${i}`));
+    for (const id of ids) await pia.api.setLiked(id, true);
+    const c = await pia.api.createCollection({ title: 'Best', description: '', isPublic: true });
+    for (const id of ids.slice(0, 5)) await pia.api.setInCollection(c, id, true);
+    await mod.api.setFounding(pia.id, true);
+    expect((await page(visitor, pia)).badges).toEqual(['founding', 'front_row', 'curator']);
+    await photo(rex, 'Reply', { interpretsId: ids[0] });
+    expect((await page(visitor, rex)).badges).toEqual(['interpreter', 'debut']);
+
+    await quin.api.setBlocked(rex.id, true);
+    expect(await code(page(rex.api, quin))).toBe('not_available');
+    expect((await page(rex.api, pia)).spotlight).toEqual([]); // Quin's works are gone for them everywhere.
+    expect((await rex.api.discoverArtists({ q: pia.name }))[0]!.reasons.join()).toContain('Founding member');
   });
 
   it('keeps news and activity to the people they’re for', async () => {

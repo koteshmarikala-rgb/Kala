@@ -19,6 +19,18 @@ export const ROLES = {
   organisation: 'Art organisation',
 } as const;
 export type Role = keyof typeof ROLES;
+/** What someone does here. They can choose both. Directors aren't chosen: they run a theatre. */
+export const STAGE_ROLES = { performer: 'Performer', audience: 'Audience' } as const;
+export type StageRole = keyof typeof STAGE_ROLES;
+/** Earned by taking part, by watching as much as by making. Challenge wins are shown separately. */
+export const BADGES = {
+  founding: ['Founding member', 'Here from the very beginning'],
+  front_row: ['Front row', 'Appreciated or commented on 10 works by other people'],
+  curator: ['Curator', 'Made a public collection of 5 works or more'],
+  interpreter: ['First interpretation', 'Answered someone’s work with one of their own'],
+  debut: ['Debut', 'Shared a first work with everyone'],
+} as const;
+export type Badge = keyof typeof BADGES;
 
 export const CONNECTION_REASONS = [
   'I like your work', 'I want to collaborate', 'I would like feedback',
@@ -62,6 +74,9 @@ export interface Profile {
   username: string;
   displayName: string;
   role: Role;
+  stageRoles: StageRole[];
+  /** Whether other people see their theatres and clubs on their profile. */
+  showTheatres: boolean;
   bio: string;
   city: string;
   showCity: boolean;
@@ -201,8 +216,11 @@ export interface ProfileDetail extends ArtistCard {
   followingCount: number;
   connectionCount: number;
   mutuals: Profile[];
-  /** The ones the viewer is allowed to know about. */
-  theatres: { id: string; name: string }[];
+  /** The ones the viewer is allowed to know about. Empty for others unless `showTheatres`. */
+  theatres: { id: string; name: string; role: TheatreRole }[];
+  /** Up to three works they put at the top, theirs or other people's. */
+  spotlight: WorkCard[];
+  badges: Badge[];
   wins: Win[];
   works: WorkCard[];
   collections: CollectionCard[];

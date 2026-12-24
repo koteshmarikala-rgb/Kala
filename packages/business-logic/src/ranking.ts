@@ -59,7 +59,7 @@ export function scoreArtist(me: Taste, them: Taste, theirWorkIds: Set<string>, i
     tags.length ? `You both return to ${list(tags)}` : 'Works in an art form you chose');
   score += add(W.engagement * Math.min(1, jaccard(me.engagedTags, them.engagedTags) * 1.5), 'Responds to the same kind of work');
   if (sameCity(me.profile.city, them.profile.city)) score += add(W.location, `Also in ${them.profile.city}`);
-  if (isFounding) score += add(W.foundingBonus, 'Founding creator');
+  if (isFounding) score += add(W.foundingBonus, 'Founding member');
   reasons.sort((a, b) => b[0] - a[0]);
   return { score: Math.min(100, Math.round(score)), reasons: reasons.map((r) => r[1]) };
 }

@@ -30,7 +30,7 @@ export function Avatar({ person, size = 40 }: { person: Profile; size?: number }
   return <span aria-hidden style={{ ...style, background: tint }} className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white">{[...new Intl.Segmenter().segment(person.displayName || '?')][0]!.segment}</span>;
 }
 
-export const Founding = () => <span className="rounded-full bg-marigold px-2.5 py-0.5 text-sm font-medium whitespace-nowrap">Founding creator</span>;
+export const Founding = () => <span className="rounded-full bg-marigold px-2.5 py-0.5 text-sm font-medium whitespace-nowrap">Founding member</span>;
 
 export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId();
