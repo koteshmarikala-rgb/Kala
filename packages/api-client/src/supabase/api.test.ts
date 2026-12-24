@@ -181,7 +181,7 @@ describe.skipIf(!url)('Supabase', () => {
     const soon = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
     const words = (p: Person, more: Partial<NewWork> = {}) => p.api.createWork({ title: 'Lines', description: '', discipline: 'Literature and poetry', tags: [], noAiTraining: true, ownershipConfirmed: true, body: 'First line', file: null, thumb: null, width: 800, height: 800, ...more });
     const theatre = (p: Person, name: string, more = {}) => p.api.createTheatre({ name: `${name} ${stamp}`, kind: 'university', about: '', city: '', visibility: 'public', needsInvite: false, ...more });
-    const challenge = { title: 'Rain', brief: '', disciplines: [], openToAll: false, startsAt: soon(-1), endsAt: soon(24) };
+    const challenge = { title: 'Rain', brief: '', disciplines: [], openToAll: false, minutes: 10, needs: 'A phone', startsAt: soon(-1), endsAt: soon(24) };
 
     it('keeps everything in a members-only theatre inside, files included', async () => {
       const t = await theatre(ana, 'Closed', { visibility: 'members' }), id = await share(ana, 'x').then(() => ana.api.createWork({ title: 'Inside', description: '', discipline: 'Photography', tags: ['secrettag'], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 9, height: 9, theatreId: t }));
@@ -456,6 +456,57 @@ describe.skipIf(!url)('Supabase', () => {
     await jo.api.deleteTheatre(home);
     expect(await jo.api.theatre(club)).toMatchObject({ name: `Dance ${stamp} (2)`, partOf: null, visibility: 'members' });
     expect((await visitor.theatre(taken)).name).toBe(`Dance ${stamp}`);
+  });
+
+  it('counts one secret vote each, and shows the audience’s choice once voting has closed', async () => {
+    const [max, nia, oz] = await Promise.all([join('max'), join('nia'), join('oz')]);
+    const at = (hours: number) => new Date(Date.now() + hours * 3600_000).toISOString();
+    const f = { title: `Vote ${stamp}`, brief: '', disciplines: [], openToAll: false, minutes: 10, needs: 'A phone camera is enough', startsAt: at(-200), endsAt: at(5) };
+    const c = await mod.api.createChallenge(f);
+    const enter = (p: Person, title: string) => p.api.createWork({ title, description: '', discipline: 'Photography', tags: [], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, challengeId: c });
+    const a = await enter(max, 'A'), b = await enter(nia, 'B');
+    expect(await code(visitor.castVote(c, a))).not.toBe('ok');
+    expect(await code(max.api.castVote(c, a))).toBe('not_allowed'); // Their own.
+    await max.api.castVote(c, b); await oz.api.castVote(c, b); await oz.api.castVote(c, a); await oz.api.castVote(c, b);
+    expect(await nia.api.challenge(c)).toMatchObject({ voting: true, voterCount: 2, myVote: null, audience: [], minutes: 10, needs: f.needs });
+    expect((await oz.api.challenge(c)).myVote).toBe(b);
+    expect((await nia.db.from('votes').select()).data).toEqual([]);
+    expect((await oz.db.from('votes').select()).data).toHaveLength(1);
+    expect((await oz.db.from('votes').insert({ challenge_id: c, voter_id: nia.id, work_id: a } as never)).error).toBeTruthy();
+    expect((await nia.db.rpc('audience_choice' as never, { challenge: c } as never)).error).toBeTruthy();
+    expect(JSON.parse(await oz.api.exportData())).toMatchObject({ votes: [{ challenge: f.title, work: 'B' }], daysVisited: expect.any(Array) });
+
+    expect(await code(nia.api.setExample(c, b))).toBe('not_allowed');
+    await mod.api.setExample(c, b);
+    expect((await visitor.challenge(c)).example!.id).toBe(b);
+    expect(await code(nia.api.featureChallenge(c, true))).toBe('not_allowed');
+    expect((await mod.db.from('challenges').update({ featured: true } as never).eq('id', c)).error).toBeTruthy();
+    const other = await mod.api.createChallenge({ ...f, title: `Other ${stamp}` });
+    await mod.api.featureChallenge(other, true); await mod.api.featureChallenge(c, true);
+    expect((await visitor.challenges()).filter((x) => x.featured).map((x) => x.id)).toEqual([c]);
+    await mod.api.deleteChallenge(other);
+
+    await mod.api.updateChallenge(c, { ...f, endsAt: at(-1) }); // Over, but still voting.
+    expect(await visitor.challenge(c)).toMatchObject({ state: 'ended', voting: true, audience: [] });
+    expect((await visitor.winners()).map((w) => w.work.id)).not.toContain(b);
+    await mod.api.updateChallenge(c, { ...f, endsAt: at(-49) });
+    expect(await code(nia.api.castVote(c, a))).toBe('not_allowed');
+    expect((await visitor.challenge(c)).audience).toEqual([{ workId: b, votes: 2 }]);
+    await mod.api.setPicked(a, true);
+    expect((await visitor.winners()).filter((w) => w.challenge.id === c).map((w) => [w.work.id, w.picked, w.votes])).toEqual([[b, false, 2], [a, true, null]]);
+    expect((await visitor.profile(nia.name)).wins.map((w) => [w.work.id, w.votes])).toEqual([[b, 2]]);
+    await max.api.setBlocked(nia.id, true);
+    expect((await max.api.winners()).map((w) => w.work.id)).not.toContain(b);
+    await mod.api.deleteChallenge(c);
+
+    // A theatre's own challenge is voted on by its members.
+    const t = await max.api.createTheatre({ name: `Jury ${stamp}`, kind: 'group', about: '', city: '', visibility: 'public', needsInvite: false }), own = await max.api.createChallenge(f, t);
+    const entry = await max.api.createWork({ title: 'E', description: '', discipline: 'Music', tags: [], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, challengeId: own });
+    expect(await code(oz.api.castVote(own, entry))).toBe('not_allowed');
+    await oz.api.joinTheatre(t);
+    expect(await code(oz.api.castVote(own, entry))).toBe('ok');
+    await max.api.updateTheatre(t, { name: `Jury ${stamp}`, kind: 'group', about: '', city: '', visibility: 'members', needsInvite: false });
+    expect(await code(mod.api.featureChallenge(own, true))).toBe('not_allowed');
   });
 
   it('keeps news and activity to the people they’re for', async () => {

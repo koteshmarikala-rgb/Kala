@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Brush, Flag, Layers, Lock, Pencil, Share2, Trash2 } from 'lucide-react';
+import { Brush, Flag, Image, Layers, Lock, Pencil, Share2, Trash2 } from 'lucide-react';
 import type { CommentView, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useGate, useSession, useShare } from '../lib/api';
-import { CollectionTile, Cover, LikeButton, Picked, Wall } from '../components/cards';
+import { CollectionTile, Cover, LikeButton, Picked, VoteButton, Wall } from '../components/cards';
+import { ShareCard } from '../components/ShareCard';
 import { CollectSheet, ReportDialog } from '../components/dialogs';
 import { toFields, useWorkDraft, WordsInput, WorkInputs } from '../components/WorkForm';
 import { Avatar, Button, ButtonLink, Check, Confirm, Dialog, Founding, IconButton, Load, Page } from '../components/ui';
@@ -20,8 +21,9 @@ export function WorkPage() {
 function Detail({ w }: { w: WorkDetail }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), navigate = useNavigate(), share = useShare();
   const fresh = (useLocation().state as { collect?: boolean } | null)?.collect;
-  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | null>(fresh ? 'collect' : null);
+  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'card' | null>(fresh ? 'collect' : null);
   const close = () => setOpen(null), mine = w.ownerId === me?.id;
+  const { data: challenge } = useQuery({ queryKey: ['challenge', w.challenge?.id, me?.id], queryFn: () => api.challenge(w.challenge!.id), enabled: !!w.challenge && !mine });
   return (
     <>
       {w.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">Moderators have hidden this work. Only its artist and KALA moderators can see it.</p>}
@@ -40,6 +42,7 @@ function Detail({ w }: { w: WorkDetail }) {
             {!mine && <ButtonLink look="soft" to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret</ButtonLink>}
             <LikeButton work={w} />
             {!w.hidden && <IconButton label="Share work" onClick={() => share('work', `/w/${w.id}`, w.title)}><Share2 size={20} /></IconButton>}
+            {mine && !w.hidden && !w.membersOnly && <IconButton label="Make a card for WhatsApp or Instagram" onClick={() => setOpen('card')}><Image size={20} /></IconButton>}
             {mine ? <><IconButton label="Edit work" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label="Delete work" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>
               : <IconButton label="Report work" onClick={() => gate(() => setOpen('report'))}><Flag size={20} /></IconButton>}
           </div>
@@ -48,6 +51,7 @@ function Detail({ w }: { w: WorkDetail }) {
             <span className="min-w-0"><span className="block text-green-deep">Interprets</span><span className="block font-semibold break-words">{w.original.title}</span><span className="block text-green-deep">{w.original.owner.displayName}</span></span>
           </Link>}
           {(w.challenge || w.picked || w.theatre || w.membersOnly) && <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">{w.picked && <Picked work={w} />}{(w.theatre || w.membersOnly) && <span className="inline-flex items-center gap-1.5">{w.membersOnly && <Lock size={15} />}{w.theatre ? <span>{w.membersOnly ? 'Only for members of ' : 'On stage at '}<Link to={`/theatres/${w.theatre.id}`} className="font-medium text-green underline underline-offset-4">{w.theatre.name}</Link></span> : 'Its theatre has closed, so only you can see this'}</span>}{w.challenge && <span>Made for <Link to={`/challenges/${w.challenge.id}`} className="font-medium text-green underline underline-offset-4">{w.challenge.title}</Link></span>}</p>}
+          {challenge?.voting && challenge.canEnter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-green-soft p-4"><p className="text-green-deep">{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</p><VoteButton c={challenge} work={w} /></div>}
           {w.description && <p className="text-lg break-words whitespace-pre-line">{w.description}</p>}
           <p className="mt-4 text-muted">{w.discipline}, shared {ago(w.createdAt)}{w.noAiTraining && '. No AI training.'}</p>
           <p className="mt-1 flex flex-wrap gap-x-4">{w.tags.map((t) => <Link key={t} to={`/discover?tab=works&q=${encodeURIComponent(`#${t}`)}`} className="flex min-h-9 items-center text-green hover:underline">#{t}</Link>)}</p>
@@ -60,6 +64,7 @@ function Detail({ w }: { w: WorkDetail }) {
         <Section title="Collected in" show={w.inCollections.length}><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{w.inCollections.map((c) => <CollectionTile key={c.id} c={c} />)}</div></Section>
         <Section title={`More from ${w.owner.displayName}`} show={w.moreByOwner.length}><Wall works={w.moreByOwner} wide /></Section>
       </div>
+      {open === 'card' && <ShareCard work={w} onClose={close} />}
       {open === 'collect' && <CollectSheet work={w} onClose={close} />}
       {open === 'report' && <ReportDialog type="work" id={w.id} what="this work" onClose={close} />}
       {open === 'edit' && <EditWork w={w} onClose={close} />}

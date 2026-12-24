@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, Trophy } from 'lucide-react';
 import { ROLES, type ProfileDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, plural, useAct, useGate, useSession } from '../lib/api';
@@ -34,6 +34,7 @@ function Detail({ p }: { p: ProfileDetail }) {
           <p className="mt-3 max-w-2xl text-muted">{[...p.disciplines, ...p.interests].join(', ')}</p>
           <p className="mt-4 flex flex-wrap gap-x-5"><span>{plural(p.connectionCount, 'connection')}</span><span>{plural(p.followerCount, 'follower')}</span><span>{p.followingCount} following</span></p>
           {p.theatres.length > 0 && <p className="mt-1">Member of {p.theatres.map((c, i) => <span key={c.id}>{i > 0 && ', '}<Link to={`/theatres/${c.id}`} className="font-medium text-green underline underline-offset-4">{c.name}</Link></span>)}</p>}
+          {p.wins.length > 0 && <ul aria-label="Challenge badges" className="mt-3 flex flex-wrap gap-2">{p.wins.map((w) => <li key={w.work.id}><Link to={`/w/${w.work.id}`} title={w.work.title} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-ink px-3 text-[15px] font-medium text-marigold"><Trophy size={15} className="shrink-0" />{w.votes !== null ? 'Audience’s choice' : 'Picked'}, {w.challenge.title}</Link></li>)}</ul>}
           {p.mutuals.length > 0 && <p className="mt-1 text-green">You both know {names}{extra > 0 && ` and ${extra} more`}</p>}
           {!p.isMe && p.reasons[0] && <p className="mt-1 text-green">{p.reasons.slice(0, 2).join('. ')}</p>}
           <div className="mt-5 flex flex-wrap items-center gap-2">

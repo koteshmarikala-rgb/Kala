@@ -7,9 +7,10 @@ export interface Events {
   challenge_view: { state: string };
   challenge_enter: { media_kind: string };
   interpretation_create: { media_kind: string };
+  challenge_vote: Record<string, never>;
   theatre_create: { kind: string };
   theatre_join: { kind: string; invited: boolean };
-  share_link: { what: 'work' | 'collection' | 'challenge' | 'theatre'; method: 'copy' | 'share' | 'poster' };
+  share_link: { what: 'work' | 'collection' | 'challenge' | 'theatre'; method: 'copy' | 'share' | 'poster' | 'card' };
   collection_create: { source: 'sheet' | 'page' };
   collection_add: Record<string, never>;
   follow: { source: 'discover' | 'profile' | 'work' | 'onboarding' };

@@ -70,7 +70,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
   const call = async <T>(fn: string, args: object = {}) => done(await db.rpc(fn, args)) as T;
   const get = async <T>(fn: string, args: object = {}) => open(await call<T>(fn, args));
 
-  const challengeRow = (input: ChallengeFields) => { const f = check(challengeFields, input); return { title: f.title, brief: f.brief, disciplines: f.disciplines, starts_at: f.startsAt, ends_at: f.endsAt, open_to_all: f.openToAll }; };
+  const challengeRow = (input: ChallengeFields) => { const f = check(challengeFields, input); return { title: f.title, brief: f.brief, disciplines: f.disciplines, starts_at: f.startsAt, ends_at: f.endsAt, open_to_all: f.openToAll, minutes: f.minutes, needs: f.needs }; };
   const theatreRow = (input: TheatreFields) => { const f = check(theatreFields, input); return { name: f.name, kind: f.kind, about: f.about, city: f.city, visibility: f.visibility, needs_invite: f.needsInvite }; };
   const nameTaken = (e: Failure | null) => { if (e?.code === '23505') throw new KalaError('invalid', 'There’s already a theatre with that name.'); if (e) throw readable(e); };
   const filters = (s: Search) => ({ q: s.q ?? '', in_discipline: s.discipline ?? '', in_city: s.city ?? '' });
@@ -217,6 +217,10 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     },
     async updateChallenge(id, input) { done(await db.from('challenges').update(challengeRow(input)).eq('id', id)); },
     async deleteChallenge(id) { done(await db.from('challenges').delete().eq('id', id)); },
+    castVote: (challenge, work) => call('cast_vote', { challenge, work }),
+    featureChallenge: (challenge, featured) => call('feature_challenge', { challenge, featured }),
+    setExample: (challenge, work) => call('set_example', { challenge, work }),
+    winners: () => get('winners'),
     theatres: () => get('theatres'),
     theatre: (id) => get('theatre_page', { theatre: id }),
     async createTheatre(input, partOf) {

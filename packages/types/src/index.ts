@@ -203,6 +203,7 @@ export interface ProfileDetail extends ArtistCard {
   mutuals: Profile[];
   /** The ones the viewer is allowed to know about. */
   theatres: { id: string; name: string }[];
+  wins: Win[];
   works: WorkCard[];
   collections: CollectionCard[];
   isMe: boolean;
@@ -245,6 +246,10 @@ export interface Challenge {
   theatreId: string | null;
   /** Lets people outside a public theatre take part. */
   openToAll: boolean;
+  /** Roughly how long an answer takes. Null when nobody said. */
+  minutes: number | null;
+  /** What's enough to take part, such as "A phone camera is enough". */
+  needs: string;
 }
 export interface ChallengeCard extends Challenge {
   /** Only the people running a challenge receive planned ones. */
@@ -255,8 +260,30 @@ export interface ChallengeCard extends Challenge {
   canEnter: boolean;
   canManage: boolean;
   covers: string[];
+  /** The challenge of the week. At most one is. */
+  featured: boolean;
+  /** An answer chosen to show newcomers what one can look like. */
+  example: WorkCard | null;
+  /** Everyone who can enter has one vote, from the first day until two days after the last. */
+  voting: boolean;
+  votingEndsAt: string;
+  voterCount: number;
+  /** The work this member voted for. */
+  myVote: string | null;
 }
-export interface ChallengeDetail extends ChallengeCard { works: WorkCard[] }
+export interface ChallengeDetail extends ChallengeCard {
+  works: WorkCard[];
+  /** What the audience chose, once voting has closed. More than one when it's a tie. */
+  audience: { workId: string; votes: number }[];
+}
+/** A work chosen in a challenge that's over: picked by the people running it, voted for by the audience, or both. */
+export interface Win {
+  work: WorkCard;
+  challenge: { id: string; title: string };
+  picked: boolean;
+  /** Null when it isn't the audience's choice. */
+  votes: number | null;
+}
 
 export const THEATRE_KINDS = {
   university: 'University or college', school: 'School', company: 'Company', city: 'City', arts: 'Art community', group: 'Club or group',

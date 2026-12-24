@@ -56,6 +56,8 @@ export const challengeFields = z.object({
   startsAt: z.iso.datetime('Choose a first day.'),
   endsAt: z.iso.datetime('Choose a last day.'),
   openToAll: z.boolean(),
+  minutes: z.number().int().min(1).max(10080).nullable(),
+  needs: z.string().trim().max(80, 'Keep “what’s enough” under 80 characters.'),
 }).refine((c) => c.endsAt > c.startsAt, 'The last day can’t be before the first.');
 export type ChallengeFields = z.input<typeof challengeFields>;
 
