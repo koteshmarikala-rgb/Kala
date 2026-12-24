@@ -408,6 +408,51 @@ describe.skipIf(!url)('Supabase', () => {
     expect((await mod.api.launchNumbers()).creators.joined).toBe(before.creators.joined);
   });
 
+  it('keeps news and activity to the people they’re for', async () => {
+    const hana = await join('hana');
+    const make = async (who: Person, name: string, more: object = {}) => who.api.createTheatre({ name: `${name} ${stamp}`, kind: 'group', about: '', city: 'Warangal', visibility: 'members', needsInvite: true, ...more });
+    const closed = await make(hana, 'Closed club'), open_ = await make(hana, 'Open club', { visibility: 'public', needsInvite: false });
+    const post = (body: string) => ({ kind: 'update' as const, body, link: '' });
+    await hana.api.postUpdate(post('Rehearsal at five'), closed); await hana.api.postUpdate(post('Open evening'), open_);
+    for (const who of [ben.api, visitor]) { expect(await code(who.postUpdate(post('Hello'), open_))).toBe('not_allowed'); expect(await code(who.postUpdate(post('Hello')))).toBe('not_allowed'); }
+    expect(await ben.api.updates(closed)).toEqual([]);
+    expect((await ben.db.from('updates').select().eq('theatre_id', closed)).data).toEqual([]);
+    expect((await visitor.updates(open_)).map((u) => [u.body, u.canDelete])).toEqual([['Open evening', false]]);
+    expect((await hana.api.updates(closed))[0]).toMatchObject({ body: 'Rehearsal at five', canDelete: true, author: { id: hana.id } });
+    // KALA's own news and links to stories elsewhere come from moderators only.
+    const story = { kind: 'news' as const, body: `A story ${stamp}`, link: 'https://example.com/a' };
+    expect(await code(hana.api.postUpdate(story))).toBe('not_allowed');
+    expect((await hana.db.from('updates').insert({ ...story, theatre_id: open_ })).error).toBeTruthy();
+    expect((await mod.db.from('updates').insert({ ...story, link: 'javascript:alert(1)' })).error).toBeTruthy();
+    expect((await hana.db.from('updates').insert({ body: 'As Ben', theatre_id: open_, author_id: ben.id })).error).toBeTruthy();
+    await mod.api.postUpdate(story);
+    await hana.api.createWork({ title: 'Inside', description: '', discipline: 'Photography', tags: ['clubnight'], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, theatreId: closed });
+    await hana.api.createWork({ title: 'Outside', description: '', discipline: 'Photography', tags: ['clubnight'], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 10, height: 10, theatreId: open_ });
+    const ivo = await join('ivo', { city: ' warangal ' }), before = await ivo.api.happenings();
+    expect(before.news.map((n) => n.body)).toContain(story.body);
+    expect(before.updates.map((u) => u.body)).not.toContain('Open evening');
+    expect(before.activity).toEqual([]);
+    expect(before.around.flatMap((h) => h.work?.title ?? [])).toEqual(['Outside']);
+    expect(before.tags.map((t) => t.tag)).not.toContain('clubnight'); // Only one of the two works is visible to them.
+    await ivo.api.joinTheatre(open_);
+    const after = await ivo.api.happenings();
+    expect(after.updates.map((u) => u.body)).toContain('Open evening');
+    expect(after.activity.map((h) => h.kind).sort()).toEqual(['joined', 'work']);
+    expect(after.around.some((h) => h.theatre?.id === open_)).toBe(false);
+    expect((await hana.api.happenings()).activity.filter((h) => h.kind === 'joined').map((h) => h.person?.id)).toEqual([ivo.id]);
+    expect(after.busyTheatres.length).toBeGreaterThan(0);
+    await ivo.api.setBlocked(hana.id, true);
+    expect((await ivo.api.happenings()).updates.map((u) => u.body)).not.toContain('Open evening');
+    expect(await ivo.api.updates(open_)).toEqual([]);
+    await ivo.api.setBlocked(hana.id, false);
+    const [first] = await ivo.api.updates(open_);
+    await ivo.api.deleteUpdate(first!.id); // Not theirs: nothing happens.
+    expect(await ivo.api.updates(open_)).toHaveLength(1);
+    await hana.api.deleteUpdate(first!.id);
+    expect(await ivo.api.updates(open_)).toEqual([]);
+    expect(await code(visitor.happenings())).toBe('not_allowed');
+  });
+
   it('deletes an account with its files', async () => {
     const eve = await join('eve'), w = await share(eve, 'Gone soon');
     await eve.api.setAvatar(jpg);

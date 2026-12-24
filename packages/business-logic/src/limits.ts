@@ -14,6 +14,7 @@ export const LIMITS = {
   commentsPerHour: 60,
   messagesPerHour: 120,
   reportsPerDay: 30,
+  updatesPerDay: 20,
   requestExpiryDays: 30,
   retryAfterDeclineDays: 90,
   newArtistWorks: 3,

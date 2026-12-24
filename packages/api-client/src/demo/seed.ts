@@ -128,11 +128,12 @@ export function seed(now: number): Data {
       { id: 'lectures', title: 'Between two lectures', brief: 'Ten minutes, whatever is in your bag. Show us the campus when nobody is teaching.', disciplines: [], startsAt: ago(4 * DAY), endsAt: ago(-3 * DAY), theatreId: 'musi', openToAll: true },
     ],
     theatres: [
-      { id: 'musi', name: 'Musi University', kind: 'university', about: 'Everyone on campus, on stage or in the audience. Any department, any year.', city: 'Hyderabad', visibility: 'public', needsInvite: false, hidden: false, inviteCode: 'musi-demo' },
-      { id: 'saturday', name: 'Banyan Saturday sketchers', kind: 'arts', about: 'We meet at the lotus tank at 7. Work in progress stays between us.', city: 'Hyderabad', visibility: 'members', needsInvite: true, hidden: false, inviteCode: 'lotus-demo' },
+      { id: 'musi', name: 'Musi University', kind: 'university', about: 'Everyone on campus, on stage or in the audience. Any department, any year.', city: 'Hyderabad', visibility: 'public', needsInvite: false, hidden: false, inviteCode: 'musi-demo', createdAt: ago(40 * DAY) },
+      { id: 'saturday', name: 'Banyan Saturday sketchers', kind: 'arts', about: 'We meet at the lotus tank at 7. Work in progress stays between us.', city: 'Hyderabad', visibility: 'members', needsInvite: true, hidden: false, inviteCode: 'lotus-demo', createdAt: ago(38 * DAY) },
+      { id: 'drums', name: 'Lakeside Drum Club', kind: 'group', about: 'Hand drums by the lake on Sunday mornings. Spare drums for anyone who turns up without one.', city: 'Hyderabad', visibility: 'public', needsInvite: false, hidden: false, inviteCode: 'drums-demo', createdAt: ago(2 * DAY) },
     ],
-    members: 'kavya>musi>director ananya>musi>member ravi>musi>member arjun>musi>member vikram>musi>member studio>saturday>director imran>saturday>member'.split(' ')
-      .map((x, i) => { const [a, b, role] = x.split('>') as [string, string, 'member' | 'director']; return { a, b, role, at: ago((20 - i) * DAY) }; }),
+    members: 'kavya>musi>director ananya>musi>member ravi>musi>member arjun>musi>member vikram>musi>member studio>saturday>director imran>saturday>member vikram>drums>director studio>drums>member'.split(' ')
+      .map((x, i) => { const [a, b, role] = x.split('>') as [string, string, 'member' | 'director']; return { a, b, role, at: ago(b === 'drums' ? (8 - i) * HOUR + 2 * DAY : (20 - 4 * i) * DAY > DAY ? (20 - 4 * i) * DAY : (i + 1) * DAY) }; }),
     collections: COLLECTIONS.map(([id, ownerId, title, description, , isPublic = true, featured = false], i) => ({ id, ownerId, title, description, isPublic, featured, createdAt: ago((4 + i) * DAY) })),
     items: COLLECTIONS.flatMap(([collectionId, , , , ids], c) => ids.map((workId, position) => ({ collectionId, workId, position, at: ago((c + position + 0.5) * DAY) }))),
     likes: Object.entries(LIKES).flatMap(([b, who]) => who.split(' ').map((a, i) => ({ a, b, at: ago((i * 1.6 + 0.4) * DAY) }))),
@@ -151,6 +152,14 @@ export function seed(now: number): Data {
     reports: [
       { id: 'r1', reporterId: 'meher', targetType: 'work', targetId: 'weave', ownerId: owner('weave'), reason: 'ai_undisclosed', note: 'Is this generated? It isn’t labelled.', createdAt: ago(80 * HOUR), status: 'open', resolvedBy: null, resolvedAt: null },
       { id: 'r2', reporterId: 'arjun', targetType: 'work', targetId: 'auto', ownerId: owner('auto'), reason: 'stolen', note: 'I think I’ve seen this on a poster. Please check.', createdAt: ago(6 * HOUR), status: 'open', resolvedBy: null, resolvedAt: null },
+    ],
+    updates: [
+      { id: 'u1', theatreId: 'musi', authorId: 'kavya', kind: 'update', body: 'The dance club meets this Friday at 5 in the open-air theatre. Come to move or come to watch, no experience needed.', link: '', createdAt: ago(5 * HOUR) },
+      { id: 'u2', theatreId: null, authorId: 'kala_team', kind: 'update', body: 'You can now answer any work with one of your own. Look for “Interpret this” under a photo, a song or a poem.', link: '', createdAt: ago(2 * DAY) },
+      { id: 'u3', theatreId: 'musi', authorId: 'kavya', kind: 'update', body: 'Thank you to everyone who came to the kite evening. The pictures are on stage now.', link: '', createdAt: ago(4 * DAY) },
+      { id: 'n1', theatreId: null, authorId: 'kala_team', kind: 'news', body: 'Sample headline: a city museum stays open late for night sketching', link: 'https://example.com/night-sketching', createdAt: ago(9 * HOUR) },
+      { id: 'n2', theatreId: null, authorId: 'kala_team', kind: 'news', body: 'Sample headline: young weavers bring an old pattern back', link: 'https://example.org/weavers', createdAt: ago(30 * HOUR) },
+      { id: 'n3', theatreId: null, authorId: 'kala_team', kind: 'news', body: 'Sample headline: student short film picked for a festival', link: 'https://example.net/short-film', createdAt: ago(3 * DAY) },
     ],
     // Most people come back; every fourth one doesn't.
     visits: Object.fromEntries(PEOPLE.map(([id], i) => [id, (i % 4 === 3 ? [0] : [0, 2, 5, 11, 19, 26, 33, 38]).filter((d) => d <= joinedDaysAgo(i)).map((d) => indiaDay(now - (joinedDaysAgo(i) - d) * DAY))])),

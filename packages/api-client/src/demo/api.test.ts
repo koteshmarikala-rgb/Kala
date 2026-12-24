@@ -168,3 +168,19 @@ it('counts who comes back and who arrived from a shared link, for moderators onl
   now += 5 * DAY;
   expect((await api.launchNumbers()).viewers.back7).toEqual({ n: before.viewers.back7.n + 1, of: before.viewers.back7.of + 1 });
 });
+
+it('shows members news and activity from their own theatres, and what’s nearby', async () => {
+  await as('ananya');
+  const h = await api.happenings();
+  expect(h.updates.map((u) => u.id)).toEqual(['u1', 'u2', 'u3']);
+  expect(h.activity.every((x) => x.theatre?.id === 'musi' && x.person?.id !== 'ananya')).toBe(true);
+  expect(h.around.some((x) => x.kind === 'theatre' && x.theatre?.id === 'drums')).toBe(true);
+  expect(h.around.some((x) => x.theatre?.id === 'musi')).toBe(false);
+  expect(await code(api.postUpdate({ kind: 'update', body: 'Hello', link: '' }, 'musi'))).toBe('not_allowed');
+  await as('kavya');
+  await api.postUpdate({ kind: 'update', body: 'Show on Friday', link: '' }, 'musi');
+  expect(await code(api.postUpdate({ kind: 'news', body: 'A story', link: '' }))).toBe('invalid');
+  expect(await code(api.postUpdate({ kind: 'news', body: 'A story', link: 'https://example.com' }))).toBe('not_allowed');
+  await as('meher'); // Not a member.
+  expect((await api.happenings()).updates.map((u) => u.id)).toEqual(['u2']);
+});

@@ -7,6 +7,7 @@ import type { TheatreFields } from '@kala/schemas';
 import { track } from '@kala/analytics';
 import { api, plural, useAct, useGate, useSession, useShare } from '../lib/api';
 import { ChallengePanel, ChallengeRows, Cover, Wall } from '../components/cards';
+import { PostUpdate, Updates } from '../components/news';
 import { ChallengeForm, ReportDialog } from '../components/dialogs';
 import { Avatar, Button, ButtonLink, Check, Chip, Confirm, Dialog, Empty, Field, IconButton, Load, Page, Title } from '../components/ui';
 import { Section } from './Home';
@@ -57,7 +58,8 @@ export function TheatrePage() {
 function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string }) {
   const { act } = useAct(), gate = useGate(), navigate = useNavigate(), share = useShare();
   const [params, setParams] = useSearchParams(), stage = params.get('stage') ?? '';
-  const [open, setOpen] = useState<'edit' | 'delete' | 'leave' | 'report' | 'challenge' | null>(null), close = () => setOpen(null);
+  const [open, setOpen] = useState<'edit' | 'delete' | 'leave' | 'report' | 'challenge' | 'news' | null>(null), close = () => setOpen(null);
+  const { data: updates } = useQuery({ queryKey: ['updates', t.id, me], queryFn: () => api.updates(t.id), enabled: t.canWatch });
   const running = t.challenges.filter((c) => c.state === 'open'), others = t.challenges.filter((c) => c.state !== 'open');
   const stages = DISCIPLINES.filter((d) => t.works.some((w) => w.discipline === d));
   const centre = t.works.filter((w) => w.picked).slice(0, 3), shown = t.works.filter((w) => !stage || w.discipline === stage);
@@ -94,6 +96,10 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
           {running.map((c) => <ChallengePanel key={c.id} c={c} inside />)}
           {t.canManage && <Button look="quiet" onClick={() => setOpen('challenge')}><Plus size={19} />New challenge</Button>}
         </div>}
+        {(!!updates?.length || t.canManage) && <section className="mb-14">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">News</h2>{t.canManage && <Button look="quiet" onClick={() => setOpen('news')}><Plus size={19} />Post news</Button>}</div>
+          {updates?.length ? <div className="rounded-2xl bg-surface p-5 sm:p-6"><Updates updates={updates.slice(0, 5)} inside /></div> : <p className="text-lg text-muted">Tell your members about the next meeting, show or idea. It appears on their homepage.</p>}
+        </section>}
         <section className="mb-14">
           <h2 className="mb-5 text-[28px] leading-tight font-semibold">On stage</h2>
           {stages.length > 1 && <div className="mb-7 flex flex-wrap gap-2">{['', ...stages].map((d) => <Chip key={d} on={stage === d} onClick={() => setParams(d ? { stage: d } : {}, { replace: true, preventScrollReset: true })}>{d || 'Every stage'}</Chip>)}</div>}
@@ -113,6 +119,7 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
         </Section>
       </>}
       {open === 'challenge' && <Dialog title="New challenge" onClose={close}><ChallengeForm theatre={t} submit="Create challenge" onSubmit={async (f) => { const id = await act(() => api.createChallenge(f, t.id)); if (id) navigate(`/challenges/${id}`); }} /></Dialog>}
+      {open === 'news' && <PostUpdate kind="update" theatre={t} onClose={close} />}
       {open === 'edit' && <Dialog title="Edit theatre" onClose={close}><TheatreForm initial={t} submit="Save changes" onSubmit={async (f) => { if (await act(async () => { await api.updateTheatre(t.id, f); return true; }, 'Saved.')) close(); }} /></Dialog>}
       {open === 'report' && <ReportDialog type="theatre" id={t.id} what={t.name} onClose={close} />}
       {open === 'leave' && <Confirm title={`Leave ${t.name}?`} action="Leave" onClose={close} onYes={async () => { close(); await act(() => api.leaveTheatre(t.id), 'You’ve left.'); }}>Work you shared here stays here. To take it away, delete it first.{t.needsInvite && ' You’ll need an invite link to come back.'}</Confirm>}

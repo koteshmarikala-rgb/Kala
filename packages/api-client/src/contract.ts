@@ -1,9 +1,9 @@
 import type {
-  Arrival, ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, HomeSections, LaunchNumbers, NotificationKind,
-  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, TheatreCard, TheatreDetail, TheatreRole, VideoCard, WorkCard, WorkDetail,
+  Arrival, ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, Happenings, HomeSections, LaunchNumbers, NotificationKind,
+  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, TheatreCard, TheatreDetail, TheatreRole, Update, VideoCard, WorkCard, WorkDetail,
 } from '@kala/types';
 import type {
-  ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, ReportFields, TheatreFields, WorkFields,
+  ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, ReportFields, TheatreFields, UpdateFields, WorkFields,
 } from '@kala/schemas';
 
 /** Send either a file or, for a written piece, `body`. */
@@ -45,6 +45,13 @@ export interface KalaApi {
 
   featured(): Promise<{ works: WorkCard[]; collections: CollectionCard[] }>;
   home(): Promise<HomeSections>;
+  /** News, what's happening in the member's theatres and city, and trends. */
+  happenings(): Promise<Happenings>;
+  /** One theatre's updates, or KALA's own. Newest first. Visitors can see these too. */
+  updates(theatreId?: string): Promise<Update[]>;
+  /** For a theatre's directors. Without a theatre it's from KALA, and only moderators can. */
+  postUpdate(f: UpdateFields, theatreId?: string): Promise<void>;
+  deleteUpdate(id: string): Promise<void>;
   cities(): Promise<string[]>;
   discoverArtists(s: Search): Promise<ArtistCard[]>;
   discoverWorks(s: Search): Promise<WorkCard[]>;

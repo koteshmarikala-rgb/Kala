@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AudioLines, Heart, Layers, Lock, Play, Star, TextQuote } from 'lucide-react';
-import type { ArtistCard, ChallengeCard, CollectionCard, InterpretationPair, WorkCard } from '@kala/types';
+import type { ArtistCard, ChallengeCard, CollectionCard, InterpretationPair, VideoCard, WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, plural, timing, useAct, useGate } from '../lib/api';
 import { Avatar, Button, ButtonLink, Founding, IconButton } from './ui';
@@ -69,8 +69,8 @@ function useSteady<T extends { id: string }>(items: T[]): T[] {
 export const Wall = ({ works, wide, below }: { works: WorkCard[]; wide?: boolean; below?: (w: WorkCard) => ReactNode }) => (
   <div className={`columns-2 gap-4 sm:gap-6 md:columns-3 ${wide ? 'lg:columns-4' : ''}`}>{useSteady(works).map((w) => <WorkTile key={w.id} work={w} below={below} />)}</div>
 );
-export const People = ({ people }: { people: ArtistCard[] }) => (
-  <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{useSteady(people).map((a, i) => <ArtistTile key={a.id} person={a} position={i} />)}</div>
+export const People = ({ people, rail }: { people: ArtistCard[]; rail?: boolean }) => (
+  <div className={`${rail ? 'rail' : ''} grid gap-6 sm:grid-cols-2 lg:grid-cols-3`}>{useSteady(people).map((a, i) => <ArtistTile key={a.id} person={a} position={i} />)}</div>
 );
 
 export function FollowButton({ person, source, look = 'soft' }: { person: ArtistCard; source: 'discover' | 'profile' | 'work' | 'onboarding'; look?: 'soft' | 'primary' }) {
@@ -154,6 +154,18 @@ export function PairTile({ pair: { original, answer } }: { pair: InterpretationP
     </article>
   );
 }
+
+/** Opens the video on the big screen in Watch. */
+export const VideoTile = ({ v }: { v: VideoCard }) => (
+  <article>
+    <Link to={`/watch?v=${v.id}`} aria-label={`Watch ${v.title}`} className="hang relative block aspect-video overflow-hidden rounded-xl bg-ink transition-transform duration-200 hover:-translate-y-1">
+      {v.thumbUrl && <img src={v.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />}
+      <span className="absolute right-3 bottom-3 flex size-11 items-center justify-center rounded-full bg-ink/80 text-white"><Play size={20} /></span>
+    </Link>
+    <h3 className="mt-3 truncate text-lg font-semibold"><Link to={`/watch?v=${v.id}`}>{v.title}</Link></h3>
+    <p className="truncate text-muted"><Link to={`/u/${v.owner.username}`} className="hover:text-ink">{v.owner.displayName}</Link>, {v.discipline.toLowerCase()}</p>
+  </article>
+);
 
 export const ChallengeRows = ({ cs, inside }: { cs: ChallengeCard[]; inside?: boolean }) => (
   <ul className="divide-y divide-line border-y border-line">{cs.map((c) => (

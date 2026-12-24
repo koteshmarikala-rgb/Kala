@@ -1,11 +1,11 @@
 import {
-  KalaError, type Arrival, type ArtistCard, type GroupNumbers, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
-  type Message, type Profile, type TheatreCard, type WorkCard,
+  KalaError, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type NotificationKind,
+  type Message, type Profile, type TheatreCard, type Update, type WorkCard,
 } from '@kala/types';
 import {
   DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, indiaDay, scoreArtist, scoreWork, type Taste,
 } from '@kala/business-logic';
-import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, theatreFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { KalaApi, Search } from '../contract';
 import type { ConnectionRow, Data, MessageRow, ProfileRow, Store, WorkRow } from './store';
 import { seed } from './seed';
@@ -150,6 +150,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       covers: works().filter((w) => w.theatreId === t.id).sort((a, b) => Number(b.picked) - Number(a.picked) || by<WorkRow>((w) => w.createdAt)(a, b)).map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3),
     };
   };
+  const toUpdate = ({ theatreId, authorId, ...u }: Data['updates'][number]): Update => ({ ...u, author: toProfile(person(authorId)!), theatre: theatreRef(theatreId), canDelete: directs(theatreId) });
   const sameName = (name: string, id?: string) => { if (d.theatres.some((t) => t.id !== id && t.name.toLowerCase() === name.toLowerCase())) throw new KalaError('invalid', 'There’s already a theatre with that name.'); };
   const entriesOf = (c: Challenge) => works().filter((w) => w.challengeId === c.id).sort((a, b) => Number(b.picked) - Number(a.picked) || by<WorkRow>((w) => w.createdAt)(a, b));
   const toChallenge = (c: Challenge): ChallengeCard => {
@@ -332,6 +333,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         theatres: d.theatres.filter((t) => roleIn(t.id)).map((t) => t.name),
         comments: d.comments.filter((c) => c.authorId === p.id),
         messagesSent: d.messages.filter((m) => m.from === p.id).map((m) => ({ to: person(m.to)?.username, body: m.body, sentAt: m.createdAt })),
+        updates: d.updates.filter((u) => u.authorId === p.id).map((u) => ({ body: u.body, link: u.link, postedAt: u.createdAt })),
         daysVisited: d.visits[p.id] ?? [], arrivedFrom: d.arrivals[p.id] ?? null,
       }, null, 2);
     }),
@@ -351,7 +353,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         likes: without(d.likes), members: d.members.filter((m) => m.a !== id), follows: without(d.follows), blocks: without(d.blocks), dismissed: without(d.dismissed),
         connections: d.connections.filter((c) => c.from !== id && c.to !== id),
         messages: d.messages.filter((m) => m.from !== id && m.to !== id),
-        notifications: d.notifications.filter((n) => n.userId !== id && n.actorId !== id),
+        notifications: d.notifications.filter((n) => n.userId !== id && n.actorId !== id), updates: d.updates.filter((u) => u.authorId !== id),
         reports: d.reports.filter((r) => r.reporterId !== id && r.ownerId !== id),
         profiles: d.profiles.filter((p) => p.id !== id),
       } satisfies Partial<Data>);
@@ -384,6 +386,41 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         trending: all.map((w) => ({ w, n: engagement(w.id, 7) })).filter((x) => x.n > 0).sort(by((x) => x.n)).slice(0, 6).map((x) => toWork(x.w)),
       };
     }),
+    happenings: read(() => {
+      const me = need(), city = me.city.trim(), here = (c?: string) => !!city && c?.trim().toLowerCase() === city.toLowerCase();
+      const posts = d.updates.filter((u) => age(u.createdAt) < 30 * DAY && (!u.theatreId || (roleIn(u.theatreId) && canWatch(u.theatreId))) && canSee(u.authorId)).sort(by((u) => u.createdAt));
+      const recent = works().filter((w) => age(w.createdAt) < 14 * DAY), cityOf = (id: string | null) => d.theatres.find((t) => t.id === id)?.city;
+      const make = (kind: Happening['kind'], at: string, id: string, x: { person?: string; theatre?: string | null; work?: WorkRow; challenge?: Challenge }): Happening => ({
+        id: `${kind}:${id}:${x.theatre ?? ''}`, kind, at, person: x.person ? toProfile(person(x.person)!) : null, theatre: theatreRef(x.theatre ?? null), work: x.work ? toWork(x.work) : null, challenge: x.challenge ? { id: x.challenge.id, title: x.challenge.title } : null,
+      });
+      const ofWork = (w: WorkRow) => make(w.interpretsId ? 'interpretation' : 'work', w.createdAt, w.id, { person: w.ownerId, theatre: w.theatreId, work: w });
+      const begun = d.challenges.filter((c) => c.theatreId && age(c.startsAt) >= 0 && age(c.startsAt) < 14 * DAY && canWatch(c.theatreId));
+      const ofChallenge = (c: Challenge) => make('challenge', c.startsAt, c.id, { theatre: c.theatreId, challenge: c });
+      const latest = (xs: Happening[]) => xs.sort(by((x) => x.at)).slice(0, 8);
+      const week = (at: string) => age(at) < 7 * DAY;
+      const touched = works().filter((w) => week(w.createdAt) || d.likes.some((l) => l.b === w.id && week(l.at)) || d.items.some((i) => i.workId === w.id && week(i.at)));
+      const tags = new Map<string, number>();
+      for (const w of touched) for (const t of w.tags) tags.set(t, (tags.get(t) ?? 0) + 1);
+      const busy = d.theatres.filter((t) => !t.hidden).map((t) => ({ t, n: recent.filter((w) => w.theatreId === t.id && week(w.createdAt)).length + d.members.filter((m) => m.b === t.id && m.role !== 'removed' && week(m.at)).length })).filter((x) => x.n);
+      return {
+        updates: posts.filter((u) => u.kind === 'update').slice(0, 5).map(toUpdate), news: posts.filter((u) => u.kind === 'news').slice(0, 5).map(toUpdate), city,
+        activity: latest([...recent.filter((w) => w.ownerId !== me.id && roleIn(w.theatreId)).map(ofWork), ...begun.filter((c) => roleIn(c.theatreId)).map(ofChallenge),
+          ...d.members.filter((m) => roleIn(m.b) && m.a !== me.id && m.role !== 'removed' && canSee(m.a) && age(m.at) < 14 * DAY).map((m) => make('joined', m.at, m.a, { person: m.a, theatre: m.b }))]),
+        around: latest([...recent.filter((w) => w.ownerId !== me.id && !roleIn(w.theatreId) && (here(cityOf(w.theatreId)) || here(publicCity(person(w.ownerId))))).map(ofWork), ...begun.filter((c) => !roleIn(c.theatreId) && here(cityOf(c.theatreId))).map(ofChallenge),
+          ...d.theatres.filter((t) => !t.hidden && !roleIn(t.id) && here(t.city) && age(t.createdAt) < 30 * DAY).map((t) => make('theatre', t.createdAt, t.id, { theatre: t.id }))]),
+        tags: [...tags].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([tag, count]) => ({ tag, count })),
+        busyTheatres: busy.sort(by((x) => x.n)).slice(0, 3).map((x) => toTheatre(x.t)),
+      };
+    }),
+    updates: read((id?: string) => d.updates.filter((u) => u.theatreId === (id ?? null) && canWatch(u.theatreId) && canSee(u.authorId)).sort(by((u) => u.createdAt)).slice(0, 40).map(toUpdate)),
+    postUpdate: write((input, id?: string) => {
+      const p = need(), f = check(updateFields, input);
+      runs(id ?? null);
+      if (f.kind === 'news' && id) throw new KalaError('invalid', 'Please check what you entered.');
+      limit(d.updates.filter((u) => u.authorId === p.id && age(u.createdAt) < DAY).length, LIMITS.updatesPerDay, 'posts today');
+      d.updates.push({ id: uid(), theatreId: id ?? null, authorId: p.id, ...f, createdAt: iso() });
+    }),
+    deleteUpdate: write((id: string) => { const u = d.updates.find((x) => x.id === id); if (u) { runs(u.theatreId); d.updates = d.updates.filter((x) => x !== u); } }),
     cities: read(() => [...new Set(d.profiles.filter((p) => p.onboarded && canSee(p.id)).map(publicCity).filter(Boolean))].sort()),
     discoverArtists: read((s: Search) => {
       const q = query(s), taste = myTaste();
@@ -496,7 +533,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     createTheatre: write((f) => {
       const p = need(), id = uid(), t = check(theatreFields, f);
       sameName(t.name);
-      d.theatres.push({ id, inviteCode: id.slice(0, 8), hidden: false, ...t });
+      d.theatres.push({ id, inviteCode: id.slice(0, 8), hidden: false, createdAt: iso(), ...t });
       d.members.push({ a: p.id, b: id, role: 'director', at: iso() });
       return id;
     }),
@@ -513,6 +550,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       for (const w of d.works) if (w.theatreId === id) w.theatreId = null;
       d.theatres = d.theatres.filter((t) => t.id !== id);
       d.members = d.members.filter((m) => m.b !== id);
+      d.updates = d.updates.filter((u) => u.theatreId !== id);
       d.reports = d.reports.filter((r) => r.targetId !== id);
     }),
     joinTheatre: write((id: string, code?: string) => {
