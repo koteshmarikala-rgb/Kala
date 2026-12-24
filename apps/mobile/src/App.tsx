@@ -71,7 +71,7 @@ function Main() {
         ...(Platform.OS === 'web' ? { headerLeft: ({ tintColor }) => <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={{ padding: 14 }}><ArrowLeft size={22} color={tintColor} /></Pressable> } : null),
       })}>
         <Stack.Screen name="Start" component={Start} options={{ headerShown: false }} />
-        <Stack.Screen name="SignIn" component={SignIn} /><Stack.Screen name="Work" component={Work} /><Stack.Screen name="Meet" component={Meet} /><Stack.Screen name="Collection" component={Collection} /><Stack.Screen name="Showcase" component={Showcase} />
+        <Stack.Screen name="SignIn" component={SignIn} /><Stack.Screen name="Work" component={Work} options={{ headerShown: false }} /><Stack.Screen name="Meet" component={Meet} /><Stack.Screen name="Collection" component={Collection} /><Stack.Screen name="Showcase" component={Showcase} options={{ headerShown: false }} />
         <Stack.Screen name="Discover" component={Discover} options={{ title: 'Search' }} /><Stack.Screen name="Me" component={Me} /><Stack.Screen name="Challenges" component={Challenges} options={{ title: 'Challenges' }} /><Stack.Screen name="Challenge" component={Challenge} />
         <Stack.Screen name="AllTheatres" component={Theatres} options={{ title: 'Theatres' }} /><Stack.Screen name="Theatre" component={Theatre} /><Stack.Screen name="Room" component={Room} options={({ route }) => ({ title: ROOM[route.params.room] })} />
         <Stack.Screen name="Profile" component={Profile} /><Stack.Screen name="Watch" component={Watch} options={{ headerShown: false }} /><Stack.Screen name="Messages" component={Messages} /><Stack.Screen name="Conversation" component={Conversation} />

@@ -12,12 +12,13 @@ import { C } from '../theme';
 import { CollectionList, Picked, Rail, VoteButton, Wall, WorkLink, WorkTile } from '../components/cards';
 import { CollectSheet, ReportSheet, toFields, WordsInput, WorkInputs, type WorkDraft } from '../components/dialogs';
 import { Dial } from '../components/dial';
-import { Beam, Shown } from '../components/shown';
+import { BAR, Bar, Beam, Shown } from '../components/shown';
 import { Go, Heading, T } from '../components/text';
 import { MakersSheet, Names } from '../components/together';
 import { Avatar, Button, Check, Confirm, IconButton, Input, Load, Menu, Notice, Page, Row, Section, Sheet } from '../components/ui';
 import { Answers, Feel, Quiet } from '../components/views';
 
+type Sheets = 'collect' | 'report' | 'edit' | 'delete' | 'menu' | 'makers' | null;
 /** One work, alone in the light. The dial underneath finds another. */
 export function Work({ route: { params }, navigation }: Props<'Work'>) {
   const { data: me } = useSession(), q = useScreenQuery({ queryKey: ['work', params.id, me?.id], queryFn: () => api.work(params.id) }), w = q.data;
@@ -29,40 +30,40 @@ export function Work({ route: { params }, navigation }: Props<'Work'>) {
     const same = all.filter((x) => kind!(x) === word), next = same[(same.findIndex((x) => x.id === w!.id) + 1) % same.length];
     if (next && next.id !== w!.id) navigation.setParams({ id: next.id, collect: undefined, comment: undefined });
   };
-  const another = all.length > 1 ? () => { const next = all[(all.findIndex((x) => x.id === w!.id) + 1) % all.length]!; navigation.setParams({ id: next.id, collect: undefined, comment: undefined }); } : undefined;
   // The dial waits until this work has had its moment.
   // The question follows a first feeling, and those who come back later go straight to the meaning.
   const [asking, setAsking] = useState(''), said = !!w && (!!w.myView || (!!w.feeling && asking !== w.id)), unfelt = w && !w.feeling ? w.id : '';
   useEffect(() => { if (unfelt) setAsking(unfelt); }, [unfelt]);
+  const gate = useGate(), share = useShare(), ours = !!w && (w.ownerId === me?.id || w.isMaker), full = said || ours;
+  const [open, setOpen] = useState<Sheets>(params.collect ? 'collect' : null), [was, setWas] = useState(params.id);
+  if (was !== params.id) { setWas(params.id); setOpen(null); }
   return (
     <View style={{ flex: 1, backgroundColor: C.canvas }}>
-      <Page key={params.id} bare><Load q={q}>{(x) => <Detail w={x} said={said} asking={asking === x.id} onAsk={(on) => setAsking(on ? x.id : '')} onAnother={another} fresh={params.collect} comment={params.comment} />}</Load></Page>
-      {w && said && w.ownerId !== me?.id && !w.isMaker && words.length > 1 && <Dial words={words} now={now} onTurn={turn} />}
+      <Page key={params.id} bare><Load q={q}>{(x) => <Detail w={x} said={said} asking={asking === x.id} onAsk={(on) => setAsking(on ? x.id : '')} open={open} setOpen={setOpen} comment={params.comment} />}</Load></Page>
+      <Bar>{w && <>{full && w.ownerId !== me?.id && <IconButton label={w.collected ? 'Kept in a collection' : 'Keep in a collection'} icon={Bookmark} color={w.collected ? C.main : C.ink} fill={w.collected ? C.main : undefined} onPress={() => gate(() => setOpen('collect'))} />}{full && !w.hidden && <IconButton label="Share" icon={Send} onPress={() => share('work', `/w/${w.id}`, w.title)} />}<IconButton label="Share, keep and more" icon={Ellipsis} onPress={() => setOpen('menu')} /></>}</Bar>
+      {w && !ours && !(asking === w.id && w.feeling && !w.myView) && !w.askedToMake && words.length > 1 && <Dial moods={!!moodOf(w.id)} words={words} now={now} onTurn={turn} />}
     </View>
   );
 }
 
-function Detail({ w, said, asking, onAsk, onAnother, fresh, comment }: { w: WorkDetail; /** The viewer has responded, so everything else may show. */ said: boolean; asking: boolean; onAsk: (on: boolean) => void; onAnother?: () => void; fresh?: boolean; comment?: boolean }) {
+function Detail({ w, said, asking, onAsk, open, setOpen, comment }: { w: WorkDetail; /** The viewer has responded, so everything else may show. */ said: boolean; asking: boolean; onAsk: (on: boolean) => void; open: Sheets; setOpen: (s: Sheets) => void; comment?: boolean }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), nav = useNav(), share = useShare(), inset = useSafeAreaInsets(), { width, height } = useWindowDimensions();
-  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'menu' | 'makers' | null>(fresh ? 'collect' : null);
   const [more, setMore] = useState(!!comment), close = () => setOpen(null), mine = w.ownerId === me?.id, ours = mine || w.isMaker, name = firstName(w.owner);
   const { data: pins } = useScreenQuery({ queryKey: ['spotlight', me?.id], queryFn: () => api.mySpotlight(), enabled: !!me?.onboarded }), pinned = !!pins?.includes(w.id);
   const { data: challenge } = useScreenQuery({ queryKey: ['challenge', w.challenge?.id, me?.id], queryFn: () => api.challenge(w.challenge!.id), enabled: !!w.challenge && !mine });
+  // The picture steps back once there are words to write or read.
+  const words = !!w.myView?.replies.length || (ours && w.viewCount > 0), tall = height * (words ? 0.24 : asking && w.feeling && !w.myView ? 0.29 : 0.4);
   return (
     <>
-      <Beam wide={width} />
-      <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: inset.bottom + 30, gap: 16 }}>
+      {w.mediaKind === 'text' && <Beam wide={width} />}
+      <View style={{ paddingHorizontal: 16, paddingTop: inset.top + BAR, paddingBottom: inset.bottom + 30, gap: 16 }}>
         {w.hidden && <Notice>Moderators have hidden this work. Only its artist and KALA moderators can see it.</Notice>}
-        <Shown w={w} url={w.mediaUrl} wide={width - 32} tall={height * (w.myView?.replies.length || (ours && w.viewCount) ? 0.24 : 0.4)} onPlay={() => track('video_play', { discipline: w.discipline })} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginRight: -8 }}>
-          <View style={{ flex: 1 }}><Heading size={25} style={{ lineHeight: 30 }}>{w.title}</Heading><T size={16} color={C.muted} style={{ lineHeight: 23 }}>by <Names w={w} me={me?.id} size={16} />, {ago(w.createdAt)}</T></View>
-          {!mine && (said || ours) && <IconButton label={w.collected ? 'Kept in a collection' : 'Keep in a collection'} icon={Bookmark} color={w.collected ? C.main : C.ink} fill={w.collected ? C.main : undefined} onPress={() => gate(() => setOpen('collect'))} />}
-          {!w.hidden && (said || ours) && <IconButton label="Share" icon={Send} onPress={() => share('work', `/w/${w.id}`, w.title)} />}<IconButton label="More about this work" icon={Ellipsis} onPress={() => setOpen('menu')} />
-        </View>
+        <View style={{ marginHorizontal: -16 }}><Shown w={w} url={w.mediaUrl} wide={width} tall={tall} onPlay={() => track('video_play', { discipline: w.discipline })} /></View>
+        <View style={{ gap: 2, marginTop: w.mediaKind === 'image' ? -14 : 0 }}><Heading center size={30} style={{ lineHeight: 36 }}>{w.title}</Heading><T center size={16} color={C.muted} style={{ lineHeight: 23 }}>by <Names w={w} me={me?.id} size={16} />, {ago(w.createdAt)}</T></View>
         {w.askedToMake && <View style={{ borderRadius: 20, backgroundColor: C.main, padding: 18, gap: 10 }}><T head size={22} color={C.night} style={{ lineHeight: 27 }}>Did you make this with {name}?</T><T color={C.night}>Say yes, and your name goes beside theirs. It shows on your page too, and you can take it off at any time.</T>
           <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="white" label="Yes, add my name" onPress={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')} style={{ flex: 1 }} /><Button big look="bare" color={C.night} label="No" onPress={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')} /></View></View>}
         {w.asked.length > 0 && <T accessibilityRole="button" color={C.muted} onPress={() => setOpen('makers')} style={{ marginTop: -8, paddingVertical: 6, textDecorationLine: 'underline' }}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</T>}
-        {ours ? <><Answers w={w} /><Meaning w={w} name={mine ? undefined : name} onEdit={() => setOpen('edit')} /></> : !w.askedToMake && <Feel w={w} asking={asking} onAsk={onAsk} onAnother={onAnother} />}
+        {ours ? <><Answers w={w} /><Meaning w={w} name={mine ? undefined : name} onEdit={() => setOpen('edit')} /></> : !w.askedToMake && <Feel w={w} asking={asking} onAsk={onAsk} />}
         {said && challenge?.voting && challenge.canEnter && !w.isMaker && <View style={{ borderRadius: 14, backgroundColor: C.soft, padding: 14, gap: 10 }}><T>{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</T><VoteButton c={challenge} work={w} /></View>}
         {(said || ours) && !more && <Button look="bare" wide icon={ChevronDown} label={said && w.views.length ? `See what ${plural(w.views.length, 'other')} saw, and more` : 'More about this work'} onPress={() => setMore(true)} />}
         {more && <>
@@ -87,6 +88,7 @@ function Detail({ w, said, asking, onAsk, onAnother, fresh, comment }: { w: Work
         {mine && <Button wide look="quiet" icon={Users} label="Meet people who fit" onPress={() => nav.navigate('Meet')} />}
         </>}
       </View>
+      {w.mediaKind !== 'text' && <Beam wide={width} />}
       {open === 'menu' && <Menu title={w.title} onClose={close} items={[
         ...(!said && !ours ? [...(!w.hidden ? [{ label: 'Share', icon: Send, onPress: () => { share('work', `/w/${w.id}`, w.title); } }] : []), { label: 'Keep in a collection', icon: Bookmark, onPress: () => gate(() => setOpen('collect')) }, ...(!more ? [{ label: 'More about this work', icon: ChevronDown, onPress: () => setMore(true) }] : [])] : []),
         ...(!w.hidden ? [{ label: pinned ? 'Take off the top of my page' : 'Put at the top of my page', icon: Pin, onPress: () => gate(() => act(() => api.setPinned(w.id, !pinned), pinned ? 'Off the top of your page.' : 'At the top of your page.')) }] : []),

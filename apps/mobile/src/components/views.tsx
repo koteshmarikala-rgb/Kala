@@ -37,11 +37,10 @@ const Words = ({ who, icon: I, children, bright }: { who: string; icon?: Icon; c
 
 const STARTS = ['It reminds me of ', 'I notice ', 'It feels like '];
 /** The viewer's side, one thing at a time: a feeling, then one question that can be skipped, then what the artist meant. */
-export function Feel({ w, asking, onAsk, onAnother }: { w: WorkDetail; /** The question is open. */ asking: boolean; onAsk: (on: boolean) => void; onAnother?: () => void }) {
+export function Feel({ w, asking, onAsk }: { w: WorkDetail; /** The question is open. */ asking: boolean; onAsk: (on: boolean) => void }) {
   const { act } = useAct(), nav = useNav(), gate = useGate(), [body, setBody] = useState(''), [busy, setBusy] = useState(false), name = firstName(w.owner), v = w.myView, last = v?.replies.at(-1);
   if (!w.feeling && !v) return (
-    <View style={{ gap: 20, marginTop: 6 }}><Heading size={22} center>How does it make you feel?</Heading><View style={{ marginHorizontal: -8 }}><Feelings w={w} /></View>
-      {onAnother && <Button look="bare" wide color={C.muted} label="Show me another" onPress={onAnother} />}</View>
+    <View style={{ gap: 14 }}><T size={18} w={600} center>How does it make you feel?</T><View style={{ marginHorizontal: -8 }}><Feelings w={w} /></View></View>
   );
   const felt = w.feeling && <View style={{ flexDirection: 'row' }}><Pressable accessibilityRole="button" accessibilityLabel={`${SHORT[w.feeling]}. Change`} onPress={() => act(() => api.setFeeling(w.id, null))} style={[s.felt, { backgroundColor: C.main }]}><Mark f={w.feeling} color={C.night} /><T w={700} color={C.night}>{SHORT[w.feeling]}</T><X size={16} color={C.night} /></Pressable></View>;
   if (!v && asking) {

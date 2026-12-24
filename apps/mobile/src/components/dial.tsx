@@ -5,7 +5,7 @@ import { T } from './text';
 
 const STEP = 23, R = 300, TALL = 142, NATIVE = Platform.OS !== 'web';
 /** A dial to turn or tap. `now` is the word at the top. */
-export function Dial({ words, now, onTurn }: { words: string[]; now: string; onTurn: (word: string) => void }) {
+export function Dial({ words, now, onTurn, moods }: { /** The words are moods, not art forms. */ moods: boolean; words: string[]; now: string; onTurn: (word: string) => void }) {
   const { width } = useWindowDimensions(), at = Math.max(0, words.indexOf(now)), turn = useRef(new Animated.Value(at)).current, latest = useRef({ at, words, onTurn });
   latest.current = { at, words, onTurn };
   useEffect(() => { let on = true; AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((still) => { if (!on) return; if (still) turn.setValue(at); else Animated.spring(turn, { toValue: at, bounciness: 4, useNativeDriver: NATIVE }).start(); }); return () => { on = false; }; }, [at, turn]);
@@ -25,7 +25,7 @@ export function Dial({ words, now, onTurn }: { words: string[]; now: string; onT
           <Pressable accessibilityRole="button" accessibilityState={{ selected: i === at }} accessibilityLabel={`Show ${word.toLowerCase()} works`} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => change(e.nativeEvent.actionName === 'increment' ? 1 : -1)} onPress={() => onTurn(word)} style={{ minHeight: 48, maxWidth: 122, justifyContent: 'center' }}><T head size={i === at ? 25 : 18} color={i === at ? C.main : C.muted} numberOfLines={1} maxFontSizeMultiplier={1.1}>{word}</T></Pressable></View>)}
       </Animated.View>
       <View pointerEvents="none" style={{ position: 'absolute', left: width / 2 - 2, top: 72, width: 4, height: 20, borderRadius: 2, backgroundColor: C.main }} />
-      <T center size={15} color={C.muted} maxFontSizeMultiplier={1.15} style={{ position: 'absolute', left: 60, right: 60, bottom: 14 }}>Turn the dial for more</T>
+      <T center size={15} color={C.muted} maxFontSizeMultiplier={1.15} style={{ position: 'absolute', left: 60, right: 60, bottom: 14 }}>{moods ? 'Turn for another mood' : 'Turn for another art form'}</T>
     </View>
   );
 }
