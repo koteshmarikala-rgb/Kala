@@ -17,7 +17,7 @@ export function Around() {
   const nav = useNav(), inset = useSafeAreaInsets(), { data: me } = useSession(), { data: all } = useScreenQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
   // Clubs share their theatre's places, so only theatres have a map.
   const mine = all?.filter((t) => t.role && !t.partOf) ?? [], [chosen, setChosen] = useState(''), at = mine.find((t) => t.id === chosen) ?? mine[0], art = useArt(), q = usePlaces(at?.id, art);
-  const [asList, setAsList] = useState(false), [open, setOpen] = useState<'add' | 'theatres' | null>(null), map = !!at && !q.isError && !asList;
+  const [asList, setAsList] = useState(false), [lit, setLit] = useState(''), [open, setOpen] = useState<'add' | 'theatres' | null>(null), map = !!at && !q.isError && !asList;
   return (
     <View style={{ flex: 1 }}>
       <View style={{ paddingTop: inset.top + (Platform.OS === 'web' ? 10 : 6), paddingBottom: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -27,8 +27,8 @@ export function Around() {
         {map && q.data && <IconButton label="Add a place" icon={MapPinPlus} onPress={() => setOpen('add')} />}
         {at && !q.isError && <Button look="quiet" icon={map ? List : MapIcon} label={map ? 'List' : 'Map'} onPress={() => setAsList(map)} />}
       </View>
-      {all && (map ? <PlaceMap key={at.id} places={q.data} onAdd={() => setOpen('add')} /> : <Nearby places={q.data} />)}
-      {open === 'add' && at && <PlaceForm theatreId={at.id} onClose={() => setOpen(null)} />}
+      {all && (map ? <PlaceMap key={at.id} places={q.data} on={lit} setOn={setLit} onAdd={() => setOpen('add')} /> : <Nearby places={q.data} />)}
+      {open === 'add' && at && <PlaceForm theatreId={at.id} onDone={setLit} onClose={() => setOpen(null)} />}
       {open === 'theatres' && <Menu title="Whose map?" onClose={() => setOpen(null)} items={mine.map((t) => ({ label: t.name, icon: MapIcon, onPress: () => setChosen(t.id) }))} />}
     </View>
   );
@@ -36,8 +36,8 @@ export function Around() {
 
 const newest = (p: PlaceCard) => p.latest[0], words = (p: PlaceCard) => (p.count ? `“${newest(p)?.title ?? 'Untitled'}”${p.count > 1 ? ` and ${p.count - 1} more` : ''}` : 'The first piece made here goes on the map');
 /** Places on a drawn ground. Tapping one lights it up, and the card opens it. */
-function PlaceMap({ places, onAdd }: { places?: PlaceCard[]; onAdd: () => void }) {
-  const art = useArt(), { width } = useWindowDimensions(), [room, setRoom] = useState(0), [on, setOn] = useState(''), nav = useNav(), inset = useSafeAreaInsets();
+function PlaceMap({ places, on, setOn, onAdd }: { places?: PlaceCard[]; /** The one that's lit. */ on: string; setOn: (id: string) => void; onAdd: () => void }) {
+  const art = useArt(), { width } = useWindowDimensions(), [room, setRoom] = useState(0), nav = useNav(), inset = useSafeAreaInsets();
   const foot = Math.max(16, inset.bottom + 6) + 82, below = foot + 158, ps = settle(places ?? []), tall = Math.max(room, 84 + below + Math.ceil(ps.length / 2.5) * 118), dots = ps.map((p) => onMap(p, width, tall, below));
   // The liveliest place is lit first.
   const at = ps.find((p) => p.id === on) ?? [...ps].sort((a, b) => (newest(b)?.createdAt ?? '').localeCompare(newest(a)?.createdAt ?? ''))[0], w = at && newest(at), still = at?.latest.find((x) => x.thumbUrl)?.thumbUrl;

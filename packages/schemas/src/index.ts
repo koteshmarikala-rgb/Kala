@@ -40,6 +40,8 @@ export const workFields = z.object({
   wantsFeedback: z.boolean().optional(),
   /** What it means to the artist. Empty takes it away. */
   meaning: z.string().trim().max(1000, 'Keep what it means under 1,000 characters.').optional(),
+  /** A place in the theatre it's shown in. Null takes it away. */
+  placeId: z.string().nullish(),
   /** Only for work shared in a theatre. */
   membersOnly: z.boolean().optional(),
   /** Only for written pieces. */
@@ -85,6 +87,13 @@ export const collectionFields = z.object({
   theatreId: z.string().nullish().transform((v) => v ?? null),
 });
 export type CollectionFields = z.input<typeof collectionFields>;
+
+const spot = z.number().min(0).max(1).nullish().transform((v) => v ?? null);
+export const placeFields = z.object({
+  name: z.string().trim().min(1, 'Name the place.').max(40, 'Keep the name under 40 characters.'),
+  x: spot, y: spot,
+}).refine((p) => (p.x === null) === (p.y === null), 'Choose a spot on the map.');
+export type PlaceFields = z.input<typeof placeFields>;
 
 export const showcaseFields = z.object({
   title: z.string().trim().min(1, 'Name the showcase.').max(80, 'Keep the name under 80 characters.'),

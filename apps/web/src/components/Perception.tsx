@@ -21,7 +21,7 @@ export const Starters = ({ words, box, onPick }: { words: string[]; box: RefObje
 );
 
 type One = (c: CommentView) => ReactNode;
-type Props = { w: WorkDetail; one?: One; onAddMeaning?: () => void; from?: 'work' | 'home' };
+type Props = { w: WorkDetail; one?: One; writeBack?: ReactNode; onAddMeaning?: () => void; from?: 'work' | 'home' };
 
 /**
  * One loop between artist and viewer. The viewer taps a feeling, may say what they saw, and then meets the artist's meaning.
@@ -34,12 +34,15 @@ export function Perception(p: Props) {
 }
 
 function Heard({ w, one, onAddMeaning }: Props) {
-  const [all, setAll] = useState(false), people = w.views.length + w.felt.length, line = 'flex items-center gap-3 py-2';
+  const [all, setAll] = useState(false), { data: me } = useSession(), people = w.views.length + w.felt.length, line = 'flex items-center gap-3 py-2';
+  // Those still waiting come first. The order stays while the page is open, so a card doesn't jump away once it's answered.
+  const silent = (c: CommentView) => !c.replies.some((r) => r.authorId === me?.id), waiting = w.isMaker ? 0 : w.views.filter(silent).length;
+  const [first] = useState(() => new Set(w.views.filter(silent).map((c) => c.id))), views = [...w.views].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id)));
   return (
     <>
-      {people > 0 && <section className="mb-6"><h2 className="text-xl font-semibold">What people felt</h2>
+      {people > 0 && <section className="mb-6"><h2 className="text-xl font-semibold">{waiting ? `${plural(waiting, 'person is', 'people are')} waiting to hear from you` : 'What people felt'}</h2>
         {w.feelings.length > 0 && <p className="mt-3 flex flex-wrap gap-2">{w.feelings.map((f) => <Felt key={f.feeling} {...f} className="min-h-9" />)}</p>}
-        {one && w.views.length > 0 && <ul className="mt-4 space-y-3">{(all ? w.views : w.views.slice(0, 5)).map((c) => <li key={c.id} className="hang flow-root rounded-2xl bg-surface px-4 pb-3">{one(c)}</li>)}</ul>}
+        {one && w.views.length > 0 && <ul className="mt-4 space-y-3">{(all ? views : views.slice(0, 5)).map((c) => <li key={c.id} className="hang flow-root rounded-2xl bg-surface px-4 pb-3">{one(c)}</li>)}</ul>}
         {w.felt.length > 0 && <ul className="mt-4 divide-y divide-line">{(all ? w.felt : w.felt.slice(0, 5)).map((f) => <li key={f.person.id}><Link to={`/u/${f.person.username}`} className={line}><Avatar person={f.person} size={36} /><span className="min-w-0 flex-1 truncate font-semibold">{f.person.displayName}</span><Felt feeling={f.feeling} /></Link></li>)}</ul>}
         {!all && (w.views.length > 5 || w.felt.length > 5) && <Button look="quiet" className="mt-3" onClick={() => setAll(true)}>Show everyone</Button>}
       </section>}
@@ -53,7 +56,7 @@ function Heard({ w, one, onAddMeaning }: Props) {
   );
 }
 
-function Feel({ w, one, from = 'work' }: Props) {
+function Feel({ w, one, writeBack, from = 'work' }: Props) {
   const { act } = useAct(), gate = useGate();
   // The question follows a tap. Someone who comes back later goes straight to what the artist meant.
   const [asking, setAsking] = useState(false), [body, setBody] = useState(''), box = useRef<HTMLTextAreaElement>(null);
@@ -86,7 +89,7 @@ function Feel({ w, one, from = 'work' }: Props) {
           <div className="bg-ink p-5 text-white"><h2 className="font-semibold text-marigold">{w.meaning ? `${name(w)} meant` : name(w)}</h2><p className={`mt-1.5 text-lg leading-snug break-words whitespace-pre-line ${w.meaning ? '' : 'text-white/75'}`}>{w.meaning ?? `hasn’t written down what it means yet, and has been told ${w.myView ? 'what you saw' : 'how you felt'}.`}</p>
             {!w.myView && <button type="button" className="mt-2 min-h-11 text-[15px] text-white/75 underline underline-offset-4" onClick={() => setAsking(true)}>Say what you saw</button>}</div>
         </div>
-        {one && !!w.myView?.replies.length && <div className="mt-4 flow-root rounded-2xl bg-surface px-4 pb-3">{w.myView.replies.map(one)}</div>}
+        {one && !!w.myView?.replies.length && <div className="mt-4 flow-root rounded-2xl bg-surface px-4 pb-3">{w.myView.replies.map(one)}{writeBack}</div>}
         <Meet w={w} saw={w.myView?.body} />
         {one && w.views.length > 0 && <details className="mt-3"><summary className="flex min-h-11 items-center font-medium">What {plural(w.views.length, 'other person', 'other people')} saw</summary>{w.views.map(one)}</details>}
       </section>}
@@ -99,13 +102,14 @@ function Meet({ w, saw }: { w: WorkDetail; saw?: string }) {
   const { data: me } = useSession(), [saying, setSaying] = useState(false);
   const { data: them } = useQuery({ queryKey: ['profile', w.owner.username, me?.id], queryFn: () => api.profile(w.owner.username) });
   if (!me || !them) return null;
-  const free = them.connection === 'none', asked = them.connection === 'incoming';
+  const free = them.connection === 'none', asked = them.connection === 'incoming', close = them.connection === 'connected';
   return (
     <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl bg-green-soft p-4">
       <Avatar person={w.owner} size={44} /><p className="min-w-0 flex-1 basis-40 font-medium">{free ? `You’ve seen something of ${name(w)}’s. Say hello?` : asked ? `${name(w)} would like to connect with you.` : `Stay close to ${name(w)}’s work.`}</p>
       <div className="flex flex-wrap gap-2">
         {free && <Button onClick={() => setSaying(true)}><UserPlus size={18} />Say hello</Button>}
         {asked && <ButtonLink to="/connections">Answer</ButtonLink>}
+        {close && <ButtonLink to={`/messages/${w.owner.username}`}>Talk in private</ButtonLink>}
         {!them.following && <FollowButton person={them} source="work" />}
         <ButtonLink look="quiet" to={`/upload/interpret/${w.id}`}><Brush size={18} />Answer with art</ButtonLink>
         {w.theatre && <ButtonLink look="quiet" to={`/theatres/${w.theatre.id}`}>See {w.theatre.name}</ButtonLink>}

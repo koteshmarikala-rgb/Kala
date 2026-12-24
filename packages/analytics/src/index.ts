@@ -14,6 +14,7 @@ export interface Events {
   collection_create: { source: 'sheet' | 'page' | 'theatre' };
   collection_add: Record<string, never>;
   maker_ask: { from: 'work' | 'upload' };
+  place_add: Record<string, never>;
   showcase_create: { works: number };
   follow: { source: 'discover' | 'profile' | 'work' | 'onboarding' };
   like: Record<string, never>;

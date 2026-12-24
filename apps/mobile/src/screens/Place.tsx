@@ -22,7 +22,7 @@ function Here({ p }: { p: PlaceDetail }) {
     <View style={{ gap: 18 }}>
       <View>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}><Heading size={34} style={{ flex: 1, lineHeight: 39 }}>{p.name}</Heading>{p.canManage && <IconButton label="Change this place" icon={Ellipsis} onPress={() => setOpen('menu')} />}</View>
-        <T color={C.muted} style={{ marginTop: 4 }}>{p.count > 0 && `${plural(p.count, 'work')} made here, `}{p.count ? 'at ' : 'At '}<Go onPress={() => nav.push('Theatre', { id: p.theatreId })}>{p.theatre.name}</Go></T>
+        <T color={C.muted} style={{ marginTop: 4 }}>{p.count > 0 && `${plural(p.count, 'work')} made here, `}{p.theatre && <>{p.count ? 'at ' : 'At '}<Go onPress={() => nav.push('Theatre', { id: p.theatreId })}>{p.theatre.name}</Go></>}</T>
       </View>
       {p.works.length ? <><Wall works={p.works} />{add}</> : <Empty title="Nothing from here yet" action={add}>The first piece made here puts a picture on the map.</Empty>}
       {open === 'menu' && <Menu title={p.name} onClose={close} items={[{ label: 'Move it on the map', icon: Move, onPress: () => setOpen('move') }, { label: 'Rename', icon: Pencil, onPress: () => setOpen('name') }, { label: 'Take it off the map', icon: Trash2, danger: true, onPress: () => setOpen('remove') }]} />}

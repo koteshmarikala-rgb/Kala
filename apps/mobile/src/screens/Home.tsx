@@ -26,10 +26,11 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
   const mine = home.data?.theatres ?? [], id = chosen ?? mine.find((t) => !t.partOf)?.id ?? mine[0]?.id ?? ALL, card = mine.find((t) => t.id === id);
   const theatre = useScreenQuery({ queryKey: ['theatre', id, me?.id], queryFn: () => api.theatre(id), enabled: !!home.data && id !== ALL });
   const mineToo = useScreenQuery({ queryKey: ['profile', me?.username, me?.id], queryFn: () => api.profile(me!.username), enabled: !!me && id === ALL });
+  const art = useArt();
   if (!me) return null;
   // Your own pieces are always on the canvas you see.
   const everywhere = home.data && [...new Map([...(mineToo.data?.works ?? []), ...onStage(home.data)].map((w) => [w.id, w])).values()];
-  const works = id === ALL ? everywhere : theatre.data?.works, today = works && canvases(works)[0], makers = new Set(today?.works.map((w) => w.ownerId)).size;
+  const works = id === ALL ? everywhere : theatre.data?.works, today = works && canvases(art ? works.filter((w) => w.discipline === art) : works)[0], makers = new Set(today?.works.map((w) => w.ownerId)).size;
   const waiting = (b?.notifications ?? 0) + (me.isAdmin ? b?.reports ?? 0 : 0), letters = (b?.messages ?? 0) + (b?.requests ?? 0), choose = (to: string) => { setChoosing(false); onChoose(to); };
   return (
     <View style={{ flex: 1 }}>

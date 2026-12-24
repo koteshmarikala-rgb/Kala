@@ -1,9 +1,9 @@
 import type {
   Arrival, ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, Feeling, Happenings, HomeSections, LaunchNumbers, NotificationKind,
-  NotificationView, Profile, ProfileDetail, ReportTarget, ReportView, ShowcaseCard, ShowcaseDetail, Suggestion, TheatreCard, TheatreDetail, TheatreRole, Update, VideoCard, Win, WorkCard, WorkDetail,
+  NotificationView, Profile, ProfileDetail, ReportTarget, PlaceCard, PlaceDetail, ReportView, ShowcaseCard, ShowcaseDetail, Suggestion, TheatreCard, TheatreDetail, TheatreRole, Update, VideoCard, Win, WorkCard, WorkDetail,
 } from '@kala/types';
 import type {
-  ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, ReportFields, ShowcaseFields, TheatreFields, UpdateFields, WorkFields,
+  ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, PlaceFields, ReportFields, ShowcaseFields, TheatreFields, UpdateFields, WorkFields,
 } from '@kala/schemas';
 
 /** Send either a file or, for a written piece, `body`. */
@@ -19,6 +19,10 @@ export interface NewWork extends NewWorkFields {
 }
 
 export interface Search { q?: string; discipline?: string; city?: string }
+export interface WorkSearch extends Search {
+  /** 'new' is for works nobody has felt anything about yet. */
+  mood?: Feeling | 'new';
+}
 
 /**
  * Everything a KALA client can ask of the backend. Web and mobile code depend on this
@@ -60,7 +64,7 @@ export interface KalaApi {
   deleteUpdate(id: string): Promise<void>;
   cities(): Promise<string[]>;
   discoverArtists(s: Search): Promise<ArtistCard[]>;
-  discoverWorks(s: Search): Promise<WorkCard[]>;
+  discoverWorks(s: WorkSearch): Promise<WorkCard[]>;
   discoverCollections(s: Search): Promise<CollectionCard[]>;
   notInterested(personId: string): Promise<void>;
 
@@ -135,6 +139,14 @@ export interface KalaApi {
   deleteShowcase(id: string): Promise<void>;
   /** An artist takes their own work down. */
   leaveShowcase(id: string, workId: string): Promise<void>;
+
+  /** By name. A club uses its theatre's places, so either id gives the same ones. With a discipline, every place still comes, counting only that art form. */
+  places(theatreId: string, s?: { discipline?: string }): Promise<PlaceCard[]>;
+  place(id: string): Promise<PlaceDetail>;
+  /** Any member can name a place; naming one that's there gives back its id. With `id`, a director renames or moves it. */
+  savePlace(theatreId: string, f: PlaceFields, id?: string): Promise<string>;
+  /** For directors. The works stay, without a place. */
+  deletePlace(id: string): Promise<void>;
 
   /** With the ones the caller's theatres curate together. */
   myCollections(workId?: string): Promise<CollectionCard[]>;

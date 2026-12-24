@@ -57,12 +57,6 @@ export async function finishSignIn(url: string): Promise<string | null> {
 /** Only the preview has sample people to draw. */
 export const sampleFace = (_username: string): string | null => null;
 
-/** A spot on the map: where works were made, and what's on there. */
-export interface Place { id: string; name: string; /** From the left and the top, 0 to 1. */ x: number; y: number; size: number; works: string[]; title: string; when: string; theatre?: string; challenge?: string }
-// Moods and places need new database columns. Until then only the preview has them: the dial turns by art form, and Around you is a list.
-export const moodOf = (_id: string): string | null => null;
-export const samplePlaces: Place[] = [];
-export const SampleMap: ComponentType | null = null;
 /** The preview's walk-through, its sample photo and its sample address. The real app has none. */
 export const Guide: ComponentType | null = null;
 export const samplePiece: (() => Prepared) | null = null;

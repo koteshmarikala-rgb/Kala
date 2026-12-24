@@ -73,6 +73,8 @@ export const FEELINGS = {
   moved: 'Moved me', smile: 'Made me smile', calm: 'Calmed me', think: 'Made me think', create: 'Makes me want to create',
 } as const;
 export type Feeling = keyof typeof FEELINGS;
+/** The word for a work's mood, in the order of the dial. After them comes 'New', for works nobody has responded to yet. */
+export const MOODS: Record<Feeling, string> = { calm: 'Calm', moved: 'Tender', smile: 'Joyful', create: 'Bold', think: 'Curious' };
 
 export type FileKind = 'image' | 'audio' | 'video';
 /** "text" is a written piece, which has no file. */
@@ -146,6 +148,10 @@ export interface WorkCard extends Work {
   liked: boolean;
   /** The caller's own. Null for a plain like, or none. */
   feeling: Feeling | null;
+  /** What most people felt, or null until somebody has felt something. MOODS has the word for it. */
+  mood: Feeling | null;
+  /** Where the artist says it belongs, on their theatre's map. */
+  place: { id: string; name: string } | null;
   /** The artist wrote what it means to them. */
   hasMeaning: boolean;
   /** The caller has chosen a feeling or said what they saw. That opens the artist's meaning. */
@@ -399,6 +405,17 @@ export interface TheatreDetail extends TheatreCard {
   /** Empty for visitors who aren't signed in. */
   people: { person: Profile; role: TheatreRole }[];
 }
+
+/** A named spot in a theatre. x and y run from 0 to 1 across a drawn map: they aren't a real position. Null until a director chooses one. */
+export interface Place { id: string; theatreId: string; name: string; x: number | null; y: number | null }
+export interface PlaceCard extends Place {
+  /** Works there that the caller can see. */
+  count: number;
+  /** The newest four. */
+  latest: WorkCard[];
+  canManage: boolean;
+}
+export interface PlaceDetail extends PlaceCard { theatre: { id: string; name: string } | null; works: WorkCard[] }
 
 /** An exhibition a theatre puts on, with a page of its own. */
 export interface ShowcaseCard {

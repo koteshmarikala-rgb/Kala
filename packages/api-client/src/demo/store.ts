@@ -1,9 +1,9 @@
-import type { Arrival, Challenge, Collection, Comment, ConnectionReason, Feeling, Profile, ReportReason, ReportTarget, Theatre, TheatreDetail, TheatreRole, Update, Work } from '@kala/types';
+import type { Arrival, Challenge, Collection, Comment, ConnectionReason, Feeling, Place, Profile, ReportReason, ReportTarget, Theatre, TheatreDetail, TheatreRole, Update, Work } from '@kala/types';
 import type { RawNotification } from '@kala/business-logic';
 
 export type ProfileRow = Omit<Profile, 'avatarUrl' | 'stageRoles'> & { stageRoles?: Profile['stageRoles'] } & { email: string; avatar: string | null };
 /** `media` and `thumb` are "art:<name>" or "tone:<name>" for samples, "clip:<name>" and "poster:<name>" for sample videos, and "file:<id>" for uploads. Written pieces have neither. */
-export type WorkRow = Omit<Work, 'wantsFeedback'> & { wantsFeedback?: boolean; meaning?: string; media: string | null; thumb: string | null };
+export type WorkRow = Omit<Work, 'wantsFeedback'> & { wantsFeedback?: boolean; meaning?: string; placeId?: string | null; media: string | null; thumb: string | null };
 export interface Pair { a: string; b: string; at: string }
 export interface ConnectionRow {
   id: string; from: string; to: string; reason: ConnectionReason; note: string;
@@ -30,6 +30,7 @@ export interface Data {
   members: (Pair & { role: TheatreRole | 'removed' })[];
   collections: Collection[];
   items: { collectionId: string; workId: string; position: number; at: string; by?: string }[];
+  places: Place[];
   /** a is the person, b the work. */
   makers: (Pair & { accepted: boolean })[];
   showcases: { id: string; theatreId: string; title: string; statement: string; opensAt: string; closesAt: string | null; rooms: { workId: string; label: string }[] }[];
@@ -59,7 +60,7 @@ export const memoryStore = (): Store => {
 };
 
 /** Keeps demo data in this browser. If storage is refused, the demo still works until reload. */
-export function browserStore(name = 'kala-demo-v10'): Store {
+export function browserStore(name = 'kala-demo-v11'): Store {
   const open = () => new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('data');

@@ -342,3 +342,32 @@ it('lets members add to their theatre’s collection, and directors make a showc
   expect((await api.showcases())[0]).toMatchObject({ id, state: 'open' });
   expect((await api.work('monsoon')).showcases.map((s) => s.id)).toContain(id);
 });
+
+it('finds works by mood, and keeps the unanswered ones findable', async () => {
+  await as('meher');
+  const all = await api.discoverWorks({ q: '#monsoon' }), fresh = await api.discoverWorks({ mood: 'new' });
+  expect(all.length).toBeGreaterThan(0);
+  expect(fresh.every((w) => w.mood === null)).toBe(true);
+  for (const mood of ['calm', 'moved', 'smile', 'create', 'think'] as const) expect((await api.discoverWorks({ mood })).every((w) => w.mood === mood)).toBe(true);
+  const w = fresh[0]!.id;
+  await api.setFeeling(w, 'create');
+  expect((await api.work(w)).mood).toBe('create');
+});
+
+it('puts works at a theatre’s places', async () => {
+  expect((await api.place('oat')).works.map((w) => w.id).sort()).toEqual(['dancer', 'kites']);
+  await as('kavya');
+  const boss = (await api.theatre('musi')).people.find((p) => p.role === 'director')!.person.id;
+  const music = await api.places('musi', { discipline: 'Music' });
+  expect(music).toHaveLength((await api.places('musi')).length);
+  expect(music.find((p) => p.id === 'oat')).toMatchObject({ count: 0, latest: [] });
+  await as((await api.theatre('musi')).people.find((p) => p.role === 'member')!.person.id);
+  const id = await api.savePlace('musi', { name: 'Canteen' });
+  expect(await api.savePlace('musi', { name: 'canteen' })).toBe(id);
+  expect(await code(api.deletePlace(id))).toBe('not_allowed');
+  await as(boss);
+  await api.savePlace('musi', { name: 'Old canteen', x: 0.2, y: 0.3 }, id);
+  expect((await api.places('musi')).find((p) => p.id === id)).toMatchObject({ name: 'Old canteen', x: 0.2, count: 0 });
+  await api.deletePlace('oat');
+  expect((await api.work('dancer')).place).toBeNull();
+});

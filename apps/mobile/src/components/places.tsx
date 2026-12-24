@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { Discipline, PlaceCard } from '@kala/types';
 import { track } from '@kala/analytics';
@@ -61,11 +61,11 @@ export function Ground({ dots, wide, tall }: { /** In points from the top left. 
 
 const LONGEST = 40;
 /** Adds a place by name, or gives one a new name. */
-export function PlaceForm({ theatreId, place, onDone, onClose }: { theatreId: string; place?: { id: string; name: string }; onDone?: (id: string) => void; onClose: () => void }) {
+export function PlaceForm({ theatreId, place, onDone, onClose }: { theatreId: string; place?: PlaceCard; onDone?: (id: string) => void; onClose: () => void }) {
   const { act } = useAct(), [name, setName] = useState(place?.name ?? ''), [busy, setBusy] = useState(false), { data: all } = usePlaces(theatreId);
   const save = async () => {
     setBusy(true);
-    const id = await act(() => (place ? api.savePlace(theatreId, { name: name.trim() }, place.id) : api.savePlace(theatreId, { name: name.trim(), ...freeSpot(settle(all ?? [])) })), place ? 'Saved.' : 'It’s on the map.');
+    const id = await act(() => (place ? api.savePlace(theatreId, { name: name.trim(), x: place.x, y: place.y }, place.id) : api.savePlace(theatreId, { name: name.trim(), ...freeSpot(settle(all ?? [])) })), place ? 'Saved.' : 'It’s on the map.');
     setBusy(false);
     if (!id) return;
     if (!place) track('place_add', {});
@@ -98,7 +98,7 @@ export const onMap = (s: Spot, wide: number, tall: number, below: number): Spot 
 export function Pin({ p, at, on, onPress }: { p: PlaceCard; at: Spot; on: boolean; onPress?: () => void }) {
   const size = 58 + Math.min(30, p.count * 7), uri = p.latest.find((w) => w.thumbUrl)?.thumbUrl;
   return (
-    <Pressable disabled={!onPress} accessibilityRole="button" accessibilityLabel={`${p.name}, ${plural(p.count, 'work')}`} accessibilityState={{ selected: on }} onPress={onPress} style={{ position: 'absolute', left: at.x - 62, top: at.y - size / 2, width: 124, alignItems: 'center' }}>
+    <Pressable disabled={!onPress} accessibilityRole="button" accessibilityLabel={`${p.name}, ${plural(p.count, 'work')}`} accessibilityState={{ selected: on }} onPress={onPress} style={{ position: 'absolute', left: at.x - 62, top: at.y - size / 2, width: 124, alignItems: 'center', zIndex: on ? 1 : 0 }}>
       <View style={[{ width: size, height: size, borderRadius: 18, borderWidth: 3, borderColor: on ? C.main : '#fff', overflow: 'hidden', backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }, on && { boxShadow: '0 0 34px 10px rgba(246,176,34,0.55)' }]}>{uri ? <Picture uri={uri} style={{ width: '100%', height: '100%' }} /> : <T head size={24} color={C.muted}>{[...p.name][0]}</T>}</View>
       {p.count > 0 && <View style={{ position: 'absolute', left: 62 + size / 2 - 15, top: -11, minWidth: 27, height: 27, paddingHorizontal: 6, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.main : '#fff' }}><T size={14} w={700} color={C.night} maxFontSizeMultiplier={1}>{p.count}</T></View>}
       <T size={14} w={600} center numberOfLines={2} maxFontSizeMultiplier={1.1} style={{ marginTop: 4, textShadowColor: C.canvas, textShadowRadius: 6 }}>{p.name}</T>
@@ -109,15 +109,17 @@ export function Pin({ p, at, on, onPress }: { p: PlaceCard; at: Spot; on: boolea
 /** For directors: tap where a place belongs. */
 export function MovePlace({ theatreId, id, onClose }: { theatreId: string; id: string; onClose: () => void }) {
   const { act } = useAct(), { data: all } = usePlaces(theatreId), { width } = useWindowDimensions(), [to, setTo] = useState<Spot | null>(null), [busy, setBusy] = useState(false);
-  const wide = width - 40, tall = Math.round(wide * 1.25), ps = settle(all ?? []).map((p) => (p.id === id && to ? { ...p, ...to } : p)), dots = ps.map((p) => onMap(p, wide, tall, 60)), here = ps.find((p) => p.id === id);
+  const wide = width - 40, tall = Math.round(wide * 1.35), ps = settle(all ?? []).map((p) => (p.id === id && to ? { ...p, ...to } : p)), dots = ps.map((p) => onMap(p, wide, tall, 60)), here = ps.find((p) => p.id === id);
   const put = (x: number, y: number) => { const fit = (v: number) => Math.min(1, Math.max(0, v)); setTo({ x: fit((x - 62) / (wide - 124)), y: fit((y - TOP) / (tall - TOP - 60)) }); };
   const save = async () => { setBusy(true); const ok = await act(() => api.savePlace(theatreId, { name: here!.name, x: to!.x, y: to!.y }, id), 'Moved.'); setBusy(false); if (ok) onClose(); };
   return (
     <Sheet title="Move it on the map" onClose={onClose}>
       <T color={C.muted}>Tap where {here?.name ?? 'it'} belongs.</T>
-      <Pressable accessibilityLabel="Map" onPress={(e) => put(e.nativeEvent.locationX, e.nativeEvent.locationY)} style={{ width: wide, height: tall, borderRadius: 18, overflow: 'hidden' }}>
-        <View pointerEvents="none"><Ground dots={dots} wide={wide} tall={tall} />{ps.map((p, i) => <Pin key={p.id} p={p} at={dots[i]!} on={p.id === id} />)}</View>
-      </Pressable>
+      <View style={{ width: wide, height: tall, borderRadius: 18, overflow: 'hidden' }}>
+        <Ground dots={dots} wide={wide} tall={tall} />{ps.map((p, i) => <Pin key={p.id} p={p} at={dots[i]!} on={p.id === id} />)}
+        {/* On top of everything, so that a tap on another place counts too. */}
+        <View accessible accessibilityRole="image" accessibilityLabel={`Map. Tap to choose where ${here?.name ?? 'the place'} goes`} onStartShouldSetResponder={() => true} onResponderRelease={({ nativeEvent: e }) => put(e.locationX, e.locationY)} style={[StyleSheet.absoluteFill, { zIndex: 2 }]} />
+      </View>
       <Button wide big busy={busy} disabled={!to} label="Keep it here" onPress={save} />
     </Sheet>
   );
