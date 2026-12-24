@@ -648,7 +648,7 @@ describe.skipIf(!url)('Supabase', () => {
     // Nobody can go round the page and read who felt what.
     expect((await cy.db.from('likes').select('user_id, feeling').eq('work_id', w)).error).toBeTruthy();
     expect((await visitorDb.from('likes').select('feeling')).error).toBeTruthy();
-    expect((await cy.db.from('likes').select('user_id').eq('work_id', w)).data).toHaveLength(2);
+    expect((await cy.db.from('likes').select('user_id').eq('work_id', w)).data).toEqual([{ user_id: cy.id }]);
     await ben.api.setFeeling(w, null);
     expect((await ben.api.work(w)).meaning).toBeNull();
   });
@@ -744,6 +744,74 @@ describe.skipIf(!url)('Supabase', () => {
     expect((await ravi.api.work(song)).makers).toEqual([]);
     await ravi.api.deleteAccount(); // The collection outlives whoever started it.
     expect((await kav.api.collection(c)).title).toBe('One rain');
+  }, 30000);
+
+  it('takes a work’s mood from what people felt, and never shows who felt it', async () => {
+    const w = await share(ana, `Mood ${stamp}`), q = `mood ${stamp}`, found = async (mood?: 'new' | 'calm' | 'smile') => (await cy.api.discoverWorks({ q, mood })).map((x) => x.id);
+    expect((await visitor.work(w)).mood).toBeNull();
+    expect(await found('new')).toEqual([w]);
+    await ben.api.setLiked(w, true);
+    expect((await visitor.work(w)).mood).toBeNull(); // A plain like has no mood.
+    await ben.api.setFeeling(w, 'calm');
+    expect(await found('calm')).toEqual([w]); expect(await found('new')).toEqual([]); expect(await found()).toEqual([w]);
+    await cy.api.setFeeling(w, 'smile'); // Level, so the newer one.
+    expect(await found('smile')).toEqual([w]);
+    await mod.api.setFeeling(w, 'calm');
+    expect(await visitor.work(w)).toMatchObject({ mood: 'calm', likeCount: 3 });
+    // One person's feeling can't be worked out from a list of who responded.
+    expect((await cy.db.from('likes').select('user_id').eq('work_id', w)).data).toEqual([{ user_id: cy.id }]);
+    expect((await visitorDb.from('likes').select('user_id')).data).toEqual([]);
+    expect((await ana.db.from('likes').select('user_id').eq('work_id', w)).data).toEqual([]);
+    await cy.api.setLiked(w, false);
+    expect((await ana.api.work(w)).likeCount).toBe(2);
+    // The app that's already installed asks without a mood.
+    expect((await cy.db.rpc('discover_works', { q, in_discipline: '', in_city: '', most: 5 })).data).toHaveLength(1);
+    expect(await code(visitor.discoverWorks({}))).toBe('not_allowed');
+  }, 30000);
+
+  it('keeps a theatre’s places in its members’ hands', async () => {
+    const [boss, artist, out] = await Promise.all([join('pboss'), join('partist'), join('pout')]);
+    const home = { name: `Places ${stamp}`, about: '', kind: 'university' as const, city: '', visibility: 'public' as const, needsInvite: false };
+    const uni = await boss.api.createTheatre(home), other = await out.api.createTheatre({ ...home, name: `Elsewhere ${stamp}` });
+    await artist.api.joinTheatre(uni);
+    const club = await artist.api.createTheatre({ ...home, name: `Club ${stamp}` }, uni);
+    expect(await code(out.api.savePlace(uni, { name: 'Gate' }))).toBe('not_allowed');
+    expect(await code(visitor.savePlace(uni, { name: 'Gate' }))).not.toBe('ok');
+    const gate = await artist.api.savePlace(uni, { name: ' Main gate ' });
+    expect(await artist.api.savePlace(club, { name: 'main GATE' })).toBe(gate); // The same place, from its club too.
+    expect((await visitor.places(club)).map((p) => p.id)).toEqual([gate]);
+    expect(await code(artist.api.savePlace(uni, { name: 'Gate', x: 0.4, y: 0.6 }, gate))).toBe('not_allowed');
+    await boss.api.savePlace(uni, { name: 'Gate', x: 0.4, y: 0.6 }, gate);
+    expect((await artist.db.from('places').insert({ theatre_id: uni, name: 'Side door' })).error).toBeTruthy();
+    expect((await artist.db.from('places').delete().eq('id', gate)).error).toBeTruthy();
+
+    const fields = { title: 'Placed', description: '', discipline: 'Photography' as const, tags: [], noAiTraining: true, ownershipConfirmed: true as const, file: jpg, thumb: jpg, width: 10, height: 10 };
+    const inUni = await artist.api.createWork({ ...fields, theatreId: uni, placeId: gate }), inClub = await artist.api.createWork({ ...fields, theatreId: club, placeId: gate, membersOnly: true });
+    expect(await code(artist.api.createWork({ ...fields, placeId: gate }).then(async (id) => { expect((await artist.api.work(id)).place).toBeNull(); }))).toBe('ok');
+    expect(await code(out.api.createWork({ ...fields, theatreId: other, placeId: gate }))).toBe('invalid');
+    expect((await visitor.work(inUni)).place).toEqual({ id: gate, name: 'Gate' });
+    expect(await visitor.place(gate)).toMatchObject({ x: expect.closeTo(0.4), y: expect.closeTo(0.6), count: 1, canManage: false, theatre: { id: uni }, works: [{ id: inUni }] });
+    expect((await artist.api.place(gate)).works.map((w) => w.id).sort()).toEqual([inUni, inClub].sort()); // Members-only work is counted only for members.
+    expect((await boss.api.places(uni))[0]).toMatchObject({ canManage: true });
+    expect(await visitor.places(uni, { discipline: 'Photography' })).toMatchObject([{ count: 1, latest: [{ id: inUni }] }]);
+    expect(await visitor.places(uni, { discipline: 'Music' })).toMatchObject([{ id: gate, count: 0, latest: [] }]);
+    expect(JSON.parse(await artist.api.exportData()).places).toHaveLength(2);
+
+    const { theatreId: _t, ...edit } = { ...fields, theatreId: uni };
+    await artist.api.updateWork(inUni, { ...edit, title: 'Still placed' });
+    expect((await visitor.work(inUni)).place?.id).toBe(gate);
+    await artist.api.updateWork(inUni, { ...edit, placeId: null });
+    expect((await visitor.work(inUni)).place).toBeNull();
+    await artist.api.updateWork(inUni, { ...edit, placeId: gate });
+
+    for (let i = 1; i < 30; i++) await artist.api.savePlace(uni, { name: `Spot ${i}` });
+    expect(await code(artist.api.savePlace(uni, { name: 'One too many' }))).toBe('not_allowed');
+    expect(await code(artist.api.deletePlace(gate))).toBe('not_allowed');
+    await boss.api.updateTheatre(uni, { ...home, visibility: 'members' });
+    expect(await visitor.places(uni)).toEqual([]);
+    expect(await code(visitor.place(gate))).toBe('not_available');
+    await boss.api.deletePlace(gate);
+    expect((await artist.api.work(inUni)).place).toBeNull();
   }, 30000);
 
   it('deletes an account with its files', async () => {

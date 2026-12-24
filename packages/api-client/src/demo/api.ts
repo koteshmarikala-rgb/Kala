@@ -1,12 +1,12 @@
 import {
   BADGES, KalaError, type Badge, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type Feeling, type NotificationKind,
-  type Message, type Profile, type ShowcaseCard, type TheatreCard, type Update, type Win, type WorkCard,
+  type Message, type Place, type PlaceCard, type Profile, type ShowcaseCard, type TheatreCard, type Update, type Win, type WorkCard,
 } from '@kala/types';
 import {
   DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, indiaDay, scoreArtist, scoreWork, suggest, type Taste,
 } from '@kala/business-logic';
-import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, showcaseFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
-import type { KalaApi, Search } from '../contract';
+import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
+import type { KalaApi, Search, WorkSearch } from '../contract';
 import type { ConnectionRow, Data, MessageRow, ProfileRow, Store, WorkRow } from './store';
 import { seed } from './seed';
 import { drawArt } from './art';
@@ -128,14 +128,14 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
   const toProfile = ({ email: _email, avatar, ...p }: ProfileRow): Profile =>
     ({ ...p, stageRoles: p.stageRoles ?? [p.role === 'enthusiast' ? 'audience' : 'performer'], city: p.showCity || p.id === d.me ? p.city : '', avatarUrl: url(avatar) });
   const toWork = (w: WorkRow, reason?: string): WorkCard => {
-    const { media: _m, thumb, meaning, ...rest } = w, makers = d.makers.filter((m) => m.b === w.id && m.accepted && canSee(m.a)).map((m) => toProfile(person(m.a)!));
+    const { media: _m, thumb, meaning, placeId, ...rest } = w, makers = d.makers.filter((m) => m.b === w.id && m.accepted && canSee(m.a)).map((m) => toProfile(person(m.a)!));
     const challenge = d.challenges.find((c) => c.id === w.challengeId), original = works().find((o) => o.id === w.interpretsId);
     const likes = d.likes.filter((l) => l.b === w.id && canSee(l.a));
     const mine = new Set(d.collections.filter((c) => c.ownerId === d.me && !c.theatreId).map((c) => c.id));
     return {
       ...rest, body: w.body.slice(0, 400), theatre: theatreRef(w.theatreId), challenge: challenge ? { id: challenge.id, title: challenge.title } : null,
       interprets: original ? { id: original.id, title: original.title, by: person(original.ownerId)!.displayName } : null, owner: toProfile(person(w.ownerId)!), makers, thumbUrl: url(thumb), likeCount: likes.length,
-      wantsFeedback: !!w.wantsFeedback, hasMeaning: !!meaning, answered: answered(w.id),
+      wantsFeedback: !!w.wantsFeedback, hasMeaning: !!meaning, mood: moodOf(w.id), place: d.places.filter((p) => p.id === placeId && canWatch(p.theatreId)).map((p) => ({ id: p.id, name: p.name }))[0] ?? null, answered: answered(w.id),
       liked: likes.some((l) => l.a === d.me), feeling: likes.find((l) => l.a === d.me)?.feeling ?? null, collected: d.items.some((i) => i.workId === w.id && (mine.has(i.collectionId) || (!!d.me && i.by === d.me))), reason,
     };
   };
@@ -195,6 +195,20 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       covers: entries.map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3),
     };
   };
+  /** What most people felt. The newest feeling settles a tie. */
+  const moodOf = (workId: string) => {
+    const all = d.likes.filter((l) => l.b === workId && l.feeling), n = (f: Feeling) => all.filter((l) => l.feeling === f).length;
+    return [...all].sort((a, b) => n(b.feeling!) - n(a.feeling!) || b.at.localeCompare(a.at))[0]?.feeling ?? null;
+  };
+  /** Clubs share their theatre's places. */
+  const grounds = (theatreId: string | null) => { const t = d.theatres.find((x) => x.id === theatreId); return t ? t.partOf ?? t.id : null; };
+  const placedAt = (id: string) => works().filter((w) => w.placeId === id).sort(by((w) => w.createdAt));
+  const toPlace = (p: Place, discipline?: string): PlaceCard => {
+    const there = placedAt(p.id).filter((w) => !discipline || w.discipline === discipline);
+    return { ...p, canManage: directs(p.theatreId), count: there.length, latest: there.slice(0, 4).map((w) => toWork(w)) };
+  };
+  const seenPlace = (id: string) => { const p = d.places.find((x) => x.id === id); if (!p || !canWatch(p.theatreId)) throw new KalaError('not_available', 'This place isn’t available.'); return p; };
+  const checkPlace = (id: string | null | undefined, theatreId: string | null) => { if (id && !d.places.some((p) => p.id === id && p.theatreId === grounds(theatreId))) throw new KalaError('invalid', 'Choose a place in the theatre this work is shown in.'); };
   const answered = (workId: string) => d.comments.some((c) => c.isView && c.workId === workId && c.authorId === d.me) || d.likes.some((l) => l.a === d.me && l.b === workId && !!l.feeling);
   const makes = (workId: string, who = d.me) => d.makers.some((m) => m.a === who && m.b === workId && m.accepted);
   type Show = Data['showcases'][number];
@@ -408,6 +422,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         messagesSent: d.messages.filter((m) => m.from === p.id).map((m) => ({ to: person(m.to)?.username, body: m.body, sentAt: m.createdAt })),
         updates: d.updates.filter((u) => u.authorId === p.id).map((u) => ({ body: u.body, link: u.link, postedAt: u.createdAt })),
         spotlight: d.spotlight.filter((s) => s.a === p.id).map((s) => d.works.find((w) => w.id === s.b)?.title),
+        places: d.works.filter((w) => w.ownerId === p.id && w.placeId).map((w) => ({ work: w.title, place: d.places.find((x) => x.id === w.placeId)?.name })),
         madeTogether: d.makers.filter((m) => m.a === p.id && m.accepted).map((m) => d.works.find((w) => w.id === m.b)?.title),
         feelings: d.likes.filter((l) => l.a === p.id).map((l) => ({ work: d.works.find((w) => w.id === l.b)?.title, feeling: l.feeling ?? null, at: l.at })),
         votes: d.votes.filter((v) => v.a === p.id).map((v) => ({ challenge: d.challenges.find((c) => c.id === v.challengeId)?.title, work: d.works.find((w) => w.id === v.b)?.title, votedAt: v.at })),
@@ -509,12 +524,12 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         : recommendedArtists();
       return list.filter((a) => (!s.discipline || a.disciplines.includes(s.discipline as never)) && (!s.city || a.city === s.city));
     }),
-    discoverWorks: read((s: Search) => {
+    discoverWorks: read((s: WorkSearch) => {
       const q = query(s);
       return recommendedWorks().concat(q ? works().filter((w) => w.ownerId === d.me || myTaste()?.collected.has(w.id)).map((w) => toWork(w)) : []).filter((w, i, all) =>
         all.findIndex((x) => x.id === w.id) === i
         && (!q || (q.startsWith('#') ? w.tags.some((t) => t.startsWith(q.slice(1))) : matches(q, w.title, w.owner.displayName, ...w.tags)))
-        && (!s.discipline || w.discipline === s.discipline) && (!s.city || w.owner.city === s.city));
+        && (!s.discipline || w.discipline === s.discipline) && (!s.city || w.owner.city === s.city) && (!s.mood || (w.mood ?? 'new') === s.mood));
     }),
     discoverCollections: read((s: Search) => {
       const q = query(s).replace(/^#/, '');
@@ -559,6 +574,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       if (!f.challengeId && f.theatreId && !roleIn(f.theatreId)) throw new KalaError('not_allowed', 'Join this theatre to share work there.');
       const theatreId = f.challengeId ? seenChallenge(f.challengeId).theatreId : f.theatreId; // An entry is shown where its challenge is.
       const membersOnly = !!theatreId && (!!f.membersOnly || d.theatres.find((t) => t.id === theatreId)?.visibility === 'members');
+      checkPlace(f.placeId, theatreId ?? null);
       const original = f.interpretsId ? works().find((w) => w.id === f.interpretsId) : undefined;
       if (f.interpretsId && !original) throw new KalaError('not_available', 'The work you’re interpreting isn’t available.');
       if (original?.ownerId === p.id) throw new KalaError('not_allowed', 'Interpretations are for other people’s work.');
@@ -569,7 +585,9 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       return id;
     }),
     updateWork: write((id: string, f) => {
-      const w = Object.assign(ownWork(id), check(workFields, f));
+      const { placeId, ...rest } = check(workFields, f), w = ownWork(id);
+      checkPlace(placeId, w.theatreId);
+      Object.assign(w, rest, placeId === undefined ? {} : { placeId });
       if (d.theatres.find((t) => t.id === w.theatreId)?.visibility === 'members') w.membersOnly = true;
     }),
     deleteWork: write((id: string) => removeWork(ownWork(id).id)),
@@ -703,6 +721,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       for (const w of d.works) if (w.theatreId === id) w.theatreId = null;
       for (const c of d.collections) if (c.theatreId === id) c.theatreId = null;
       d.showcases = d.showcases.filter((s) => s.theatreId !== id);
+      d.places = d.places.filter((p) => p.theatreId !== id);
       d.theatres = d.theatres.filter((t) => t.id !== id);
       for (const c of d.theatres) if (c.partOf === id) release(c);
       d.members = d.members.filter((m) => m.b !== id);
@@ -764,6 +783,29 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     launchNumbers: read(() => { needAdmin(); return countLaunch(d, now()); }),
     setFounding: write((id: string, on: boolean) => { needAdmin(); seenPerson(id).isFounding = on; }),
 
+    places: read((theatreId: string, s?: { discipline?: string }) => (canWatch(grounds(theatreId)) ? d.places.filter((p) => p.theatreId === grounds(theatreId)).sort((a, b) => a.name.localeCompare(b.name)).map((p) => toPlace(p, s?.discipline)) : [])),
+    place: read((id: string) => { const p = seenPlace(id); return { ...toPlace(p), theatre: theatreRef(p.theatreId), works: placedAt(id).slice(0, 60).map((w) => toWork(w)) }; }),
+    savePlace: write((theatreId: string, input, id?: string) => {
+      need();
+      const f = check(placeFields, input), home = grounds(theatreId), same = d.places.find((p) => p.theatreId === home && p.name.toLocaleLowerCase() === f.name.toLocaleLowerCase());
+      if (!home || !(roleIn(home) || roleIn(theatreId) || directs(home))) throw new KalaError('not_allowed', 'Join this theatre to add a place.');
+      if (id) {
+        if (!directs(home)) throw new KalaError('not_allowed', 'Only a director can change a place.');
+        if (same && same.id !== id) throw new KalaError('invalid', 'There’s already a place with that name.');
+        Object.assign(seenPlace(id), f);
+        return id;
+      }
+      if (same) return same.id;
+      if (d.places.filter((p) => p.theatreId === home).length >= 30) throw new KalaError('not_allowed', 'A theatre can have 30 places at most. Choose one that’s there.');
+      const p = { id: uid(), theatreId: home, ...f };
+      d.places.push(p);
+      return p.id;
+    }),
+    deletePlace: write((id: string) => {
+      if (!directs(seenPlace(id).theatreId)) throw new KalaError('not_allowed', 'Only a director can remove a place.');
+      d.places = d.places.filter((p) => p.id !== id);
+      for (const w of d.works) if (w.placeId === id) w.placeId = null;
+    }),
     showcases: read(() => d.showcases.map((s) => ({ s, card: toShow(s) })).filter((x) => showVisible(x.s) && x.card.state === 'open' && x.card.count).sort(by((x) => x.card.opensAt)).map((x) => x.card).slice(0, 12)),
     showcase: read((id: string) => { const s = seenShow(id); return { ...toShow(s), rooms: roomsIn(s).map(({ w, label }) => ({ work: { ...toWork(w), body: w.body }, mediaUrl: url(w.media), label })) }; }),
     saveShowcase: write((theatreId: string, input, id?: string) => {

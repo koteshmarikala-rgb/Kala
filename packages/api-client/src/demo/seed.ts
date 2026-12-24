@@ -71,6 +71,11 @@ const FELT: Record<string, string> = {
   dusk: 'arjun:calm sara:create kavya:moved', monsoon: 'imran:create arjun:moved ravi:moved vikram:smile', kolam: 'sara:calm meher:create', arches: 'imran:think arjun:moved studio:calm', veena: 'kavya:create ravi:calm',
   chai: 'ravi:smile meher:smile arjun:smile', dancer: 'vikram:moved lakshmi:create', poem: 'kavya:moved sara:moved', kites: 'ravi:smile lakshmi:smile', portrait: 'arjun:moved', mask: 'sara:smile',
 };
+/** Places at Musi University, and the works that belong there. */
+const PLACES: [id: string, name: string, x: number, y: number, works: string][] = [
+  ['oat', 'Open-air theatre', 0.76, 0.38, 'dancer kites'], ['music', 'Music room', 0.38, 0.4, 'veena tabla'], ['gate', 'Main gate', 0.4, 0.64, 'arches'],
+  ['library', 'Library steps', 0.79, 0.61, 'poem'], ['clay', 'Clay studio', 0.14, 0.52, 'pots'], ['hostel', 'Hostel terrace', 0.55, 0.78, 'film'],
+];
 /** What the work means to the artist. People read it after they've said what they saw. */
 const MEANINGS: Record<string, string> = {
   dusk: 'It’s about my father coming home. He was never late, so this was the minute the house changed.',
@@ -132,7 +137,7 @@ export function seed(now: number): Data {
     const { tone, clip, body = '', challenge = null, theatre = null, membersOnly = false, picked = false, interprets = null } = more;
     const a = ART[art];
     return {
-      id: art, ownerId, title, description, discipline, tags, mediaKind: body ? 'text' : clip ? 'video' : tone ? 'audio' : 'image', body, challengeId: challenge, theatreId: theatre, membersOnly, picked, interpretsId: interprets, width: clip?.[0] ?? a?.w ?? 800, height: clip?.[1] ?? a?.h ?? 800, noAiTraining: true, meaning: MEANINGS[art], wantsFeedback: ['monsoon', 'weave', 'film', 'lane', 'dusk'].includes(art),
+      id: art, ownerId, title, description, discipline, tags, mediaKind: body ? 'text' : clip ? 'video' : tone ? 'audio' : 'image', body, challengeId: challenge, theatreId: theatre, membersOnly, picked, interpretsId: interprets, width: clip?.[0] ?? a?.w ?? 800, height: clip?.[1] ?? a?.h ?? 800, noAiTraining: true, meaning: MEANINGS[art], placeId: theatre === 'musi' ? PLACES.find((p) => p[4].split(' ').includes(art))?.[0] : undefined, wantsFeedback: ['monsoon', 'weave', 'film', 'lane', 'dusk'].includes(art),
       ownershipConfirmed: true, hidden: false, createdAt: ago(days * DAY - 3 * HOUR), media: body ? null : clip ? `clip:${art}` : tone ? `tone:${tone}` : `art:${art}`, thumb: clip ? `poster:${art}` : a ? `art:${art}` : null,
     };
   });
@@ -166,6 +171,7 @@ export function seed(now: number): Data {
     members: 'kavya>musi>director ananya>musi>member ravi>musi>member arjun>musi>member vikram>musi>member studio>saturday>director imran>saturday>member vikram>drums>director studio>drums>member ravi>musi-film>director arjun>musi-film>member kavya>musi-dance>director ananya>musi-dance>member vikram>musi-dance>member'.split(' ')
       .map((x, i) => { const [a, b, role] = x.split('>') as [string, string, 'member' | 'director']; return { a, b, role, at: ago(b === 'drums' ? (8 - i) * HOUR + 2 * DAY : (20 - 4 * i) * DAY > DAY ? (20 - 4 * i) * DAY : (i + 1) * DAY) }; }),
     collections: COLLECTIONS.map(([id, ownerId, title, description, , isPublic = true, featured = false, theatreId = null], i) => ({ id, ownerId, title, description, theatreId, isPublic, featured, createdAt: ago((4 + i) * DAY) })),
+    places: PLACES.map(([id, name, x, y]) => ({ id, theatreId: 'musi', name, x, y })),
     // The dancer was photographed by Kavya and drawn over by Lakshmi.
     makers: [{ a: 'lakshmi', b: 'dancer', at: ago(2 * DAY), accepted: true }, { a: 'ananya', b: 'film', at: ago(3 * HOUR), accepted: false }],
     showcases: [{

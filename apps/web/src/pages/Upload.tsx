@@ -7,6 +7,7 @@ import { track } from '@kala/analytics';
 import { api, messageOf, plural, timing, useAct, useSession } from '../lib/api';
 import { prepare, type Prepared } from '../lib/media';
 import { toFields, useWorkDraft, WordsInput, WorkInputs } from '../components/WorkForm';
+import { usePlace } from '../components/PlacePick';
 import { Cover } from '../components/cards';
 import { Button, ButtonLink, Check, Chip, Empty, Field, Load, Page, Title } from '../components/ui';
 
@@ -55,6 +56,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
   const { data: known } = useQuery({ queryKey: ['connections', me?.id], queryFn: () => api.connections() });
   const friends = known?.connected.map((c) => c.person) ?? [], chosen = withIds ?? friends.filter((p) => p.username === params.get('with')).map((p) => p.id);
   const mine = all?.filter((t) => t.role) ?? [], theatre = mine.find((t) => t.id === where);
+  const place = usePlace(challenge ? challenge.theatreId : theatre?.id);
   const choose = async (file?: File) => {
     if (!file) return;
     setBusy(true); setError('');
@@ -73,7 +75,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
     const title = draft.title.trim() || (written ? draft.body.trim().split('\n')[0]!.slice(0, 60) : '') || 'Untitled';
     const fields = toFields({ ...draft, title }, written);
     setBusy(true);
-    const id = await act(() => api.createWork({ ...fields, ownershipConfirmed: own as true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, withIds: chosen, ...m }),
+    const id = await act(async () => api.createWork({ ...fields, placeId: await place.resolve(), ownershipConfirmed: own as true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, withIds: chosen, ...m }),
       challenge ? 'You’re in. Now see what everyone else made.' : original ? `Your interpretation is up. ${original.owner.displayName} is told.` : 'Your work is up.');
     setBusy(false);
     if (!id) return; // The form stays filled, so trying again is one tap.
@@ -108,6 +110,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
           <Field label="Where should it be shown?" hint={theatre?.visibility === 'members' ? 'Only members of this theatre will see it.' : theatre ? undefined : 'Shown on your profile and across KALA.'}>{(fid) => <select id={fid} className="field" value={theatre?.id ?? ''} onChange={(e) => { setWhere(e.target.value); setMembersOnly(false); }}><option value="">All of KALA</option>{mine.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field>
           {theatre?.visibility === 'public' && <Check checked={membersOnly} onChange={setMembersOnly}>Only members of {theatre.name} can see this</Check>}
         </div>}
+        {place.field}
         {friends.length > 0 && <details open={!!params.get('with')} className="rounded-2xl border border-line px-4">
           <summary className="flex min-h-12 cursor-pointer items-center font-medium">Made with someone?{chosen.length > 0 && ` ${plural(chosen.length, 'person', 'people')}`}</summary>
           <p className="mb-3 text-muted">They’re asked first. When they say yes, the work carries both names and shows on both profiles.</p>

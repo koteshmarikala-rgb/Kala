@@ -12,6 +12,7 @@ import { Felt, Perception, Starters } from '../components/Perception';
 import { Suggestions } from '../components/Suggestions';
 import { ShareCard } from '../components/ShareCard';
 import { CollectSheet, ReportDialog } from '../components/dialogs';
+import { usePlace } from '../components/PlacePick';
 import { toFields, useWorkDraft, WordsInput, WorkInputs } from '../components/WorkForm';
 import { Avatar, Button, ButtonLink, Check, Confirm, Dialog, Founding, IconButton, Load, Page } from '../components/ui';
 import { Section } from './Home';
@@ -60,7 +61,7 @@ function Detail({ w }: { w: WorkDetail }) {
             <span className="block size-20 shrink-0 overflow-hidden rounded-[4px] [&>*]:h-full [&>*]:object-cover"><Cover work={w.original} mini /></span>
             <span className="min-w-0"><span className="block text-green-deep">Interprets</span><span className="block font-semibold break-words">{w.original.title}</span><span className="block text-green-deep">{w.original.owner.displayName}</span></span>
           </Link>}
-          {(w.challenge || w.picked || w.theatre || w.membersOnly) && <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">{w.picked && <Picked work={w} />}{(w.theatre || w.membersOnly) && <span className="inline-flex items-center gap-1.5">{w.membersOnly && <Lock size={15} />}{w.theatre ? <span>{w.membersOnly ? 'Only for members of ' : 'On stage at '}<Link to={`/theatres/${w.theatre.id}`} className="font-medium text-green underline underline-offset-4">{w.theatre.name}</Link></span> : 'Its theatre has closed, so only you can see this'}</span>}{w.challenge && <span>Made for <Link to={`/challenges/${w.challenge.id}`} className="font-medium text-green underline underline-offset-4">{w.challenge.title}</Link></span>}</p>}
+          {(w.challenge || w.picked || w.theatre || w.membersOnly) && <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">{w.picked && <Picked work={w} />}{(w.theatre || w.membersOnly) && <span className="inline-flex items-center gap-1.5">{w.membersOnly && <Lock size={15} />}{w.theatre ? <span>{w.membersOnly ? 'Only for members of ' : 'On stage at '}<Link to={`/theatres/${w.theatre.id}`} className="font-medium text-green underline underline-offset-4">{w.theatre.name}</Link>{w.place && `, ${w.place.name}`}</span> : 'Its theatre has closed, so only you can see this'}</span>}{w.challenge && <span>Made for <Link to={`/challenges/${w.challenge.id}`} className="font-medium text-green underline underline-offset-4">{w.challenge.title}</Link></span>}</p>}
           {challenge?.voting && challenge.canEnter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-green-soft p-4"><p className="text-green-deep">{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</p><VoteButton c={challenge} work={w} /></div>}
           {w.showcases.length > 0 && <p className="mb-5">Shown in {w.showcases.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link to={`/showcases/${s.id}`} className="font-medium text-green underline underline-offset-4">{s.title}</Link></span>)}</p>}
           {w.description && <p className="text-lg break-words whitespace-pre-line">{w.description}</p>}
@@ -93,12 +94,12 @@ function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
   const { data: theatres } = useQuery({ queryKey: ['theatres', 'edit'], queryFn: () => api.theatres(), enabled: w.membersOnly || !!w.theatreId });
   // In a members-only theatre there's no choice to make.
   const canChoose = (w.membersOnly || !!w.theatreId) && theatres && theatres.find((t) => t.id === w.theatreId)?.visibility !== 'members';
-  const written = w.mediaKind === 'text';
+  const written = w.mediaKind === 'text', place = usePlace(w.theatreId, w.place?.id);
   return (
     <Dialog title="Edit work" onClose={onClose}>
-      <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await act(async () => { await api.updateWork(w.id, { ...toFields(draft, written), ...(canChoose ? { membersOnly } : {}) }); return true; }, 'Saved.')) onClose(); }}>
+      <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await act(async () => { await api.updateWork(w.id, { ...toFields(draft, written), placeId: await place.resolve(), ...(canChoose ? { membersOnly } : {}) }); return true; }, 'Saved.')) onClose(); }}>
         {written && <WordsInput draft={draft} set={set} />}
-        <WorkInputs draft={draft} set={set} />{canChoose && <Check checked={membersOnly} onChange={setMembersOnly}>{w.theatre ? `Only members of ${w.theatre.name} can see this` : 'Keep this visible to me alone'}</Check>}<Button type="submit" className="w-full">Save changes</Button>
+        <WorkInputs draft={draft} set={set} />{place.field}{canChoose && <Check checked={membersOnly} onChange={setMembersOnly}>{w.theatre ? `Only members of ${w.theatre.name} can see this` : 'Keep this visible to me alone'}</Check>}<Button type="submit" className="w-full">Save changes</Button>
       </form>
     </Dialog>
   );

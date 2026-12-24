@@ -1,10 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { KalaError, type ErrorCode, type Profile } from '@kala/types';
 import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, suggest, type RawNotification } from '@kala/business-logic';
-import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, reportFields, showcaseFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { ChallengeFields, TheatreFields } from '@kala/schemas';
 import type { ArtistCard, HomeSections, NotificationView, ReportView, TheatreCard, WorkCard } from '@kala/types';
-import type { KalaApi, Search } from '../contract';
+import type { KalaApi, Search, WorkSearch } from '../contract';
 
 const LINK_SECONDS = 3600;
 const EXTENSION: Record<string, string> = {
@@ -77,7 +77,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
   const nameTaken = (e: Failure | null) => { if (e?.code === '23505') throw new KalaError('invalid', 'There’s already a theatre with that name.'); if (e) throw readable(e); };
   const filters = (s: Search) => ({ q: s.q ?? '', in_discipline: s.discipline ?? '', in_city: s.city ?? '' });
   const artists = async (s: Search, most = 60) => diversify(await get<ArtistCard[]>('discover_artists', { ...filters(s), most }), (a) => a.disciplines[0]);
-  const works = async (s: Search, most = 120) => diversify(await get<WorkCard[]>('discover_works', { ...filters(s), most }), (w) => w.discipline);
+  const works = async (s: WorkSearch, most = 120) => diversify(await get<WorkCard[]>('discover_works', { ...filters(s), most, ...(s.mood ? { in_mood: s.mood } : {}) }), (w) => w.discipline);
   const collections = (s: Search, most = 60) => get<Awaited<ReturnType<KalaApi['discoverCollections']>>>('discover_collections', { ...filters(s), most });
   /** Adds or removes one of the caller's own rows. Adding twice is fine. */
   const mark = async (table: string, me: string, column: string, id: string, on: boolean) => {
@@ -194,7 +194,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
         done(await db.from('works').insert({
           id, title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, media_kind, width, height,
           no_ai_training: f.noAiTraining, ownership_confirmed: f.ownershipConfirmed, media_path, thumb_path,
-          body: file ? '' : f.body, theatre_id: f.theatreId, members_only: f.membersOnly ?? false, challenge_id: f.challengeId, interprets_id: f.interpretsId, wants_feedback: f.wantsFeedback ?? false,
+          body: file ? '' : f.body, theatre_id: f.theatreId, members_only: f.membersOnly ?? false, challenge_id: f.challengeId, interprets_id: f.interpretsId, wants_feedback: f.wantsFeedback ?? false, ...(f.placeId ? { place_id: f.placeId } : {}),
         }));
         if (f.meaning) try { await call('set_meaning', { work: id, words: f.meaning }); } catch (e) { await db.from('works').delete().eq('id', id); throw e; }
         // The work is up either way. Someone who can't be asked can be asked again from its page.
@@ -207,7 +207,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     },
     async updateWork(id, fields) {
       const f = check(workFields, fields);
-      done(await db.from('works').update({ title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, no_ai_training: f.noAiTraining, body: f.body, members_only: f.membersOnly, wants_feedback: f.wantsFeedback }).eq('id', id));
+      done(await db.from('works').update({ title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, no_ai_training: f.noAiTraining, body: f.body, members_only: f.membersOnly, wants_feedback: f.wantsFeedback, place_id: f.placeId }).eq('id', id));
       if (f.meaning !== undefined) await call('set_meaning', { work: id, words: f.meaning });
     },
     async deleteWork(id) {
@@ -261,6 +261,10 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     saveShowcase(theatre, input, id) { const f = check(showcaseFields, input); return call('save_showcase', { showcase: id ?? null, theatre, new_title: f.title, new_statement: f.statement, opens: f.opensAt, closes: f.closesAt, rooms: f.rooms }); },
     async deleteShowcase(id) { done(await db.from('showcases').delete().eq('id', id)); },
     async leaveShowcase(id, workId) { done(await db.from('showcase_works').delete().eq('showcase_id', id).eq('work_id', workId)); },
+    places: (theatre, s) => get('places', { theatre, in_discipline: s?.discipline ?? '' }),
+    place: (id) => get('place_page', { place: id }),
+    savePlace(theatre, input, id) { const f = check(placeFields, input); return call('save_place', { theatre, new_name: f.name, new_x: f.x, new_y: f.y, place: id ?? null }); },
+    deletePlace: (id) => call('delete_place', { place: id }),
     myCollections: (workId) => get('my_collections', { work: workId ?? null }),
     collection: (id) => get('collection_page', { collection: id }),
     async createCollection(fields, firstWorkId) {
