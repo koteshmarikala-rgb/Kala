@@ -1,17 +1,42 @@
-/** The mark: a K that is also a person with both arms raised. Keep in step with assets/icon.svg. */
-export const Mark = ({ className = '' }: { className?: string }) => (
-  <svg aria-hidden viewBox="0 0 64 64" className={className}>
-    <rect width="64" height="64" rx="15" fill="var(--color-green)" />
-    <g transform="translate(6.4 6.4) scale(.8)">
-      <circle cx="32.5" cy="14.5" r="6.8" fill="var(--color-marigold)" />
-      <path fill="none" stroke="var(--color-canvas)" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" d="M15 12V52M53 12C48 24 34 32 15 34M30 31C41 34 49 42 53 52" />
+/** The KALA logo: each letter is a small stage of its own. Its colours are fixed. Keep in step with assets/icon.svg. */
+const TILES = [
+  // K, the performer
+  <>
+    <rect width="100" height="100" fill="#e5432d"/>
+    <rect x="15" y="13" width="21" height="74" fill="#fff3df"/>
+    <path d="M40 50L66 13H87C87 35 74 50 54 50Z" fill="#fff3df"/>
+    <path d="M40 50H54C74 50 87 65 87 87H66Z" fill="#f6b022"/>
+  </>,
+  // A, the spotlight
+  <>
+    <rect width="100" height="100" fill="#231b52"/>
+    <path d="M41 13H59L90 87H10Z" fill="#f6b022"/>
+    <path d="M36 87V69a14 14 0 0 1 28 0V87Z" fill="#231b52"/>
+    <circle cx="50" cy="66" r="5.5" fill="#fff3df"/>
+    <path d="M42.5 87C42.5 77 45 73.5 50 73.5S57.5 77 57.5 87Z" fill="#fff3df"/>
+  </>,
+  // L, sound
+  <>
+    <rect width="100" height="100" fill="#f6b022"/>
+    <path d="M15 13H37V65H87V87H15Z" fill="#231b52"/>
+    <g fill="none" stroke="#e5432d" strokeWidth="8">
+    <path d="M41 45A16 16 0 0 1 57 61"/>
+    <path d="M41 30A31 31 0 0 1 72 61"/>
+    <path d="M41 15A46 46 0 0 1 87 61"/>
     </g>
-  </svg>
-);
+  </>,
+  // A, the audience
+  <>
+    <rect width="100" height="100" fill="#0b7f7a"/>
+    <path d="M13 87V50a37 37 0 0 1 74 0V87H65V70H35V87Z" fill="#fff3df"/>
+    <path d="M24 48C34 33 66 33 76 48 66 62 34 62 24 48Z" fill="#231b52"/>
+    <circle cx="50" cy="47.5" r="8.5" fill="#f6b022"/>
+  </>,
+];
 
-/** The name in its own drawn letters. It takes the colour of the text around it. */
-export const Wordmark = ({ className = '' }: { className?: string }) => (
-  <svg aria-hidden viewBox="-1 -2 374 104" className={className} fill="none" stroke="currentColor" strokeWidth="19">
-    <path d="M9.5 0V100M74 0C70 30 45 48 9.5 52M36 46C60 54 72 74 76 100M109.5 100V44a34.5 34.5 0 0 1 69 0V100M109.5 67H178.5M213.5 0V100M204 90.5H270M293.5 100V44a34.5 34.5 0 0 1 69 0V100M293.5 67H362.5" />
+/** The name in a row, or as a square of four where space is short. The link or text around it names it. */
+export const Logo = ({ square = false, className = '' }: { square?: boolean; className?: string }) => (
+  <svg aria-hidden viewBox={square ? '0 0 200 200' : '0 0 400 100'} className={className}>
+    {TILES.map((tile, i) => <g key={i} transform={square ? `translate(${(i % 2) * 100} ${i > 1 ? 100 : 0})` : `translate(${i * 100})`}>{tile}</g>)}
   </svg>
 );
