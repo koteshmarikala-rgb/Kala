@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Open KALA</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f7f5f0; color: #20201f; font: 18px/1.5 "DM Sans", system-ui, sans-serif; }
+  main { max-width: 26rem; padding: 2rem 1.25rem; }
+  h1 { font-size: 2.1rem; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 .75rem; }
+  a.go { display: block; margin: 1.75rem 0; padding: .9rem; border-radius: 99px; background: #315b4c; color: #fff; font-weight: 600; text-align: center; text-decoration: none; }
+  p.small { color: #66665f; font-size: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Almost there</h1>
+  <p>Tap the button to finish signing in to the KALA app.</p>
+  <a class="go" id="go" href="kala://signin">Open KALA</a>
+  <p class="small">Nothing happens? Open this email on the phone where you asked for the link. The link works once.</p>
+</main>
+<script>
+  // The emailed sign-in link lands here and is handed to the app. The code is useless on any other phone.
+  document.getElementById('go').href = 'kala://signin' + (location.search || '?' + location.hash.slice(1));
+</script>
+</body>
+</html>

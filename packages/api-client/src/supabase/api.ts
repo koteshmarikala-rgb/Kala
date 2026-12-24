@@ -27,6 +27,8 @@ export interface SupabaseOptions {
   /** Where the emailed link brings people back to, such as https://kala.example. */
   siteUrl: string;
   client?: SupabaseClient;
+  /** Phones can't send a Blob straight from the photo library, so the apps read its bytes first. */
+  readFile?: (file: Blob) => Promise<ArrayBuffer>;
 }
 
 export function createSupabaseApi(url: string, publishableKey: string, options: SupabaseOptions): KalaApi {
@@ -85,7 +87,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     } else done(await db.from(table).delete().eq(me, await uid()).eq(column, id));
   };
   const upload = async (bucket: string, path: string, file: Blob) => {
-    const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type, cacheControl: '3600' });
+    const { error } = await db.storage.from(bucket).upload(path, options.readFile ? await options.readFile(file) : file, { contentType: file.type, cacheControl: '3600' });
     if (error) throw new KalaError('invalid', /size|large/i.test(error.message) ? 'That file is too large.' : 'The upload didn’t finish. Check your connection and try again.');
     return path;
   };
