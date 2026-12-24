@@ -28,6 +28,8 @@ function Detail({ w }: { w: WorkDetail }) {
   const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'card' | 'makers' | null>(null);
   const close = () => setOpen(null), mine = w.ownerId === me?.id, ours = mine || w.isMaker;
   const { data: challenge } = useQuery({ queryKey: ['challenge', w.challenge?.id, me?.id], queryFn: () => api.challenge(w.challenge!.id), enabled: !!w.challenge && !mine });
+  // A member who hasn't responded yet meets the work and one question. The rest waits behind a button.
+  const [more, setMore] = useState(false), tucked = !!me && !ours && !w.answered && !w.hidden && !w.askedToMake && challenge?.myVote !== w.id && !more;
   return (
     <>
       {w.hidden && <p role="status" className="mb-5 rounded-xl bg-marigold px-5 py-3">Moderators have hidden this work. Only its artist and KALA moderators can see it.</p>}
@@ -42,7 +44,8 @@ function Detail({ w }: { w: WorkDetail }) {
           {w.asked.length > 0 && <button type="button" className="mt-2 min-h-11 text-left text-muted underline underline-offset-4" onClick={() => setOpen('makers')}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</button>}
           {w.askedToMake && <section className="mt-5 rounded-2xl bg-marigold p-5"><h2 className="text-xl font-semibold">Did you make this with {w.owner.displayName}?</h2><p className="mt-1">Say yes, and your name goes beside theirs. It shows on your profile too. You can take it off at any time.</p>
             <div className="mt-3 flex flex-wrap gap-2"><Button className="!bg-ink !text-canvas hover:!bg-black" onClick={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')}>Yes, add my name</Button><Button look="bare" onClick={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')}>No</Button></div></section>}
-          {!w.hidden && <div className="mt-6"><Perception w={w} one={(c) => <One key={c.id} c={c} w={w} />} onAddMeaning={() => setOpen('edit')} /></div>}
+          {!w.hidden && <div className="mt-6"><Perception w={w} one={(c) => <One key={c.id} c={c} w={w} />} onAddMeaning={() => setOpen('edit')} writeBack={w.myView && <CommentBox workId={w.id} parentId={w.myView.id} placeholder={`Write back to ${w.owner.displayName}`} calm />} /></div>}
+          {tucked ? <Button look="quiet" className="mb-6" onClick={() => setMore(true)}>More about this work</Button> : <>
           <div className="my-5 flex flex-wrap items-center gap-1.5">
             <Button onClick={() => gate(() => setOpen('collect'))}><Layers size={19} />{w.collected ? 'In your collections' : 'Collect'}</Button>
             {!ours && <ButtonLink look="soft" to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret</ButtonLink>}
@@ -64,15 +67,16 @@ function Detail({ w }: { w: WorkDetail }) {
           <p className="mt-4 text-muted">{w.discipline}, shared {ago(w.createdAt)}{w.noAiTraining && '. No AI training.'}</p>
           <p className="mt-1 flex flex-wrap gap-x-4">{w.tags.map((t) => <Link key={t} to={`/discover?tab=works&q=${encodeURIComponent(`#${t}`)}`} className="flex min-h-9 items-center text-green hover:underline">#{t}</Link>)}</p>
           <Comments w={w} />
+          </>}
         </div>
       </div>
-      <div className="mt-16">
+      {!tucked && <div className="mt-16">
         {mine && fresh && <Suggestions title="Your work is up. Now meet someone" />}
         {w.interpretations.length > 0 ? <Section title={plural(w.interpretations.length, 'interpretation')} show={1}><Wall works={w.interpretations} wide below={mine ? (x) => <Button look="bare" className="-ml-5 text-muted" aria-label={`Unlink ${x.title} from my work`} onClick={() => act(() => api.unlinkInterpretation(x.id), 'It’s no longer linked to your work.')}>Unlink</Button> : undefined} /></Section>
           : !ours && !w.hidden && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-6"><p className="max-w-xl text-lg">Does this make you want to make something? Answer it with a picture, a sound or a few lines, and the two stay linked.</p><ButtonLink to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret this</ButtonLink></div>}
         <Section title="Collected in" show={w.inCollections.length}><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{w.inCollections.map((c) => <CollectionTile key={c.id} c={c} />)}</div></Section>
         <Section title={`More from ${w.owner.displayName}`} show={w.moreByOwner.length}><Wall works={w.moreByOwner} wide /></Section>
-      </div>
+      </div>}
       {open === 'makers' && <MakersDialog w={w} onClose={close} />}
       {open === 'card' && <ShareCard work={w} onClose={close} />}
       {open === 'collect' && <CollectSheet work={w} onClose={close} />}
@@ -100,16 +104,16 @@ function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
   );
 }
 
-/** `starters` are ways to begin. They're gentle unless the artist asked for more. */
-function CommentBox({ workId, parentId, starters, onDone }: { workId: string; parentId?: string; starters?: string[]; onDone?: () => void }) {
+/** `calm` stays quiet until someone writes in it. `starters` are ways to begin. They're gentle unless the artist asked for more. */
+function CommentBox({ workId, parentId, placeholder, calm, starters, onDone }: { workId: string; parentId?: string; placeholder?: string; calm?: boolean; starters?: string[]; onDone?: () => void }) {
   const [body, setBody] = useState(''), box = useRef<HTMLTextAreaElement>(null), { act } = useAct(), gate = useGate();
   return (
     <form className="my-3" onSubmit={(e) => { e.preventDefault(); gate(async () => {
       if (await act(async () => { await api.addComment(workId, body, parentId); return true; })) { track('comment', { is_reply: !!parentId }); setBody(''); onDone?.(); }
     }); }}>
-      <textarea ref={box} aria-label={parentId ? 'Write a reply' : 'Write a comment'} className="field" rows={2} maxLength={1000} autoFocus={!!parentId} placeholder={parentId ? 'Write a reply' : 'Write a comment'} value={body} onChange={(e) => setBody(e.target.value)} />
+      <textarea ref={box} aria-label={parentId ? 'Write a reply' : 'Write a comment'} className="field" rows={2} maxLength={1000} autoFocus={!!parentId && !calm} placeholder={placeholder ?? (parentId ? 'Write a reply' : 'Write a comment')} value={body} onChange={(e) => setBody(e.target.value)} />
       {!body && starters && <div className="mt-2 text-muted"><Starters words={starters} box={box} onPick={setBody} /></div>}
-      {(body || parentId) && <div className="mt-2 flex justify-end gap-2">{onDone && <Button look="bare" onClick={onDone}>Cancel</Button>}<Button type="submit" disabled={!body.trim()}>{parentId ? 'Reply' : 'Comment'}</Button></div>}
+      {(body || (parentId && !calm)) && <div className="mt-2 flex justify-end gap-2">{onDone && <Button look="bare" onClick={onDone}>Cancel</Button>}<Button type="submit" disabled={!body.trim()}>{parentId ? 'Reply' : 'Comment'}</Button></div>}
     </form>
   );
 }

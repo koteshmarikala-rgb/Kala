@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { Bell, Check, ChevronDown, ChevronRight, Info, Layers, MessageCircle, Play, Search, Sparkles, Trophy, Users, X } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { ChallengeCard, HomeSections, WorkCard } from '@kala/types';
+import { track } from '@kala/analytics';
+import { api, onStage, plural, useAct, useScreenQuery, useSession } from '../lib/app';
+import { firstStepsHidden, hideFirstSteps } from '../lib/draft';
+import { useNav } from '../lib/nav';
+import { C } from '../theme';
+import { asPieces, canvases, Quilt, type Piece } from '../components/canvas';
+import { Crest } from '../components/cards';
+import { Heading, T } from '../components/text';
+import { ShowcaseTile } from '../components/together';
+import { sentence } from './Activity';
+import { Avatar, Button, IconButton, Load, Page, Sheet, type Icon } from '../components/ui';
+
+const ALL = 'all', STEP = 2;
+/** The living canvas: what a theatre's people made, day by day, as one artwork. */
+export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: string | null; onChoose: (id: string) => void }) {
+  const { data: me } = useSession(), nav = useNav(), inset = useSafeAreaInsets(), [choosing, setChoosing] = useState(false);
+  const { data: b } = useQuery({ queryKey: ['badges'], queryFn: () => api.badges(), refetchInterval: 30_000 });
+  const home = useScreenQuery({ queryKey: ['home', me?.id], queryFn: () => api.home() });
+  const mine = home.data?.theatres ?? [], id = chosen ?? mine.find((t) => !t.partOf)?.id ?? mine[0]?.id ?? ALL, card = mine.find((t) => t.id === id);
+  const theatre = useScreenQuery({ queryKey: ['theatre', id, me?.id], queryFn: () => api.theatre(id), enabled: !!home.data && id !== ALL });
+  const mineToo = useScreenQuery({ queryKey: ['profile', me?.username, me?.id], queryFn: () => api.profile(me!.username), enabled: !!me && id === ALL });
+  if (!me) return null;
+  // Your own pieces are always on the canvas you see.
+  const everywhere = home.data && [...new Map([...(mineToo.data?.works ?? []), ...onStage(home.data)].map((w) => [w.id, w])).values()];
+  const works = id === ALL ? everywhere : theatre.data?.works, today = works && canvases(works)[0], makers = new Set(today?.works.map((w) => w.ownerId)).size;
+  const waiting = (b?.notifications ?? 0) + (me.isAdmin ? b?.reports ?? 0 : 0), letters = (b?.messages ?? 0) + (b?.requests ?? 0), choose = (to: string) => { setChoosing(false); onChoose(to); };
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingTop: inset.top + (Platform.OS === 'web' ? 10 : 6), paddingBottom: 12, paddingLeft: 16, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${card?.name ?? 'All of KALA'}. Choose another canvas`} onPress={() => setChoosing(true)} style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Heading size={26} numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ flexShrink: 1 }}>{card?.name ?? 'All of KALA'}</Heading><ChevronDown size={22} color={C.ink} /></View>
+          <T size={15} color={C.muted} numberOfLines={1} maxFontSizeMultiplier={1.15}>{today ? `${today.name}, ${plural(today.works.length, 'piece')} by ${plural(makers, 'person', 'people')}` : 'A canvas for everyone here'}</T>
+        </Pressable>
+        <IconButton label={`Messages, ${letters} new`} icon={MessageCircle} badge={letters} onPress={() => nav.navigate('Messages')} />
+        <IconButton label={`Activity, ${waiting} new`} icon={Bell} badge={waiting} onPress={() => nav.navigate('Notifications', { tab: 'you' })} />
+        <Pressable accessibilityRole="button" accessibilityLabel="My page" onPress={() => nav.navigate('Me')} style={{ marginLeft: 6 }}><Avatar person={me} size={46} /></Pressable>
+      </View>
+      <Page bare key={fresh}>
+        <Load q={home}>{(h) => id === ALL ? <Canvases key={id} works={everywhere ?? []} challenge={h.challenges[0]} h={h} fresh={fresh} /> : <Load q={theatre}>{(t) => <Canvases key={id} works={t.works} challenge={t.challenges.find((c) => c.state === 'open') ?? h.challenges[0]} h={h} theatre={t.id} fresh={fresh} />}</Load>}</Load>
+      </Page>
+      {choosing && <Sheet title="Whose canvas?" onClose={() => setChoosing(false)}><View>
+        {mine.map((t) => <Pressable key={t.id} accessibilityRole="button" accessibilityState={{ selected: t.id === id }} onPress={() => choose(t.id)} style={ROW}><Crest t={t} size={50} /><View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={1}>{t.name}</T><T size={15} color={C.muted}>{t.partOf ? `Club in ${t.partOf.name}` : plural(t.memberCount, 'member')}</T></View>{t.id === id && <Check size={24} color={C.main} />}</Pressable>)}
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: id === ALL }} onPress={() => choose(ALL)} style={ROW}><View style={DOT}><Sparkles size={24} color={C.main} /></View><View style={{ flex: 1 }}><T size={18} w={600}>All of KALA</T><T size={15} color={C.muted}>From everywhere, chosen for you</T></View>{id === ALL && <Check size={24} color={C.main} />}</Pressable>
+        </View>
+        {card && <Button wide big look="quiet" icon={Info} label={`About ${card.name}`} onPress={() => { setChoosing(false); nav.push('Theatre', { id: card.id }); }} />}
+        <Button wide big icon={Search} label="Find a theatre" onPress={() => { setChoosing(false); nav.navigate('AllTheatres'); }} />
+      </Sheet>}
+    </View>
+  );
+}
+const ROW = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70 } as const, DOT = { width: 50, height: 50, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' } as const;
+
+function Canvases({ works, challenge, h, theatre, fresh }: { fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; h: HomeSections; theatre?: string }) {
+  const { width } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), all = canvases(works), inset = useSafeAreaInsets();
+  // On a theatre's canvas, only its own.
+  const { data: shows } = useScreenQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() }), show = shows?.find((s) => !theatre || s.theatre?.id === theatre);
+  const open = (p: Piece) => { if (p.kind === 'work') nav.push('Work', { id: p.work.id }); else if (p.kind === 'challenge') nav.push('Challenge', { id: p.challenge.id }); else nav.push('Share', theatre ? { theatre } : undefined); };
+  const first = asPieces(all[0]?.works ?? []);
+  if (!all[0]?.works.some((w) => w.ownerId === me?.id)) first.splice(Math.min(3, first.length), 0, { id: 'add', kind: 'add' }); // A space that's waiting, but never has to be filled.
+  if (challenge) first.splice(Math.min(8, first.length), 0, { id: `c-${challenge.id}`, kind: 'challenge', challenge });
+  return (
+    <View style={{ paddingBottom: inset.bottom + 110 }}>
+      <Latest />
+      <Quilt pieces={first} wide={width} fresh={fresh} onOpen={open} />
+      <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}<NextStep h={h} />{!all.length && <T center color={C.muted} style={{ marginBottom: 18 }}>Nobody has added anything yet. Your piece can be the first.</T>}</View>
+      {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}
+      <More />
+      {all.slice(1, most).map((c) => <View key={c.works[0]!.id} style={{ marginTop: 16 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: 16, marginBottom: 12 }}><Heading size={23} style={{ flex: 1 }}>{c.name}</Heading><T color={C.muted}>{plural(c.works.length, 'piece')}</T></View><Quilt pieces={asPieces(c.works)} wide={width} onOpen={open} /></View>)}
+      {all.length > most && <View style={{ padding: 16, paddingTop: 24 }}><Button wide big look="quiet" label="See earlier canvases" onPress={() => setMost(most + STEP)} /></View>}
+    </View>
+  );
+}
+
+/** Right after adding a piece. */
+function Landed() {
+  const nav = useNav();
+  return <View style={{ borderRadius: 20, backgroundColor: '#fff', padding: 18, gap: 10, marginBottom: 14 }}><T head size={23} color={C.night}>Your piece is on the canvas</T><T color="#4d4763">You’ll hear when someone says what they felt or saw. Meanwhile, meet three people who fit.</T><Button wide label="Meet them" onPress={() => nav.navigate('Meet')} /></View>;
+}
+/** What came back since the last visit, first thing on the way in. */
+function Latest() {
+  const { data: me } = useSession(), nav = useNav(), { act } = useAct(), q = useScreenQuery({ queryKey: ['notifications', me?.id], queryFn: () => api.notifications(), refetchInterval: 30_000 }), news = (q.data ?? []).filter((n) => !n.read);
+  if (!news.length) return null;
+  return <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>{news.slice(0, 2).map((n) => { const s = sentence(n); return (
+    <Pressable key={n.id} accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); act(() => api.markNotificationsRead()); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, backgroundColor: C.soft, padding: 12 }}>{n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<T size={17} numberOfLines={3} style={{ flex: 1 }}>{s.text}</T><ChevronRight size={22} color={C.main} /></Pressable>); })}
+    {news.length > 2 && <Button look="bare" wide label={`See all ${news.length}`} onPress={() => nav.navigate('Notifications', { tab: 'you' })} />}</View>;
+}
+/** The other ways to enjoy KALA, always in the same place. */
+function More() {
+  const nav = useNav(), ways: [string, Icon, string, () => void][] = [['Watch', Play, '#d0331f', () => nav.navigate('Watch')], ['Challenges', Trophy, '#0b7f7a', () => nav.navigate('Challenges')], ['Collections', Layers, '#5b3a86', () => nav.navigate('Discover', { tab: 'collections' })], ['People', Users, '#2c4a8a', () => nav.navigate('Meet')]];
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 12 }}>{ways.map(([label, I, back, go]) => <Pressable key={label} accessibilityRole="button" onPress={go} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: 72, borderRadius: 18, backgroundColor: back, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.8 : 1 })}><I size={24} color="#fff" /><T head size={20} color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</T></Pressable>)}</View>;
+}
+
+/** For new members: the next useful thing, one at a time, until it's all done or put away. Never asks anyone to post. */
+function NextStep({ h }: { h: HomeSections }) {
+  const { data: me } = useSession(), nav = useNav(), [hidden, setHidden] = useState(true), id = me?.id;
+  useEffect(() => { let on = true; if (id) firstStepsHidden(id).then((x) => { if (on) setHidden(x); }); return () => { on = false; }; }, [id]);
+  const on = !!me && !hidden;
+  const profile = useScreenQuery({ queryKey: ['profile', me?.username, id], queryFn: () => api.profile(me!.username), enabled: on });
+  const mine = useScreenQuery({ queryKey: ['my-collections', id], queryFn: () => api.myCollections(), enabled: on });
+  if (!on || !profile.data || !mine.data) return null;
+  const steps: { done: boolean; title: string; text: string; go: () => void }[] = [
+    { done: h.theatres.length > 0, title: 'Find your theatre', text: 'Your university, city or friends', go: () => nav.navigate('AllTheatres') },
+    { done: profile.data.followingCount + profile.data.connectionCount >= 3, title: 'Meet three people who fit', text: 'The hello is already written', go: () => nav.navigate('Meet') },
+    { done: mine.data.some((c) => c.count > 0 && !c.theatreId), title: 'Keep a work you love', text: 'Tap the ribbon beside its name', go: () => nav.navigate('Discover', { tab: 'works' }) },
+  ], next = steps.find((s) => !s.done);
+  if (!next) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 16, backgroundColor: C.surface, marginBottom: 12 }}>
+      <Pressable accessibilityRole="button" onPress={next.go} style={{ flex: 1, padding: 16 }}><T size={18} w={600}>{next.title}</T><T color={C.muted}>{next.text}</T></Pressable>
+      <IconButton label="Hide this" icon={X} color={C.muted} onPress={() => { setHidden(true); hideFirstSteps(me.id); }} />
+    </View>
+  );
+}

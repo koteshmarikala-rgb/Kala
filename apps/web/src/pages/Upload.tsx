@@ -69,7 +69,9 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
     if (!written && !media) return setError('Choose a file first.');
     if (written && !draft.body.trim()) return setError('Write something first.');
     const { previewUrl: _p, kind, ...m } = written || !media ? { previewUrl: '', kind: 'text', file: null, thumb: null, width: 800, height: 800 } : media;
-    const fields = toFields(draft, written);
+    // A name can come later, so sharing never stops at an empty box.
+    const title = draft.title.trim() || (written ? draft.body.trim().split('\n')[0]!.slice(0, 60) : '') || 'Untitled';
+    const fields = toFields({ ...draft, title }, written);
     setBusy(true);
     const id = await act(() => api.createWork({ ...fields, ownershipConfirmed: own as true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, withIds: chosen, ...m }),
       challenge ? 'You’re in. Now see what everyone else made.' : original ? `Your interpretation is up. ${original.owner.displayName} is told.` : 'Your work is up.');
@@ -101,7 +103,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
         <p role="alert" className="mt-3 text-danger">{error}</p>
       </div>
       <div className="space-y-5">
-        <WorkInputs draft={draft} set={set} only={only} />
+        <WorkInputs draft={draft} set={set} only={only} unnamed />
         {challenge ? challenge.theatre && <p className="text-muted">Shown in {challenge.theatre.name}, to {theatreAudience(all?.find((t) => t.id === challenge.theatreId))}.</p> : mine.length > 0 && <div>
           <Field label="Where should it be shown?" hint={theatre?.visibility === 'members' ? 'Only members of this theatre will see it.' : theatre ? undefined : 'Shown on your profile and across KALA.'}>{(fid) => <select id={fid} className="field" value={theatre?.id ?? ''} onChange={(e) => { setWhere(e.target.value); setMembersOnly(false); }}><option value="">All of KALA</option>{mine.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field>
           {theatre?.visibility === 'public' && <Check checked={membersOnly} onChange={setMembersOnly}>Only members of {theatre.name} can see this</Check>}
