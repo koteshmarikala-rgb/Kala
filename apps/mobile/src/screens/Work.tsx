@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bookmark, Brush, ChevronDown, Ellipsis, Flag, Lock, Pencil, Pin, Send, Trash2, UserMinus, Users, UsersRound } from 'lucide-react-native';
@@ -31,16 +31,18 @@ export function Work({ route: { params }, navigation }: Props<'Work'>) {
   };
   const another = all.length > 1 ? () => { const next = all[(all.findIndex((x) => x.id === w!.id) + 1) % all.length]!; navigation.setParams({ id: next.id, collect: undefined, comment: undefined }); } : undefined;
   // The dial waits until this work has had its moment.
-  const [skipped, setSkipped] = useState(''), said = !!w && (!!w.myView || (!!w.feeling && skipped === w.id));
+  // The question follows a first feeling, and those who come back later go straight to the meaning.
+  const [asking, setAsking] = useState(''), said = !!w && (!!w.myView || (!!w.feeling && asking !== w.id)), unfelt = w && !w.feeling ? w.id : '';
+  useEffect(() => { if (unfelt) setAsking(unfelt); }, [unfelt]);
   return (
     <View style={{ flex: 1, backgroundColor: C.canvas }}>
-      <Page key={params.id} bare><Load q={q}>{(x) => <Detail w={x} said={said} skipped={skipped === x.id} onSkip={() => setSkipped(skipped === x.id ? '' : x.id)} onAnother={another} fresh={params.collect} comment={params.comment} />}</Load></Page>
+      <Page key={params.id} bare><Load q={q}>{(x) => <Detail w={x} said={said} asking={asking === x.id} onAsk={(on) => setAsking(on ? x.id : '')} onAnother={another} fresh={params.collect} comment={params.comment} />}</Load></Page>
       {w && said && w.ownerId !== me?.id && !w.isMaker && words.length > 1 && <Dial words={words} now={now} onTurn={turn} />}
     </View>
   );
 }
 
-function Detail({ w, said, skipped, onSkip, onAnother, fresh, comment }: { w: WorkDetail; /** The viewer has responded, so everything else may show. */ said: boolean; skipped: boolean; onSkip: () => void; onAnother?: () => void; fresh?: boolean; comment?: boolean }) {
+function Detail({ w, said, asking, onAsk, onAnother, fresh, comment }: { w: WorkDetail; /** The viewer has responded, so everything else may show. */ said: boolean; asking: boolean; onAsk: (on: boolean) => void; onAnother?: () => void; fresh?: boolean; comment?: boolean }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), nav = useNav(), share = useShare(), inset = useSafeAreaInsets(), { width, height } = useWindowDimensions();
   const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'menu' | 'makers' | null>(fresh ? 'collect' : null);
   const [more, setMore] = useState(!!comment), close = () => setOpen(null), mine = w.ownerId === me?.id, ours = mine || w.isMaker, name = firstName(w.owner);
@@ -60,7 +62,7 @@ function Detail({ w, said, skipped, onSkip, onAnother, fresh, comment }: { w: Wo
         {w.askedToMake && <View style={{ borderRadius: 20, backgroundColor: C.main, padding: 18, gap: 10 }}><T head size={22} color={C.night} style={{ lineHeight: 27 }}>Did you make this with {name}?</T><T color={C.night}>Say yes, and your name goes beside theirs. It shows on your page too, and you can take it off at any time.</T>
           <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="white" label="Yes, add my name" onPress={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')} style={{ flex: 1 }} /><Button big look="bare" color={C.night} label="No" onPress={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')} /></View></View>}
         {w.asked.length > 0 && <T accessibilityRole="button" color={C.muted} onPress={() => setOpen('makers')} style={{ marginTop: -8, paddingVertical: 6, textDecorationLine: 'underline' }}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</T>}
-        {ours ? <><Answers w={w} /><Meaning w={w} name={mine ? undefined : name} onEdit={() => setOpen('edit')} /></> : !w.askedToMake && <Feel w={w} skipped={skipped} onSkip={onSkip} onAnother={onAnother} />}
+        {ours ? <><Answers w={w} /><Meaning w={w} name={mine ? undefined : name} onEdit={() => setOpen('edit')} /></> : !w.askedToMake && <Feel w={w} asking={asking} onAsk={onAsk} onAnother={onAnother} />}
         {said && challenge?.voting && challenge.canEnter && !w.isMaker && <View style={{ borderRadius: 14, backgroundColor: C.soft, padding: 14, gap: 10 }}><T>{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</T><VoteButton c={challenge} work={w} /></View>}
         {(said || ours) && !more && <Button look="bare" wide icon={ChevronDown} label={said && w.views.length ? `See what ${plural(w.views.length, 'other')} saw, and more` : 'More about this work'} onPress={() => setMore(true)} />}
         {more && <>

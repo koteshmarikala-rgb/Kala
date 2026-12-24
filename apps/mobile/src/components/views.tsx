@@ -37,14 +37,14 @@ const Words = ({ who, icon: I, children, bright }: { who: string; icon?: Icon; c
 
 const STARTS = ['It reminds me of ', 'I notice ', 'It feels like '];
 /** The viewer's side, one thing at a time: a feeling, then one question that can be skipped, then what the artist meant. */
-export function Feel({ w, skipped, onSkip, onAnother }: { w: WorkDetail; skipped: boolean; onSkip: () => void; onAnother?: () => void }) {
+export function Feel({ w, asking, onAsk, onAnother }: { w: WorkDetail; /** The question is open. */ asking: boolean; onAsk: (on: boolean) => void; onAnother?: () => void }) {
   const { act } = useAct(), nav = useNav(), gate = useGate(), [body, setBody] = useState(''), [busy, setBusy] = useState(false), name = firstName(w.owner), v = w.myView, last = v?.replies.at(-1);
   if (!w.feeling && !v) return (
     <View style={{ gap: 20, marginTop: 6 }}><Heading size={22} center>How does it make you feel?</Heading><View style={{ marginHorizontal: -8 }}><Feelings w={w} /></View>
       {onAnother && <Button look="bare" wide color={C.muted} label="Show me another" onPress={onAnother} />}</View>
   );
   const felt = w.feeling && <View style={{ flexDirection: 'row' }}><Pressable accessibilityRole="button" accessibilityLabel={`${SHORT[w.feeling]}. Change`} onPress={() => act(() => api.setFeeling(w.id, null))} style={[s.felt, { backgroundColor: C.main }]}><Mark f={w.feeling} color={C.night} /><T w={700} color={C.night}>{SHORT[w.feeling]}</T><X size={16} color={C.night} /></Pressable></View>;
-  if (!v && !skipped) {
+  if (!v && asking) {
     const send = () => gate(async () => {
       setBusy(true);
       if (await act(async () => { await api.shareView(w.id, body); return true; })) track('view_share', { from: 'work' });
@@ -55,7 +55,7 @@ export function Feel({ w, skipped, onSkip, onAnother }: { w: WorkDetail; skipped
         <Heading size={22}>What did you see in this?</Heading>
         <Input accessibilityLabel="What did you see in this?" multiline maxLength={1000} placeholder="One line is enough" value={body} onChangeText={setBody} style={{ fontSize: 19, minHeight: 60 }} />
         {!body.trim() && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{STARTS.map((x) => <Button key={x} look="soft" label={`${x.trim()}…`} onPress={() => setBody(x)} />)}</View>}
-        <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="quiet" label="Skip" onPress={onSkip} style={{ flex: 1 }} /><Button big busy={busy} disabled={body.trim().length < 2} label={`Tell ${name}`} onPress={send} style={{ flex: 2 }} /></View>
+        <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="quiet" label="Skip" onPress={() => onAsk(false)} style={{ flex: 1 }} /><Button big busy={busy} disabled={body.trim().length < 2} label={`Tell ${name}`} onPress={send} style={{ flex: 2 }} /></View>
       </View>
     );
   }
@@ -63,7 +63,8 @@ export function Feel({ w, skipped, onSkip, onAnother }: { w: WorkDetail; skipped
     <View style={{ gap: 12 }}>
       {last && last.authorId !== v!.authorId && <T head size={22}>{name} answered you</T>}
       {v ? <Exchange v={v} w={w} feeling={w.feeling} /> : felt}
-      {w.meaning ? <Words bright who={`What it means to ${name}`}>{w.meaning}</Words> : w.hasMeaning ? <Pressable accessibilityRole="button" onPress={onSkip}><Words who={`What it means to ${name}`}>{`It opens when you say what you saw.`}</Words></Pressable> : null}
+      {w.meaning ? <Words bright who={`What it means to ${name}`}>{w.meaning}</Words> : w.hasMeaning ? <Words who={`What it means to ${name}`}>It opens when you say what you saw.</Words> : null}
+      {!v && <Button look="quiet" wide label="Say what you saw" onPress={() => onAsk(true)} />}
       {!last && <T center color={C.muted}>{v ? `${name} is told. You’ll hear when they answer.` : `${name} will see how it made you feel.`}</T>}
       {w.feeling === 'create' && !w.hidden && <Button big wide icon={Brush} label="Answer with a piece of your own" onPress={() => gate(() => nav.push('Share', { interpret: w.id }))} />}
     </View>
