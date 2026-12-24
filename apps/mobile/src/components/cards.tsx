@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type Styl
 import { AudioLines, Bookmark, Brush, Check, Heart, Layers, Lock, MessageCircle, Palette, Play, Star, TextQuote, Timer, Trophy, Vote } from 'lucide-react-native';
 import { THEATRE_KINDS, type ArtistCard, type ChallengeCard, type CollectionCard, type Theatre, type TheatreCard, type VideoCard, type Win, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
+import { credit } from '@kala/business-logic';
 import { api, plural, takes, timing, useAct, useGate, useSession } from '../lib/app';
 import { useNav } from '../lib/nav';
 import { C, hang, tintOf } from '../theme';
@@ -29,12 +30,12 @@ export function WorkTile({ work, height, below }: { work: WorkCard; height?: num
   const nav = useNav(), open = () => nav.push('Work', { id: work.id });
   return (
     <View style={{ marginBottom: height ? 0 : 20 }}>
-      <Pressable accessibilityRole="link" accessibilityLabel={`${work.title} by ${work.owner.displayName}`} onPress={open}>
+      <Pressable accessibilityRole="link" accessibilityLabel={`${work.title} by ${credit(work)}`} onPress={open}>
         <View style={[s.frame, height ? { height } : { aspectRatio: ratio(work) }]}><Cover work={work} />
           {(work.mediaKind === 'audio' || work.mediaKind === 'video') && work.thumbUrl && <View style={s.kind}>{work.mediaKind === 'audio' ? <AudioLines size={16} color="#fff" /> : <Play size={15} color="#fff" />}</View>}
           {work.membersOnly && <View style={[s.kind, { right: undefined, left: 8 }]}><Lock size={14} color="#fff" /></View>}</View>
         <T w={600} numberOfLines={1} style={{ marginTop: 7 }}>{work.title}</T>
-        <T size={15} color={C.muted} numberOfLines={1}>{work.owner.displayName}</T>
+        <T size={15} color={C.muted} numberOfLines={work.makers.length ? 2 : 1}>{credit(work)}</T>
       </Pressable>
       {work.picked && <View style={{ marginTop: 5 }}><Picked work={work} /></View>}
       {below?.(work)}
@@ -134,7 +135,7 @@ export function CollectionTile({ c, owner = true, position = 0 }: { c: Collectio
         {rest.length > 0 && <View style={{ flex: 1, gap: 4 }}>{rest.slice(0, 2).map((u, i) => <Picture key={i} uri={u} style={{ flex: 1 }} />)}</View>}
       </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}><T size={18} w={600} onPress={open} style={{ flexShrink: 1 }}>{c.title}</T>{!c.isPublic && <Lock size={15} color={C.muted} />}</View>
-      <T color={C.muted}>{plural(c.count, 'work')}{owner && <>, ranked by <T color={C.muted} onPress={() => nav.push('Profile', { username: c.owner.username })}>{c.owner.displayName}</T></>}</T>
+      <T color={C.muted}>{plural(c.count, 'work')}{c.theatre ? owner && <>, curated by <T color={C.muted} onPress={() => nav.push('Theatre', { id: c.theatre!.id })}>{c.theatre.name}</T></> : owner && <>, ranked by <T color={C.muted} onPress={() => nav.push('Profile', { username: c.owner.username })}>{c.owner.displayName}</T></>}</T>
       {!!c.reason && <T size={15} color={C.main}>{c.reason}</T>}
     </View>
   );
@@ -165,7 +166,7 @@ export const Ways = ({ c }: { c: ChallengeCard }) => (
 /** One vote for each challenge. Voting again elsewhere moves it. */
 export function VoteButton({ c, work, style }: { c: Pick<ChallengeCard, 'id' | 'voting' | 'canEnter' | 'myVote'>; work: WorkCard; style?: StyleProp<ViewStyle> }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), mine = c.myVote === work.id;
-  if (!c.voting || !c.canEnter || work.ownerId === me?.id) return null;
+  if (!c.voting || !c.canEnter || [work.owner, ...work.makers].some((p) => p.id === me?.id)) return null;
   const vote = () => gate(async () => { if (await act(async () => { await api.castVote(c.id, mine ? null : work.id); return true; }, mine ? 'Vote taken back.' : c.myVote ? 'Your vote moved here.' : 'Voted. You can change it until voting closes.') && !mine) track('challenge_vote', {}); });
   return <Button look={mine ? 'primary' : 'quiet'} icon={Vote} label={mine ? 'Your vote' : 'Vote'} accessibilityLabel={mine ? `Take back your vote for ${work.title}` : `Vote for ${work.title}`} onPress={vote} style={style} />;
 }
@@ -189,7 +190,7 @@ export function VideoTile({ v }: { v: VideoCard }) {
     <View>
       <Pressable accessibilityRole="link" accessibilityLabel={`Watch ${v.title}`} onPress={open} style={[s.frame, hang, { aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: C.surface }]}>{v.thumbUrl && <Picture uri={v.thumbUrl} style={{ width: '100%', height: '100%' }} />}<View style={s.kind}><Play size={15} color="#fff" /></View></Pressable>
       <T size={17} w={600} numberOfLines={1} onPress={open} style={{ marginTop: 9 }}>{v.title}</T>
-      <T color={C.muted} numberOfLines={1}><T color={C.muted} onPress={() => nav.push('Profile', { username: v.owner.username })}>{v.owner.displayName}</T>, {v.discipline.toLowerCase()}</T>
+      <T color={C.muted} numberOfLines={1}><T color={C.muted} onPress={() => nav.push('Profile', { username: v.owner.username })}>{credit(v)}</T>, {v.discipline.toLowerCase()}</T>
     </View>
   );
 }

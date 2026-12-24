@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
-import { Bookmark, Brush, Ellipsis, Flag, Lock, Pencil, Pin, Send, Trash2, Users } from 'lucide-react-native';
+import { Bookmark, Brush, Ellipsis, Flag, Lock, Pencil, Pin, Send, Trash2, UserMinus, Users, UsersRound } from 'lucide-react-native';
 import type { CommentView, WorkCard, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { firstName } from '@kala/business-logic';
@@ -10,12 +9,13 @@ import { ago, api, plural, useAct, useGate, useScreenQuery, useSession, useShare
 import { moodOf } from '../lib/backend';
 import { useNav, type Props } from '../lib/nav';
 import { C } from '../theme';
-import { CollectionList, Cover, Picked, Rail, VoteButton, Wall, WorkLink, WorkTile } from '../components/cards';
+import { CollectionList, Picked, Rail, VoteButton, Wall, WorkLink, WorkTile } from '../components/cards';
 import { CollectSheet, ReportSheet, toFields, WordsInput, WorkInputs, type WorkDraft } from '../components/dialogs';
 import { Dial } from '../components/dial';
-import { Sound, Video } from '../components/players';
+import { Beam, Shown } from '../components/shown';
 import { Go, Heading, T } from '../components/text';
-import { Avatar, Button, Check, Confirm, IconButton, Input, Load, Menu, Notice, Page, Picture, Row, Section, Sheet } from '../components/ui';
+import { MakersSheet, Names } from '../components/together';
+import { Avatar, Button, Check, Confirm, IconButton, Input, Load, Menu, Notice, Page, Row, Section, Sheet } from '../components/ui';
 import { Ask, Both, Feelings, Felt, Quiet, Reach, ViewSheet } from '../components/views';
 
 /** One work, alone in the light. The dial underneath finds another. */
@@ -32,54 +32,46 @@ export function Work({ route: { params }, navigation }: Props<'Work'>) {
   return (
     <View style={{ flex: 1, backgroundColor: C.canvas }}>
       <Page key={params.id} bare><Load q={q}>{(x) => <Detail w={x} fresh={params.collect} comment={params.comment} />}</Load></Page>
-      {w && w.ownerId !== me?.id && words.length > 1 && <Dial words={words} now={now} onTurn={turn} />}
+      {w && w.ownerId !== me?.id && !w.isMaker && words.length > 1 && <Dial words={words} now={now} onTurn={turn} />}
     </View>
   );
 }
 
-/** Light falling from above. */
-const Beam = ({ wide }: { wide: number }) => (
-  <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: -60, width: wide, height: 520 }}><Svg width="100%" height="100%" viewBox="0 0 400 520" preserveAspectRatio="none"><Defs><LinearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#ffe9b8" stopOpacity="0.34" /><Stop offset="1" stopColor="#ffe9b8" stopOpacity="0" /></LinearGradient></Defs><Polygon points="150,0 250,0 430,520 -30,520" fill="url(#beam)" /></Svg></View>
-);
-
 function Detail({ w, fresh, comment }: { w: WorkDetail; fresh?: boolean; comment?: boolean }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), nav = useNav(), share = useShare(), inset = useSafeAreaInsets(), { width, height } = useWindowDimensions();
-  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'menu' | 'view' | null>(fresh ? 'collect' : null);
-  const close = () => setOpen(null), mine = w.ownerId === me?.id, name = firstName(w.owner);
+  const [open, setOpen] = useState<'collect' | 'report' | 'edit' | 'delete' | 'menu' | 'view' | 'makers' | null>(fresh ? 'collect' : null);
+  const close = () => setOpen(null), mine = w.ownerId === me?.id, ours = mine || w.isMaker, name = firstName(w.owner);
   const { data: pins } = useScreenQuery({ queryKey: ['spotlight', me?.id], queryFn: () => api.mySpotlight(), enabled: !!me?.onboarded }), pinned = !!pins?.includes(w.id);
   const { data: challenge } = useScreenQuery({ queryKey: ['challenge', w.challenge?.id, me?.id], queryFn: () => api.challenge(w.challenge!.id), enabled: !!w.challenge && !mine });
-  // The whole picture always shows, with room left for the first words under it.
-  const shape = w.width / w.height || 1, tall = Math.min(height * 0.4, (width - 32) / shape), picture = { height: tall, width: tall * shape, borderRadius: 6 };
   return (
     <>
       <Beam wide={width} />
       <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: inset.bottom + 30, gap: 16 }}>
         {w.hidden && <Notice>Moderators have hidden this work. Only its artist and KALA moderators can see it.</Notice>}
-        <View style={{ alignItems: 'center' }}>
-          {w.mediaKind === 'video' ? <Video key={w.id} uri={w.mediaUrl!} poster={w.thumbUrl} width={w.width} height={w.height} title={w.title} onPlay={() => track('video_play', { discipline: w.discipline })} />
-            : w.mediaKind === 'image' ? <View style={{ boxShadow: '0 0 60px 6px rgba(255,226,160,0.28)' }}><Picture uri={w.mediaUrl!} label={w.title} fit="contain" style={picture} /></View>
-              : w.mediaKind === 'text' ? <View style={{ alignSelf: 'stretch', borderRadius: 8, backgroundColor: '#fff6e2', paddingHorizontal: 24, paddingVertical: 28 }}><T head selectable size={22} color={C.night} style={{ lineHeight: 34 }}>{w.body}</T></View>
-                : <View style={{ alignSelf: 'stretch', borderRadius: 14, overflow: 'hidden' }}><View style={{ height: Math.min(tall, 260) }}><Cover work={w} /></View><Sound key={w.id} uri={w.mediaUrl!} title={w.title} /></View>}
-        </View>
+        <Shown w={w} url={w.mediaUrl} wide={width - 32} tall={height * 0.4} onPlay={() => track('video_play', { discipline: w.discipline })} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginRight: -8 }}>
-          <View style={{ flex: 1 }}><Heading size={25} style={{ lineHeight: 30 }}>{w.title}</Heading><T size={16} color={C.muted} accessibilityRole="link" onPress={() => nav.push('Profile', { username: w.owner.username })}>by <T w={600} color={C.deep}>{mine ? 'you' : w.owner.displayName}</T>, {ago(w.createdAt)}</T></View>
+          <View style={{ flex: 1 }}><Heading size={25} style={{ lineHeight: 30 }}>{w.title}</Heading><T size={16} color={C.muted} style={{ lineHeight: 23 }}>by <Names w={w} me={me?.id} size={16} />, {ago(w.createdAt)}</T></View>
           {!mine && <IconButton label={w.collected ? 'Kept in a collection' : 'Keep in a collection'} icon={Bookmark} color={w.collected ? C.main : C.ink} fill={w.collected ? C.main : undefined} onPress={() => gate(() => setOpen('collect'))} />}
           {!w.hidden && <IconButton label="Share" icon={Send} onPress={() => share('work', `/w/${w.id}`, w.title)} />}<IconButton label="More about this work" icon={Ellipsis} onPress={() => setOpen('menu')} />
         </View>
-        {mine ? <ForArtist w={w} onEdit={() => setOpen('edit')} /> : <>
+        {w.askedToMake && <View style={{ borderRadius: 20, backgroundColor: C.main, padding: 18, gap: 10 }}><T head size={22} color={C.night} style={{ lineHeight: 27 }}>Did you make this with {name}?</T><T color={C.night}>Say yes, and your name goes beside theirs. It shows on your page too, and you can take it off at any time.</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="white" label="Yes, add my name" onPress={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')} style={{ flex: 1 }} /><Button big look="bare" color={C.night} label="No" onPress={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')} /></View></View>}
+        {w.asked.length > 0 && <T accessibilityRole="button" color={C.muted} onPress={() => setOpen('makers')} style={{ marginTop: -8, paddingVertical: 6, textDecorationLine: 'underline' }}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</T>}
+        {ours ? <ForArtist w={w} name={mine ? undefined : name} onEdit={() => setOpen('edit')} /> : <>
           <View style={{ marginHorizontal: -8 }}><Feelings w={w} /></View>
           {w.myView ? <><Both w={w} />{w.myView.replies.length > 0 && <View><Heading size={22}>{name} answered you</Heading>{w.myView.replies.map((r) => <One key={r.id} c={r} w={w} />)}</View>}<Reach w={w} /></> : <Ask w={w} onPress={() => gate(() => setOpen('view'))} />}
         </>}
-        {w.views.length > 0 && <View><Heading size={22}>{mine ? 'What people saw' : 'What others saw'}</Heading>{w.views.map((c) => <One key={c.id} c={c} w={w} />)}</View>}
+        {w.views.length > 0 && <View><Heading size={22}>{ours ? 'What people saw' : 'What others saw'}</Heading>{w.views.map((c) => <One key={c.id} c={c} w={w} />)}</View>}
         {mine && w.viewCount + w.feelings.length > 0 && <Button big wide icon={Users} label="Meet people who fit" onPress={() => nav.navigate('Meet')} />}
-        {challenge?.voting && challenge.canEnter && <View style={{ borderRadius: 14, backgroundColor: C.soft, padding: 14, gap: 10 }}><T>{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</T><VoteButton c={challenge} work={w} /></View>}
+        {challenge?.voting && challenge.canEnter && !w.isMaker && <View style={{ borderRadius: 14, backgroundColor: C.soft, padding: 14, gap: 10 }}><T>{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</T><VoteButton c={challenge} work={w} /></View>}
         {w.original && <WorkLink work={w.original} over="Made in answer to" under={w.original.owner.displayName} />}
         {w.interpretations.length > 0 && <View style={{ gap: 12 }}><Heading size={22}>Answered with {w.interpretations.length === 1 ? 'a new piece' : `${w.interpretations.length} new pieces`}</Heading><Rail width={150}>{w.interpretations.map((x) => <WorkTile key={x.id} work={x} height={150} below={mine ? (y) => <T accessibilityRole="button" size={15} color={C.muted} onPress={() => act(() => api.unlinkInterpretation(y.id), 'It’s no longer linked to your work.')} style={{ paddingVertical: 8, textDecorationLine: 'underline' }}>Unlink from mine</T> : undefined} />)}</Rail></View>}
-        {!mine && !w.hidden && <Button look="quiet" wide icon={Brush} label="Answer it with a piece of your own" onPress={() => gate(() => nav.push('Share', { interpret: w.id }))} />}
+        {!ours && !w.hidden && <Button look="quiet" wide icon={Brush} label="Answer it with a piece of your own" onPress={() => gate(() => nav.push('Share', { interpret: w.id }))} />}
         <View style={{ gap: 6 }}>
           {!!w.description && <T size={17} selectable>{w.description}</T>}
           {w.picked && <Picked work={w} />}
           {(w.theatre || w.membersOnly) && <View style={{ flexDirection: 'row', gap: 6 }}>{w.membersOnly && <View style={{ marginTop: 4 }}><Lock size={15} color={C.ink} /></View>}<T style={{ flex: 1 }}>{w.theatre ? <>{w.membersOnly ? 'Only for members of ' : 'On the canvas at '}<Go onPress={() => nav.push('Theatre', { id: w.theatre!.id })}>{w.theatre.name}</Go></> : 'Its theatre has closed, so only you can see this'}</T></View>}
+          {w.showcases.length > 0 && <T>Shown in {w.showcases.map((x, i) => <T key={x.id}>{i > 0 && ', '}<Go onPress={() => nav.push('Showcase', { id: x.id })}>{x.title}</Go></T>)}</T>}
           {w.challenge && <T>Made for <Go onPress={() => nav.push('Challenge', { id: w.challenge!.id })}>{w.challenge.title}</Go></T>}
           <T color={C.muted}>{w.discipline}{w.noAiTraining && '. No AI training.'}</T>
           {w.tags.length > 0 && <Row style={{ columnGap: 16, rowGap: 0 }}>{w.tags.map((t) => <T key={t} accessibilityRole="link" color={C.main} onPress={() => (me?.onboarded ? nav.navigate('Discover', { tab: 'works', q: `#${t}` }) : nav.navigate('SignIn'))} style={{ paddingVertical: 8 }}>#{t}</T>)}</Row>}
@@ -93,8 +85,9 @@ function Detail({ w, fresh, comment }: { w: WorkDetail; fresh?: boolean; comment
       {open === 'view' && <ViewSheet w={w} onClose={close} />}
       {open === 'menu' && <Menu title={w.title} onClose={close} items={[
         ...(!w.hidden ? [{ label: pinned ? 'Take off the top of my page' : 'Put at the top of my page', icon: Pin, onPress: () => gate(() => act(() => api.setPinned(w.id, !pinned), pinned ? 'Off the top of your page.' : 'At the top of your page.')) }] : []),
-        ...(mine ? [{ label: 'Edit work', icon: Pencil, onPress: () => setOpen('edit') }, { label: 'Delete work', icon: Trash2, danger: true, onPress: () => setOpen('delete') }] : [{ label: 'Report work', icon: Flag, onPress: () => gate(() => setOpen('report')) }]),
+        ...(mine ? [...(!w.hidden ? [{ label: 'Who made this with you', icon: UsersRound, onPress: () => setOpen('makers') }] : []), { label: 'Edit work', icon: Pencil, onPress: () => setOpen('edit') }, { label: 'Delete work', icon: Trash2, danger: true, onPress: () => setOpen('delete') }] : w.isMaker ? [{ label: 'Take my name off', icon: UserMinus, danger: true, onPress: () => act(() => api.removeMaker(w.id, me!.id), 'Your name is off this work.') }] : [{ label: 'Report work', icon: Flag, onPress: () => gate(() => setOpen('report')) }]),
       ]} />}
+      {open === 'makers' && <MakersSheet w={w} onClose={close} />}
       {open === 'collect' && <CollectSheet work={w} onClose={close} />}
       {open === 'report' && <ReportSheet type="work" id={w.id} what="this work" onClose={close} />}
       {open === 'edit' && <EditWork w={w} onClose={close} />}
@@ -104,10 +97,10 @@ function Detail({ w, fresh, comment }: { w: WorkDetail; fresh?: boolean; comment
 }
 
 /** The artist's side of the same page: what came back, and what they said it means. */
-const ForArtist = ({ w, onEdit }: { w: WorkDetail; onEdit: () => void }) => (
+const ForArtist = ({ w, name, onEdit }: { w: WorkDetail; /** The owner's, for someone who made it with them. */ name?: string; onEdit: () => void }) => (
   <>
     {w.feelings.length > 0 ? <View style={{ gap: 10 }}><Heading size={22}>What people felt</Heading><Felt w={w} /></View> : !w.viewCount && <Quiet><T size={18} w={600}>It’s on the canvas</T><T color={C.muted}>When someone says what they felt or saw, you’ll read it here.</T></Quiet>}
-    <Pressable accessibilityRole="button" onPress={onEdit}><Quiet><T size={15} w={600} color={C.muted}>What it means to you</T>{w.meaning ? <T head size={20} style={{ lineHeight: 27 }}>{w.meaning}</T> : <T color={C.main} w={600}>Add it. People read it after they’ve said what they saw.</T>}</Quiet></Pressable>
+    {name ? !!w.meaning && <Quiet><T size={15} w={600} color={C.muted}>What it means to {name}</T><T head size={20} style={{ lineHeight: 27 }}>{w.meaning}</T></Quiet> : <Pressable accessibilityRole="button" onPress={onEdit}><Quiet><T size={15} w={600} color={C.muted}>What it means to you</T>{w.meaning ? <T head size={20} style={{ lineHeight: 27 }}>{w.meaning}</T> : <T color={C.main} w={600}>Add it. People read it after they’ve said what they saw.</T>}</Quiet></Pressable>}
   </>
 );
 
@@ -154,7 +147,7 @@ function Comments({ w, now }: { w: WorkDetail; now?: boolean }) {
   const { data: me } = useSession();
   return (
   <View style={{ marginTop: 8, borderTopWidth: 1, borderColor: C.line, paddingTop: 22 }}>
-    <Heading size={21}>{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</Heading>{w.wantsFeedback && w.ownerId !== me?.id && <T color={C.deep} style={{ marginTop: 6 }}>{firstName(w.owner)} would welcome suggestions. Say what works first.</T>}<CommentBox workId={w.id} now={now} invited={w.wantsFeedback && w.ownerId !== me?.id} />
+    <Heading size={21}>{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</Heading>{w.wantsFeedback && w.ownerId !== me?.id && !w.isMaker && <T color={C.deep} style={{ marginTop: 6 }}>{firstName(w.owner)} would welcome suggestions. Say what works first.</T>}<CommentBox workId={w.id} now={now} invited={w.wantsFeedback && w.ownerId !== me?.id && !w.isMaker} />
     {w.comments.map((c) => <One key={c.id} c={c} w={w} />)}
   </View>
   );

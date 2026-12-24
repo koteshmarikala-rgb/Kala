@@ -8,10 +8,11 @@ export type Screens = {
   Discover: { tab?: 'artists' | 'works' | 'videos' | 'collections'; q?: string } | undefined;
   Me: { tab?: 'works' | 'collections' } | undefined;
   /** One room of a theatre. */
-  Room: { id: string; room: 'works' | 'clubs' | 'notices' | 'challenges' | 'people' };
+  Room: { id: string; room: 'works' | 'showcases' | 'collections' | 'clubs' | 'notices' | 'challenges' | 'people' };
   SignIn: undefined;
   Work: { id: string; collect?: boolean; comment?: boolean };
   Collection: { id: string };
+  Showcase: { id: string };
   Challenges: undefined;
   Challenge: { id: string };
   AllTheatres: undefined;
@@ -23,7 +24,7 @@ export type Screens = {
   Connections: undefined;
   Notifications: { tab?: 'you' | 'around' | 'news' } | undefined;
   Settings: undefined;
-  Share: { challenge?: string; interpret?: string; theatre?: string; /** Straight after joining. */ first?: boolean } | undefined;
+  Share: { challenge?: string; interpret?: string; theatre?: string; /** The username of someone who made it too. */ with?: string; /** Straight after joining. */ first?: boolean } | undefined;
   Legal: { page: string };
   Moderation: undefined;
 };

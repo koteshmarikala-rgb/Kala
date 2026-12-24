@@ -53,6 +53,9 @@ export function sentence(n: NotificationView): { text: ReactNode; go: (nav: Retu
     case 'picked': return { text: <><T w={700}>{n.text}</T> picked your {t}</>, go: work };
     case 'connection_request': return { text: <>{b} would like to connect</>, go: (nav) => nav.navigate('Connections') };
     case 'connection_accepted': return { text: <>You’re now connected with {b}</>, go: person };
+    case 'maker_request': return { text: <>{b} asked you to put your name on a {t}</>, go: work };
+    case 'maker_accepted': return { text: <>{b} put their name on your {t} with you</>, go: work };
+    case 'showcase': return { text: <>{b} put your {t} in a showcase: <T w={700}>{n.text}</T></>, go: work };
     case 'content_hidden': return { text: n.text, go: work };
     case 'report_outcome': return { text: n.text, go: (nav) => nav.navigate('Legal', { page: 'guidelines' }) };
   }

@@ -12,6 +12,7 @@ import { C } from '../theme';
 import { asPieces, canvases, Quilt, type Piece } from '../components/canvas';
 import { Crest } from '../components/cards';
 import { Heading, T } from '../components/text';
+import { ShowcaseTile } from '../components/together';
 import { sentence } from './Activity';
 import { Avatar, Button, IconButton, Load, Page, Sheet, type Icon } from '../components/ui';
 
@@ -57,6 +58,8 @@ const ROW = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70
 
 function Canvases({ works, challenge, h, theatre, fresh }: { fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; h: HomeSections; theatre?: string }) {
   const { width } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), all = canvases(works), inset = useSafeAreaInsets();
+  // On a theatre's canvas, only its own.
+  const { data: shows } = useScreenQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() }), show = shows?.find((s) => !theatre || s.theatre?.id === theatre);
   const open = (p: Piece) => { if (p.kind === 'work') nav.push('Work', { id: p.work.id }); else if (p.kind === 'challenge') nav.push('Challenge', { id: p.challenge.id }); else nav.push('Share', theatre ? { theatre } : undefined); };
   const first = asPieces(all[0]?.works ?? []);
   if (!all[0]?.works.some((w) => w.ownerId === me?.id)) first.splice(Math.min(3, first.length), 0, { id: 'add', kind: 'add' }); // A space that's waiting, but never has to be filled.
@@ -66,6 +69,7 @@ function Canvases({ works, challenge, h, theatre, fresh }: { fresh?: string; wor
       <Latest />
       <Quilt pieces={first} wide={width} fresh={fresh} onOpen={open} />
       <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}<NextStep h={h} />{!all.length && <T center color={C.muted} style={{ marginBottom: 18 }}>Nobody has added anything yet. Your piece can be the first.</T>}</View>
+      {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}
       <More />
       {all.slice(1, most).map((c) => <View key={c.works[0]!.id} style={{ marginTop: 16 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: 16, marginBottom: 12 }}><Heading size={23} style={{ flex: 1 }}>{c.name}</Heading><T color={C.muted}>{plural(c.works.length, 'piece')}</T></View><Quilt pieces={asPieces(c.works)} wide={width} onOpen={open} /></View>)}
       {all.length > most && <View style={{ padding: 16, paddingTop: 24 }}><Button wide big look="quiet" label="See earlier canvases" onPress={() => setMost(most + STEP)} /></View>}
@@ -103,7 +107,7 @@ function NextStep({ h }: { h: HomeSections }) {
   const steps: { done: boolean; title: string; text: string; go: () => void }[] = [
     { done: h.theatres.length > 0, title: 'Find your theatre', text: 'Your university, city or friends', go: () => nav.navigate('AllTheatres') },
     { done: profile.data.followingCount + profile.data.connectionCount >= 3, title: 'Meet three people who fit', text: 'The hello is already written', go: () => nav.navigate('Meet') },
-    { done: mine.data.some((c) => c.count > 0), title: 'Keep a work you love', text: 'Tap the ribbon beside its name', go: () => nav.navigate('Discover', { tab: 'works' }) },
+    { done: mine.data.some((c) => c.count > 0 && !c.theatreId), title: 'Keep a work you love', text: 'Tap the ribbon beside its name', go: () => nav.navigate('Discover', { tab: 'works' }) },
   ], next = steps.find((s) => !s.done);
   if (!next) return null;
   return (

@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AudioLines, Play, Plus, Trophy } from 'lucide-react-native';
 import type { ChallengeCard, WorkCard } from '@kala/types';
+import { credit } from '@kala/business-logic';
 import { timing } from '../lib/app';
 import { C, TILES } from '../theme';
 import { T } from './text';
@@ -60,7 +61,7 @@ export function Quilt({ pieces, wide, gap = 4, small, max, fresh, onOpen }: { /*
     </View>
   );
 }
-const said = (p: Piece) => p.kind === 'add' ? 'Add your piece' : p.kind === 'challenge' ? `Challenge: ${p.challenge.title}, ${timing(p.challenge)}` : `${p.work.title} by ${p.work.owner.displayName}`;
+const said = (p: Piece) => p.kind === 'add' ? 'Add your piece' : p.kind === 'challenge' ? `Challenge: ${p.challenge.title}, ${timing(p.challenge)}` : `${p.work.title} by ${credit(p.work)}`;
 
 function Inside({ piece: p, small, tall }: { piece: Piece; small?: boolean; tall: number }): ReactNode {
   if (p.kind === 'add') return <View style={[s.fill, s.add]}><Plus size={32} color="#f6b022" /><T center w={700} color="#ffd27a" maxFontSizeMultiplier={1.15}>Your piece goes here</T></View>;

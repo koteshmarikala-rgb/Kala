@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Flag, Send } from 'lucide-react-native';
+import { Brush, Flag, Send } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Message, Profile } from '@kala/types';
 import { track } from '@kala/analytics';
@@ -52,7 +52,7 @@ export function Conversation({ route: { params: { username } }, navigation }: Pr
   const [most, setMost] = useState(STEP), [reporting, setReporting] = useState<Message | null>(null);
   const q = useScreenQuery({ queryKey: ['conversation', me?.id, username, most], queryFn: () => api.conversation(username, most), refetchInterval: 5_000, staleTime: 0, placeholderData: keepPreviousData });
   const newest = q.data?.messages.at(-1), person = q.data?.person;
-  useLayoutEffect(() => { navigation.setOptions({ headerTitle: () => person ? <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 260 }}><Avatar person={person} size={34} /><T w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{person.displayName}</T></Pressable> : <View /> }); }, [person, navigation, nav, username]);
+  useLayoutEffect(() => { navigation.setOptions({ headerRight: q.data?.canSend ? () => <IconButton label={`Add something you made with ${person!.displayName}`} icon={Brush} onPress={() => nav.push('Share', { with: username })} /> : undefined, headerTitle: () => person ? <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 260 }}><Avatar person={person} size={34} /><T w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{person.displayName}</T></Pressable> : <View /> }); }, [person, q.data?.canSend, navigation, nav, username]);
   useEffect(() => {
     if (!person || !newest || newest.mine) return;
     api.markConversationRead(person.id).then(() => { client.invalidateQueries({ queryKey: ['badges'] }); client.invalidateQueries({ queryKey: ['conversations'] }); }, () => {});

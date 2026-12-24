@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
-import { ChevronRight, Ellipsis, Flag, LayoutDashboard, Lock, LogOut, Megaphone, Pencil, Plus, QrCode, Shapes, Star, Trash2, Trophy, Users, X } from 'lucide-react-native';
+import { ChevronRight, Ellipsis, Flag, GalleryHorizontal, Layers, LayoutDashboard, Lock, LogOut, Megaphone, Pencil, Plus, QrCode, Shapes, Star, Trash2, Trophy, Users, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DISCIPLINES, type Profile, type TheatreCard, type TheatreDetail, type TheatreRole, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
@@ -9,11 +9,12 @@ import { api, plural, timing, useAct, useGate, useScreenQuery, useSession } from
 import { useNav, type Props } from '../lib/nav';
 import { C, tintOf } from '../theme';
 import { asPieces, canvases, Quilt } from '../components/canvas';
-import { ChallengePanel, ChallengeRows, Cover, place, Rail, TheatreRow, Wall, WorkTile } from '../components/cards';
-import { ChallengeForm, ReportSheet, TheatreForm } from '../components/dialogs';
+import { ChallengePanel, ChallengeRows, CollectionList, Cover, place, Rail, TheatreRow, Wall, WorkTile } from '../components/cards';
+import { ChallengeForm, CollectionForm, ReportSheet, TheatreForm } from '../components/dialogs';
 import { Invite } from '../components/Invite';
 import { PostUpdate, Updates } from '../components/news';
 import { Go, Heading, T } from '../components/text';
+import { ShowcaseForm, ShowcaseTile } from '../components/together';
 import { Avatar, Button, Chip, Confirm, Empty, IconButton, Input, Load, Menu, Notice, Page, Picture, Section, Sheet, type Icon } from '../components/ui';
 
 export function Theatres() {
@@ -64,7 +65,7 @@ function Building({ t, code }: { t: TheatreDetail; code?: string }) {
   const { act } = useAct(), gate = useGate(), nav = useNav(), inset = useSafeAreaInsets(), { width } = useWindowDimensions();
   const [open, setOpen] = useState<'edit' | 'delete' | 'leave' | 'report' | 'invite' | 'star' | 'menu' | null>(null), close = () => setOpen(null);
   const { data: notices } = useNotices(t), star = starOf(t), what = t.partOf ? 'club' : 'theatre', go = (room: RoomName) => () => nav.push('Room', { id: t.id, room });
-  const invited = !t.needsInvite || !!code, canJoin = !t.role && invited && (!t.partOf || t.partOf.joined || !t.partOf.needsInvite), running = t.challenges.filter((c) => c.state === 'open');
+  const invited = !t.needsInvite || !!code, canJoin = !t.role && invited && (!t.partOf || t.partOf.joined || !t.partOf.needsInvite), running = t.challenges.filter((c) => c.state === 'open'), showing = t.showcases.find((s) => s.state === 'open');
   const join = () => gate(async () => { if (await act(async () => { await api.joinTheatre(t.id, code); return true; }, `Welcome to ${t.name}.`)) track('theatre_join', { kind: t.kind, invited: !!code }); });
   const made = canvases(t.works), top = made[0]?.works ?? [];
   // Whoever the directors put on stage leads the canvas.
@@ -83,9 +84,12 @@ function Building({ t, code }: { t: TheatreDetail; code?: string }) {
         {!t.role && !canJoin && <T center color={C.muted} style={{ paddingVertical: 8 }}>{invited ? `To join this club, join ${t.partOf?.name} first.` : 'To join, ask a member for the invite link.'}</T>}
         {!t.canWatch ? <Empty title={`This ${what} is for its members`}>Join to see their canvas.</Empty> : <>
           {star?.kind === 'challenge' && <ChallengePanel c={star.challenge} inside />}
+          {showing && <ShowcaseTile s={showing} inside />}
           {made.length > 1 && <View style={{ marginTop: 10 }}><Heading size={23} style={{ marginBottom: 12 }}>Canvases made here</Heading><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>{made.map((c) => <Pressable key={c.works[0]!.id} accessibilityRole="button" accessibilityLabel={`${c.name}, ${plural(c.works.length, 'piece')}`} onPress={go('works')}><View style={{ height: 150, borderRadius: 14, overflow: 'hidden', backgroundColor: C.surface }}><Quilt pieces={asPieces(c.works)} wide={150} gap={2} small max={150} /></View><T w={600} numberOfLines={1} style={{ marginTop: 8, width: 150 }}>{c.name}</T><T size={14} color={C.muted}>{plural(c.works.length, 'piece')}</T></Pressable>)}</ScrollView></View>}
           <View>
             <Line icon={LayoutDashboard} title="All works" text={t.works.length ? plural(t.works.length, 'piece') : 'The first piece goes here'} onPress={go('works')} />
+            {(t.showcases.length > 0 || t.canManage) && <Line icon={GalleryHorizontal} title="Showcases" text={t.showcases.length ? t.showcases.map((s) => s.title).join(', ') : 'Turn the best of this place into an exhibition'} onPress={go('showcases')} />}
+            {(t.collections.length > 0 || !!t.role) && <Line icon={Layers} title="Collections" text={t.collections.length ? t.collections.map((c) => c.title).join(', ') : 'Gather works around one idea, together'} onPress={go('collections')} />}
             <Line icon={Megaphone} title="Notice board" text={notices?.[0]?.body ?? 'Nothing pinned up yet'} onPress={go('notices')} />
             <Line icon={Trophy} title="Challenges" text={running[0] ? `${running[0].title}, ${timing(running[0])}` : t.challenges.length ? 'See the past ones' : 'None yet'} onPress={go('challenges')} />
             {!t.partOf && <Line icon={Shapes} title="Clubs" text={t.clubs.length ? t.clubs.map((c) => c.name).join(', ') : 'Dance, film, poetry. Any member can start one.'} onPress={go('clubs')} />}
@@ -116,7 +120,7 @@ export function Room({ route: { params } }: Props<'Room'>) {
 }
 function Inside({ t, room }: { t: TheatreDetail; room: RoomName }) {
   const { data: user } = useSession(), me = user?.id, { act } = useAct(), nav = useNav(), { data: updates } = useNotices(t);
-  const [stage, setStage] = useState(''), [open, setOpen] = useState<'challenge' | 'news' | 'club' | null>(null), close = () => setOpen(null);
+  const [stage, setStage] = useState(''), [open, setOpen] = useState<'challenge' | 'news' | 'club' | 'collection' | 'showcase' | null>(null), close = () => setOpen(null);
   const [releasing, setReleasing] = useState<TheatreCard | null>(null), [person, setPerson] = useState<{ p: Profile; role: TheatreRole } | null>(null);
   const running = t.challenges.filter((c) => c.state === 'open'), others = t.challenges.filter((c) => c.state !== 'open');
   const stages = DISCIPLINES.filter((d) => t.works.some((w) => w.discipline === d)), shown = t.works.filter((w) => !stage || w.discipline === stage);
@@ -128,6 +132,14 @@ function Inside({ t, room }: { t: TheatreDetail; room: RoomName }) {
         <Section title="Audience’s choice" show={t.works.length > 3 ? t.loved.length : 0}><Rail width={210}>{t.loved.map((w) => <WorkTile key={w.id} work={w} height={210} />)}</Rail></Section>
         {stages.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 18 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>{['', ...stages].map((d) => <Chip key={d} label={d || 'All'} on={stage === d} onPress={() => setStage(d)} />)}</ScrollView>}
         {shown.length ? <Wall key={stage} works={shown} below={pick} /> : <Empty title="The canvas is waiting" action={t.role ? <Button label="Share here" onPress={() => nav.push('Share', { theatre: t.id })} /> : undefined}>{t.role ? 'Share something, or invite the people whose work you’d like to see here.' : 'Come back soon.'}</Empty>}
+      </>}
+      {room === 'showcases' && <>
+        {t.canManage && t.works.length > 0 && <Button wide big icon={Plus} label="New showcase" onPress={() => setOpen('showcase')} style={{ marginBottom: 24 }} />}
+        {t.showcases.length ? <View style={{ gap: 20 }}>{t.showcases.map((s) => <ShowcaseTile key={s.id} s={s} inside />)}</View> : <Empty title="No showcases yet">{t.canManage ? 'Choose works, put them in order, and people walk through them one at a time.' : 'The directors can open one.'}</Empty>}
+      </>}
+      {room === 'collections' && <>
+        {t.role && <Button wide big icon={Plus} label="New collection" onPress={() => setOpen('collection')} style={{ marginBottom: 24 }} />}
+        {t.collections.length ? <CollectionList cs={t.collections} owner={false} /> : <Empty title="No collections yet">Gather works around one idea. Any member can start one, and everyone can add to it.</Empty>}
       </>}
       {room === 'challenges' && <>
         {t.canManage && <Button wide big icon={Plus} label="New challenge" onPress={() => setOpen('challenge')} style={{ marginBottom: 24 }} />}
@@ -153,6 +165,8 @@ function Inside({ t, room }: { t: TheatreDetail; room: RoomName }) {
         ...(person.role === 'member' ? [{ label: 'Remove', icon: Trash2, danger: true, onPress: () => act(() => api.setTheatreRole(t.id, person.p.id, 'removed'), `${person.p.displayName} is no longer a member.`) }] : []),
       ]} />}
       {open === 'challenge' && <Sheet title="New challenge" onClose={close}><ChallengeForm theatre={t} submit="Create challenge" onSubmit={async (f) => { const id = await act(() => api.createChallenge(f, t.id)); if (id) { close(); nav.push('Challenge', { id }); } }} /></Sheet>}
+      {open === 'showcase' && <ShowcaseForm theatreId={t.id} onClose={close} onSaved={(id) => { close(); nav.push('Showcase', { id }); }} />}
+      {open === 'collection' && <Sheet title="New collection" onClose={close}><CollectionForm theatreId={t.id} submit="Create collection" onSubmit={async (f) => { const id = await act(() => api.createCollection(f)); if (id) { track('collection_create', { source: 'theatre' }); close(); nav.push('Collection', { id }); } }} /></Sheet>}
       {open === 'news' && <PostUpdate kind="update" theatre={t} onClose={close} />}
       {open === 'club' && <Sheet title={`Start a club in ${t.name}`} onClose={close}><TheatreForm home={t} submit="Start club" onSubmit={async (f) => { const id = await act(() => api.createTheatre(f, t.id), 'Your club is open. You’re its director.'); if (id) { track('theatre_create', { kind: 'club' }); close(); nav.push('Theatre', { id }); } }} /></Sheet>}
       {releasing && <Confirm title={`Take ${releasing.name} off this page?`} action="Take it off" onClose={() => setReleasing(null)} onYes={() => { const c = releasing; setReleasing(null); act(() => api.releaseClub(c.id), `${c.name} is a theatre of its own now.`); }}>It carries on as a theatre of its own, with the same people and works. Only a new club can be added here, so it can’t be put back.</Confirm>}

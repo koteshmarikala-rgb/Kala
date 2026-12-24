@@ -28,6 +28,8 @@ const MEANINGS: Record<string, string> = {
 };
 /** Art answering art, in one theatre: a photograph, a poem, a song and a painting. */
 const ANSWERS: Record<string, string> = { poem: 'monsoon', night: 'monsoon', flowers: 'monsoon', dancer: 'veena' };
+/** The showcase, from the photograph to what others made of it. */
+const ROOMS: [work: string, label: string][] = [['monsoon', 'Where it started. One red umbrella, and nobody else in a hurry.'], ['poem', 'Ravi saw the photograph on a bus, and finished this on a balcony.'], ['night', 'Turn the sound up. Vikram wrote it on the way home, in the same rain.'], ['flowers', 'Kavya kept only the colour.']];
 const VIEWS: [work: string, by: string, hours: number, text: string][] = [['dancer', 'arjun', 0.3, 'Four people sharing one heartbeat.'], ['bus', 'kavya', 2, 'The seat everyone runs for, just for one second.'], ['kolam', 'vikram', 3, 'A song that comes back to where it began.'], ['mehndi', 'ananya', 1, 'A letter written on someone’s hand.']];
 
 /** The preview's own data, for its walk-through. */
@@ -64,6 +66,9 @@ export function previewApi(): DemoApi {
       if (v && PHOTOS[v.still]) { d.files[v.still] = blob(PHOTOS[v.still]!); d.files[`${v.file}-clip`] = blob(PHOTOS[`${v.file}.${h264 ? 'mp4' : 'webm'}`]!); w.thumb = `file:${v.still}`; w.media = `file:${v.file}-clip`; w.width = 640; w.height = 400; }
       else if (size && PHOTOS[w.id]) { d.files[w.id] = blob(PHOTOS[w.id]!); w.thumb = `file:${w.id}`; if (w.mediaKind === 'image') w.media = w.thumb; [w.width, w.height] = size; }
     }
+    const show = d.showcases.find((s) => s.id === 'one-rain'); // The same story as the website's, told with the preview's photos.
+    if (show) { show.rooms = ROOMS.map(([workId, label]) => ({ workId, label })); show.statement = 'It began with one photograph of a red umbrella. Then someone wrote to it, someone played to it, and someone painted the colour it left behind. Walk through in order.'; }
+    d.items = [...d.items.filter((x) => x.collectionId !== 'c-onerain'), ...ROOMS.map(([workId], position) => ({ collectionId: 'c-onerain', workId, position, by: position % 2 ? 'ravi' : 'kavya', at: ago(20 - position) }))];
     d.members.push(...['imran', 'lakshmi', 'sara', 'meher'].map((a) => ({ a, b: 'musi', role: 'member' as const, at: ago(400) })));
     const said = d.comments.find((c) => c.id === 'm1'); if (said) said.body = 'The red umbrella is doing all the work. I’d love to paint this.';
     d.notifications = d.notifications.map((n) => ({ ...n, read: n.read || n.kind !== 'comment' }));

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Camera, Image as ImageIcon, Images, Music, PenLine } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, Images, Music, PenLine, UsersRound } from 'lucide-react-native';
 import type { ChallengeDetail, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, messageOf, timing, useAct, useScreenQuery, useSession } from '../lib/app';
@@ -12,12 +12,12 @@ import { WorkLink } from '../components/cards';
 import { toFields, WordsInput, WorkInputs, type WorkDraft } from '../components/dialogs';
 import { Sound, Video } from '../components/players';
 import { T } from '../components/text';
-import { Button, Check, Empty, Field, Load, Page, Picture, Row, Select, Title, Way } from '../components/ui';
+import { Button, Check, Chip, Chips, Empty, Field, Load, Page, Picture, Row, Select, Title, Way } from '../components/ui';
 
 /** Adding a piece, also in answer to a challenge or a work. */
 export const Share = ({ route }: Partial<Props<'Share'>>) => {
   const p = route?.params ?? {};
-  return <Page>{p.challenge ? <Enter id={p.challenge} /> : p.interpret ? <Interpret id={p.interpret} /> : <><Title sub={p.first ? 'It takes a minute, and it joins today’s canvas.' : undefined}>{p.first ? 'Add your first piece' : 'Add your piece'}</Title><Form theatreId={p.theatre} first={p.first} /></>}</Page>;
+  return <Page>{p.challenge ? <Enter id={p.challenge} /> : p.interpret ? <Interpret id={p.interpret} /> : <><Title sub={p.first ? 'It takes a minute, and it joins today’s canvas.' : undefined}>{p.first ? 'Add your first piece' : 'Add your piece'}</Title><Form theatreId={p.theatre} first={p.first} friend={p.with} /></>}</Page>;
 };
 function Enter({ id }: { id: string }) {
   const { data: me } = useSession(), nav = useNav(), q = useScreenQuery({ queryKey: ['challenge', id, me?.id], queryFn: () => api.challenge(id) });
@@ -36,7 +36,7 @@ function Interpret({ id }: { id: string }) {
 
 const SOURCES = [['library', 'Photo or video', Images, '#d0331f'], ['camera', 'Take a photo', Camera, '#5b3a86'], ['audio', 'Audio file', Music, '#2c4a8a']] as const;
 /** An answer to a members-only work starts out in the same theatre. */
-function Form({ challenge, original, theatreId, first }: { first?: boolean; challenge?: ChallengeDetail; original?: WorkDetail; theatreId?: string }) {
+function Form({ challenge, original, theatreId, first, friend }: { first?: boolean; /** Starts chosen, by username. */ friend?: string; challenge?: ChallengeDetail; original?: WorkDetail; theatreId?: string }) {
   const only = challenge?.disciplines.length ? challenge.disciplines : undefined;
   const blank: WorkDraft = { title: '', description: '', discipline: only?.length === 1 ? only[0]! : '', tags: '', noAiTraining: true, body: '', meaning: '', wantsFeedback: false };
   const [draft, setDraft] = useState(blank), set = (p: Partial<WorkDraft>) => setDraft((d) => ({ ...d, ...p }));
@@ -46,6 +46,8 @@ function Form({ challenge, original, theatreId, first }: { first?: boolean; chal
   const { act } = useAct(), nav = useNav(), { data: me } = useSession();
   const { data: all } = useScreenQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
   const mine = all?.filter((t) => t.role) ?? [], where = place ?? (original ? '' : (mine.find((t) => !t.partOf && t.visibility === 'public')?.id ?? '')), theatre = mine.find((t) => t.id === where); // Your own theatre first, so that posting once is enough.
+  const [withIds, setWithIds] = useState<string[] | null>(null), [together, setTogether] = useState(!!friend), { data: known } = useScreenQuery({ queryKey: ['connections', me?.id], queryFn: () => api.connections() });
+  const friends = known?.connected.map((c) => c.person) ?? [], chosen = withIds ?? friends.filter((p) => p.username === friend).map((p) => p.id);
   const pick = async (from: Source) => {
     setBusy('file'); setError('');
     try { const p = await choose(from); if (p) setMedia(p); } catch (e) { setError(messageOf(e)); }
@@ -62,11 +64,12 @@ function Form({ challenge, original, theatreId, first }: { first?: boolean; chal
     const { file, thumb, width, height, seconds, kind } = written || !media ? { file: null, thumb: null, width: 800, height: 800, seconds: undefined, kind: 'text' } : media;
     const fields = toFields(draft, written);
     setBusy('publish');
-    const id = await act(() => api.createWork({ ...fields, ownershipConfirmed: own as true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, file, thumb, width, height, seconds }),
+    const id = await act(() => api.createWork({ ...fields, ownershipConfirmed: own as true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, withIds: chosen, file, thumb, width, height, seconds }),
       challenge ? 'You’re in. Now see what everyone else made.' : original ? `Your answer is up. ${original.owner.displayName} is told.` : undefined);
     setBusy(null);
     if (!id) return; // The form stays filled, so trying again is one tap.
     track('work_upload', { media_kind: kind, discipline: fields.discipline, tags_count: fields.tags.length });
+    if (chosen.length) track('maker_ask', { from: 'upload' });
     if (challenge) track('challenge_enter', { media_kind: kind });
     if (original) track('interpretation_create', { media_kind: kind });
     if (challenge) nav.popTo('Challenge', { id: challenge.id });
@@ -92,6 +95,7 @@ function Form({ challenge, original, theatreId, first }: { first?: boolean; chal
         <Field label="Where should it be shown?" hint={theatre?.visibility === 'members' ? 'Only members of this theatre will see it.' : theatre ? 'It joins this theatre’s canvas, your own page and KALA.' : 'It joins the canvas, and your own page.'}><Select label="Where should it be shown?" value={theatre?.id ?? ''} options={[['', 'All of KALA'], ...mine.map((t) => [t.id, t.name] as const)]} onChange={(v) => { setWhere(v); setMembersOnly(false); }} /></Field>
         {theatre?.visibility === 'public' && <Check on={membersOnly} onChange={setMembersOnly}>{`Only members of ${theatre.name} can see this`}</Check>}
       </View>}
+      {friends.length > 0 && (together ? <Field label="Who made it with you?" hint="They’re asked first. When they say yes, it carries both names and shows on both pages."><Chips>{friends.map((p) => { const on = chosen.includes(p.id); return <Chip key={p.id} label={p.displayName} on={on} onPress={() => { if (on || chosen.length < 5) setWithIds(on ? chosen.filter((x) => x !== p.id) : [...chosen, p.id]); }} />; })}</Chips></Field> : <Button look="quiet" wide icon={UsersRound} label="I made this with someone" onPress={() => setTogether(true)} />)}
       <Check on={own} onChange={setOwn}>I made this work, or I have the right to share it.</Check>
       {!!error && <T accessibilityRole="alert" color={C.danger}>{error}</T>}
       <Row><Button big wide style={{ flex: 1 }} busy={busy === 'publish'} disabled={busy === 'file'} label={busy === 'publish' ? 'Hanging it up' : 'Put it on the canvas'} onPress={publish} /></Row>

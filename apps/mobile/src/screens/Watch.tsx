@@ -6,6 +6,7 @@ import { ArrowLeft, Heart, MessageCircle, Send } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { VideoCard } from '@kala/types';
 import { track } from '@kala/analytics';
+import { credit } from '@kala/business-logic';
 import { api, plural, useAct, useGate, useScreenQuery, useSession, useShare } from '../lib/app';
 import { useNav, type Props } from '../lib/nav';
 import { FullVideo } from '../components/players';
@@ -51,7 +52,7 @@ function Showing({ v, on }: { v: VideoCard; on: boolean }) {
       {on && <FullVideo uri={v.mediaUrl} title={v.title} />}
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 8, bottom: inset.bottom + (Platform.OS === 'web' ? 24 : 16), flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
         <View style={{ flex: 1, gap: 8, paddingBottom: 8 }}>
-          <Pressable accessibilityRole="link" accessibilityLabel={v.owner.displayName} onPress={() => nav.push('Profile', { username: v.owner.username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar person={v.owner} size={44} /><T size={17} w={600} color="#fff" style={s.words}>{v.owner.displayName}</T></Pressable>
+          <Pressable accessibilityRole="link" accessibilityLabel={v.owner.displayName} onPress={() => nav.push('Profile', { username: v.owner.username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar person={v.owner} size={44} /><T size={17} w={600} color="#fff" style={[s.words, { flexShrink: 1 }]}>{credit(v)}</T></Pressable>
           <T size={19} w={600} color="#fff" style={s.words} onPress={() => nav.push('Work', { id: v.id })}>{v.title}</T>
           {!!v.description && <T color="#fff" numberOfLines={2} style={s.words}>{v.description}</T>}
         </View>

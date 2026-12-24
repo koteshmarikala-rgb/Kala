@@ -22,6 +22,7 @@ import { Start } from './screens/Start';
 import { SignIn, trouble } from './screens/Landing';
 import { Work } from './screens/Work';
 import { Collection } from './screens/Collections';
+import { Showcase } from './screens/Showcase';
 import { Challenge, Challenges } from './screens/Challenges';
 import { Room, Theatre, Theatres } from './screens/Theatres';
 import { Me, Profile } from './screens/Profile';
@@ -41,11 +42,11 @@ const Stack = createNativeStackNavigator<Screens>();
 const linking: LinkingOptions<Screens> = {
   prefixes: ['kala://'],
   filter: (url) => !url.startsWith('kala://signin'),
-  config: { initialRouteName: 'Start', screens: { Work: 'w/:id', Collection: 'c/:id', Challenges: 'challenges', Challenge: 'challenges/:id', AllTheatres: 'theatres', Theatre: { path: 'theatres/:id', alias: ['theatres/:id/join/:code'] }, Profile: 'u/:username', Watch: 'watch', Legal: 'legal/:page' } },
+  config: { initialRouteName: 'Start', screens: { Work: 'w/:id', Collection: 'c/:id', Showcase: 'showcases/:id', Challenges: 'challenges', Challenge: 'challenges/:id', AllTheatres: 'theatres', Theatre: { path: 'theatres/:id', alias: ['theatres/:id/join/:code'] }, Profile: 'u/:username', Watch: 'watch', Legal: 'legal/:page' } },
 };
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, primary: C.main, background: C.canvas, card: C.canvas, text: C.ink, border: C.line } };
 
-const ROOM: Record<Screens['Room']['room'], string> = { works: 'All works', clubs: 'Clubs', notices: 'Notice board', challenges: 'Challenges', people: 'People' };
+const ROOM: Record<Screens['Room']['room'], string> = { works: 'All works', showcases: 'Showcases', collections: 'Collections', clubs: 'Clubs', notices: 'Notice board', challenges: 'Challenges', people: 'People' };
 
 function Main() {
   const { isPending } = useSession(), { say } = useAct();
@@ -70,7 +71,7 @@ function Main() {
         ...(Platform.OS === 'web' ? { headerLeft: ({ tintColor }) => <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={{ padding: 14 }}><ArrowLeft size={22} color={tintColor} /></Pressable> } : null),
       })}>
         <Stack.Screen name="Start" component={Start} options={{ headerShown: false }} />
-        <Stack.Screen name="SignIn" component={SignIn} /><Stack.Screen name="Work" component={Work} /><Stack.Screen name="Meet" component={Meet} /><Stack.Screen name="Collection" component={Collection} />
+        <Stack.Screen name="SignIn" component={SignIn} /><Stack.Screen name="Work" component={Work} /><Stack.Screen name="Meet" component={Meet} /><Stack.Screen name="Collection" component={Collection} /><Stack.Screen name="Showcase" component={Showcase} />
         <Stack.Screen name="Discover" component={Discover} options={{ title: 'Search' }} /><Stack.Screen name="Me" component={Me} /><Stack.Screen name="Challenges" component={Challenges} options={{ title: 'Challenges' }} /><Stack.Screen name="Challenge" component={Challenge} />
         <Stack.Screen name="AllTheatres" component={Theatres} options={{ title: 'Theatres' }} /><Stack.Screen name="Theatre" component={Theatre} /><Stack.Screen name="Room" component={Room} options={({ route }) => ({ title: ROOM[route.params.room] })} />
         <Stack.Screen name="Profile" component={Profile} /><Stack.Screen name="Watch" component={Watch} options={{ headerShown: false }} /><Stack.Screen name="Messages" component={Messages} /><Stack.Screen name="Conversation" component={Conversation} />

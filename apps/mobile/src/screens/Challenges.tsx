@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Ellipsis, Lightbulb, Pencil, Plus, Share2, Star, Trash2, Trophy } from 'lucide-react-native';
 import type { ChallengeCard, ChallengeDetail, WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
+import { credit } from '@kala/business-logic';
 import { api, closes, plural, timing, useAct, useGate, useScreenQuery, useSession, useShare } from '../lib/app';
 import { useNav, type Props } from '../lib/nav';
 import { C } from '../theme';
@@ -67,7 +68,7 @@ function Detail({ c }: { c: ChallengeDetail }) {
       {c.voting && c.works.length > 0 && <View style={{ borderRadius: 14, backgroundColor: C.soft, padding: 16, gap: 4, marginBottom: 28 }}>
         <T size={18} w={600}>{c.canEnter ? c.myVote ? 'You’ve voted' : 'Vote for your favourite' : 'Members are voting'}</T>
         <T>{c.canEnter ? 'You have one vote, and it can move until voting closes' : 'Join the theatre to vote. Voting closes'} {closes(c)}. {c.voterCount ? `${plural(c.voterCount, 'person has', 'people have')} voted. ` : ''}The result stays secret until then.</T></View>}
-      {c.example && running && <View style={{ marginBottom: 32 }}><WorkLink work={c.example} over="For example" under={`by ${c.example.owner.displayName}`} /></View>}
+      {c.example && running && <View style={{ marginBottom: 32 }}><WorkLink work={c.example} over="For example" under={`by ${credit(c.example)}`} /></View>}
       <Section title={c.state === 'ended' && !c.voting ? 'Winners' : `Picked by ${c.theatre?.name ?? 'KALA'}`} show={chosen.length}><Wall works={chosen} below={below} /></Section>
       <Section title={chosen.length ? 'Everyone else’s answers' : plural(c.entryCount, 'answer so far', 'answers so far')} show={rest.length}><Wall works={rest} below={below} /></Section>
       {about && <Menu title={about.title} onClose={() => setAbout(null)} items={[

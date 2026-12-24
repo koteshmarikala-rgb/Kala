@@ -5,18 +5,22 @@ import { useQuery } from '@tanstack/react-query';
 import { CONNECTION_REASONS, DISCIPLINES, REPORT_REASONS, THEATRE_KINDS, type Challenge, type Collection, type ConnectionReason, type Discipline, type Profile, type ReportReason, type ReportTarget, type Theatre, type TheatreKind, type WorkCard } from '@kala/types';
 import type { ChallengeFields, TheatreFields, WorkFields } from '@kala/schemas';
 import { track } from '@kala/analytics';
-import { api, flip, plural, TIMES, useAct } from '../lib/app';
+import { api, flip, plural, TIMES, useAct, useSession } from '../lib/app';
 import { C } from '../theme';
 import { T } from './text';
 import { Button, Check, Chip, Chips, Field, IconButton, Input, Notice, Picture, Radio, Select, Sheet } from './ui';
 
-export function CollectionForm({ initial, submit, onSubmit }: { initial?: Collection; submit: string; onSubmit: (f: { title: string; description: string; isPublic: boolean }) => Promise<unknown> }) {
+/** A new one can belong to a theatre, whose members then curate it together. `theatreId` starts it there. */
+export function CollectionForm({ initial, theatreId = '', submit, onSubmit }: { initial?: Collection; theatreId?: string; submit: string; onSubmit: (f: { title: string; description: string; isPublic: boolean; theatreId: string | null }) => Promise<unknown> }) {
+  const { data: me } = useSession(), { data: all } = useQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres(), enabled: !initial });
+  const [where, setWhere] = useState(theatreId), mine = all?.filter((t) => t.role) ?? [], theatre = mine.find((t) => t.id === where), shared = initial ? !!initial.theatreId : !!where;
   const [f, setF] = useState({ title: initial?.title ?? '', description: initial?.description ?? '', isPublic: initial?.isPublic ?? true }), [busy, setBusy] = useState(false);
   return <>
     <Field label="Name"><Input accessibilityLabel="Name" autoFocus maxLength={80} placeholder="Things that sound like rain" value={f.title} onChangeText={(title) => setF({ ...f, title })} /></Field>
     <Field label="What ties it together (optional)"><Input accessibilityLabel="What ties it together" rows={2} maxLength={500} value={f.description} onChangeText={(description) => setF({ ...f, description })} /></Field>
-    <Check on={f.isPublic} onChange={(isPublic) => setF({ ...f, isPublic })}>Public. Anyone with the link can see it, and it helps KALA introduce you.</Check>
-    <Button wide busy={busy} label={submit} onPress={async () => { setBusy(true); await onSubmit(f); setBusy(false); }} />
+    {!initial && mine.length > 0 && <Field label="Who puts it together?"><Select label="Who puts it together?" value={where} options={[['', 'Only me'], ...mine.map((t) => [t.id, `Everyone in ${t.name}`] as const)]} onChange={setWhere} /></Field>}
+    {shared ? theatre && <T color={C.deep}>Every member can add works. {theatre.visibility === 'members' ? 'Only members can see it.' : 'Anyone can see it.'}</T> : <Check on={f.isPublic} onChange={(isPublic) => setF({ ...f, isPublic })}>Public. Anyone with the link can see it, and it helps KALA introduce you.</Check>}
+    <Button wide busy={busy} label={submit} onPress={async () => { setBusy(true); await onSubmit({ ...f, theatreId: where || null }); setBusy(false); }} />
   </>;
 }
 
@@ -34,7 +38,7 @@ export function CollectSheet({ work, onClose }: { work: WorkCard; onClose: () =>
         <View>{data?.map((c) => (
           <Pressable key={c.id} accessibilityRole="checkbox" accessibilityState={{ checked: !!c.containsWork }} accessibilityLabel={c.title} onPress={() => { if (!c.containsWork) track('collection_add', {}); act(() => api.setInCollection(c.id, work.id, !c.containsWork), c.containsWork ? `Removed from ${c.title}.` : `Added to ${c.title}.`); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
             {c.covers[0] ? <Picture uri={c.covers[0]} style={{ width: 54, height: 54, borderRadius: 6 }} /> : <View style={{ width: 54, height: 54, borderRadius: 6, backgroundColor: C.soft }} />}
-            <View style={{ flex: 1 }}><T w={600} numberOfLines={1}>{c.title}</T><T color={C.muted}>{plural(c.count, 'work')}{!c.isPublic && ', private'}</T></View>
+            <View style={{ flex: 1 }}><T w={600} numberOfLines={1}>{c.title}</T><T color={C.muted} numberOfLines={1}>{c.theatre ? `With ${c.theatre.name}` : <>{plural(c.count, 'work')}{!c.isPublic && ', private'}</>}</T></View>
             <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.containsWork ? C.main : C.edge, backgroundColor: c.containsWork ? C.main : C.surface }}>{c.containsWork ? <Tick size={18} color={C.night} /> : <Plus size={18} color={C.ink} />}</View>
           </Pressable>))}</View>
         <Button look="soft" wide icon={Plus} label="New collection" onPress={() => setCreating(true)} /><Button wide label="Done" onPress={onClose} />
@@ -81,9 +85,9 @@ export function ReportSheet({ type, id, what, hint, onClose }: { type: ReportTar
   );
 }
 
-const midnight = (d: Date, days = 0) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + days); return x; };
-const endOf = (d: Date) => { const x = new Date(d); x.setHours(23, 59, 59, 0); return x; };
-function Day({ label, value, onChange }: { label: string; value: Date; onChange: (d: Date) => void }) {
+export const midnight = (d: Date, days = 0) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + days); return x; };
+export const endOf = (d: Date) => { const x = new Date(d); x.setHours(23, 59, 59, 0); return x; };
+export function Day({ label, value, onChange }: { label: string; value: Date; onChange: (d: Date) => void }) {
   return (
     <Field label={label}>
       <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.edge, borderRadius: 10 }}>
