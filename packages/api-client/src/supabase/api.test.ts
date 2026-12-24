@@ -631,6 +631,28 @@ describe.skipIf(!url)('Supabase', () => {
     expect(await ana.api.work(w)).toMatchObject({ meaning: null, hasMeaning: false, wantsFeedback: false });
   });
 
+  it('opens the meaning after a feeling alone, and tells only the artist who felt it', async () => {
+    const w = await share(ana, 'One tap');
+    await ana.api.updateWork(w, { title: 'One tap', description: '', discipline: 'Photography', tags: [], noAiTraining: true, meaning: 'Waiting', wantsFeedback: false });
+    await ben.api.setLiked(w, true);
+    expect(await ben.api.work(w)).toMatchObject({ answered: false, meaning: null });
+    await ben.api.setFeeling(w, 'calm'); await cy.api.setFeeling(w, 'moved'); await cy.api.shareView(w, 'A door');
+    const seen = await ben.api.work(w);
+    expect(seen).toMatchObject({ answered: true, meaning: 'Waiting', myView: null, felt: [], feeling: 'calm' });
+    expect(seen.views).toMatchObject([{ body: 'A door', feeling: null }]);
+    expect(seen.feelings).toHaveLength(2);
+    const mine = await ana.api.work(w);
+    expect(mine.felt).toMatchObject([{ person: { id: ben.id }, feeling: 'calm' }]);
+    expect(mine.views).toMatchObject([{ author: { id: cy.id }, feeling: 'moved' }]);
+    expect(await visitor.work(w)).toMatchObject({ meaning: null, felt: [], views: [] });
+    // Nobody can go round the page and read who felt what.
+    expect((await cy.db.from('likes').select('user_id, feeling').eq('work_id', w)).error).toBeTruthy();
+    expect((await visitorDb.from('likes').select('feeling')).error).toBeTruthy();
+    expect((await cy.db.from('likes').select('user_id').eq('work_id', w)).data).toHaveLength(2);
+    await ben.api.setFeeling(w, null);
+    expect((await ben.api.work(w)).meaning).toBeNull();
+  });
+
   it('counts a feeling as one like, and suggests people with a hello', async () => {
     const w = await share(ana, 'Felt');
     await ben.api.setFeeling(w, 'calm'); await ben.api.setFeeling(w, 'moved'); await cy.api.setLiked(w, true);

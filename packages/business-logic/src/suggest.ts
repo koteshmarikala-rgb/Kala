@@ -19,7 +19,8 @@ export function helloTo(me: Profile, them: ArtistCard): string {
 }
 
 /** For someone who has just told the artist what they saw. */
-export function helloAfter(me: Profile, them: Profile, title: string, saw: string): string {
+export function helloAfter(me: Profile, them: Profile, title: string, saw = ''): string {
+  if (!saw) return `Hi ${firstName(them)}, I’m ${me.displayName}. “${title}” stayed with me. I’d like to hear more about how you made it.`.slice(0, NOTE);
   const start = `Hi ${firstName(them)}, I’m ${me.displayName}. In “${title}” I saw this: `, end = ' I’d like to hear more about how you made it.';
   const room = NOTE - start.length - end.length;
   return `${start}${saw.length > room ? `${saw.slice(0, room - 1).trimEnd()}…` : saw}${end}`.slice(0, NOTE);

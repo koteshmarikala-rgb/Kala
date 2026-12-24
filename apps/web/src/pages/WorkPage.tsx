@@ -2,13 +2,13 @@ import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Brush, Flag, Image, UsersRound, Layers, Lock, Pencil, Share2, Trash2 } from 'lucide-react';
-import type { CommentView, WorkDetail } from '@kala/types';
+import type { CommentView, Feeling, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useGate, useSession, useShare } from '../lib/api';
 import { Media } from '../components/Media';
 import { MakersDialog } from '../components/together';
 import { CollectionTile, Cover, LikeButton, Picked, PinButton, VoteButton, Wall } from '../components/cards';
-import { Feelings, Perception, Starters } from '../components/Perception';
+import { Felt, Perception, Starters } from '../components/Perception';
 import { Suggestions } from '../components/Suggestions';
 import { ShareCard } from '../components/ShareCard';
 import { CollectSheet, ReportDialog } from '../components/dialogs';
@@ -59,7 +59,6 @@ function Detail({ w }: { w: WorkDetail }) {
           {(w.challenge || w.picked || w.theatre || w.membersOnly) && <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">{w.picked && <Picked work={w} />}{(w.theatre || w.membersOnly) && <span className="inline-flex items-center gap-1.5">{w.membersOnly && <Lock size={15} />}{w.theatre ? <span>{w.membersOnly ? 'Only for members of ' : 'On stage at '}<Link to={`/theatres/${w.theatre.id}`} className="font-medium text-green underline underline-offset-4">{w.theatre.name}</Link></span> : 'Its theatre has closed, so only you can see this'}</span>}{w.challenge && <span>Made for <Link to={`/challenges/${w.challenge.id}`} className="font-medium text-green underline underline-offset-4">{w.challenge.title}</Link></span>}</p>}
           {challenge?.voting && challenge.canEnter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-green-soft p-4"><p className="text-green-deep">{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</p><VoteButton c={challenge} work={w} /></div>}
           {w.showcases.length > 0 && <p className="mb-5">Shown in {w.showcases.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link to={`/showcases/${s.id}`} className="font-medium text-green underline underline-offset-4">{s.title}</Link></span>)}</p>}
-          <Feelings w={w} />
           {!w.hidden && <Perception w={w} one={(c) => <One key={c.id} c={c} w={w} />} onAddMeaning={() => setOpen('edit')} />}
           {w.description && <p className="text-lg break-words whitespace-pre-line">{w.description}</p>}
           <p className="mt-4 text-muted">{w.discipline}, shared {ago(w.createdAt)}{w.noAiTraining && '. No AI training.'}</p>
@@ -127,18 +126,26 @@ function Comments({ w }: { w: WorkDetail }) {
   );
 }
 
-function One({ c, w }: { c: CommentView; w: WorkDetail }) {
+/** What an artist can say back with one tap. */
+const REPLIES = ['Thank you', 'You saw it', 'Tell me more'];
+
+function One({ c, w }: { c: CommentView & { feeling?: Feeling | null }; w: WorkDetail }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate();
   const [open, setOpen] = useState<'reply' | 'report' | null>(null);
+  // Only what people saw carries a feeling, and the artist answers each of those once.
+  const quick = c.feeling !== undefined && (w.ownerId === me?.id || w.isMaker) && !c.replies.some((r) => r.authorId === me?.id);
+  const say = async (words: string) => { if (await act(async () => { await api.addComment(w.id, words, c.id); return true; }, `${c.author.displayName} is told.`)) track('comment', { is_reply: true }); };
   const link = 'min-h-11 pr-4 text-[15px] text-muted hover:text-ink';
   return (
     <div className="mt-4 flex gap-3">
       <Avatar person={c.author} size={36} />
       <div className="min-w-0 flex-1">
         <p><Link to={`/u/${c.author.username}`} className="font-semibold">{c.author.displayName}</Link> <span className="text-[15px] text-muted">{ago(c.createdAt)}</span></p>
+        {c.feeling && <p className="mt-1"><Felt feeling={c.feeling} /></p>}
         <p className="break-words whitespace-pre-line">{c.body}</p>
+        {quick && <div className="mt-2 flex flex-wrap gap-2">{REPLIES.map((r) => <Button key={r} look="soft" className="!px-4" onClick={() => say(r)}>{r}</Button>)}</div>}
         <div>
-          {!c.parentId && <button type="button" className={link} onClick={() => gate(() => setOpen('reply'))}>Reply</button>}
+          {!c.parentId && <button type="button" className={link} onClick={() => gate(() => setOpen('reply'))}>{quick ? 'Write back' : 'Reply'}</button>}
           {(c.authorId === me?.id || w.ownerId === me?.id) && <button type="button" className={link} onClick={() => act(() => api.deleteComment(c.id), 'Comment deleted.')}>Delete</button>}
           {c.authorId !== me?.id && <button type="button" className={link} onClick={() => gate(() => setOpen('report'))}>Report</button>}
         </div>

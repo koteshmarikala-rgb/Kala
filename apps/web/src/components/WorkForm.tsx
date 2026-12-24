@@ -24,7 +24,7 @@ export function WorkInputs({ draft, set, only }: Inputs & { only?: Discipline[] 
     <>
       <Field label="Title">{(id) => <input id={id} className="field" maxLength={120} value={draft.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
       <Field label="Art form">{(id) => <select id={id} className="field" value={draft.discipline} onChange={(e) => set({ discipline: e.target.value as Discipline })}><option value="" disabled>Choose one</option>{(only ?? DISCIPLINES).map((d) => <option key={d}>{d}</option>)}</select>}</Field>
-      <Field label="What it means to you (optional)" hint="People read this after they’ve said what they saw, so nobody’s view is spoiled.">{(id) => <textarea id={id} className="field" rows={3} maxLength={1000} value={draft.meaning} onChange={(e) => set({ meaning: e.target.value })} />}</Field>
+      <Field label="What it means to you (optional)" hint="People read this after they’ve said how it feels, so nobody’s view is spoiled.">{(id) => <textarea id={id} className="field" rows={3} maxLength={1000} value={draft.meaning} onChange={(e) => set({ meaning: e.target.value })} />}</Field>
       <Check checked={draft.wantsFeedback} onChange={(wantsFeedback) => set({ wantsFeedback })}>I’d like feedback: what works, and what to try</Check>
       <details open={open} className="group rounded-2xl border border-line px-4">
         <summary className="flex min-h-12 cursor-pointer items-center font-medium">Story, tags and AI training</summary>

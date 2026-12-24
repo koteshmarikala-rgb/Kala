@@ -148,7 +148,7 @@ export interface WorkCard extends Work {
   feeling: Feeling | null;
   /** The artist wrote what it means to them. */
   hasMeaning: boolean;
-  /** The caller has said what they saw in it. */
+  /** The caller has chosen a feeling or said what they saw. That opens the artist's meaning. */
   answered: boolean;
   collected: boolean;
   reason?: string;
@@ -182,8 +182,10 @@ export interface WorkDetail extends WorkCard {
   meaning: string | null;
   /** What the caller saw. It's a comment that answers one question, so it's deleted and reported as one. */
   myView: CommentView | null;
-  /** What others saw. Empty until the caller has answered; the artist always sees them. */
-  views: CommentView[];
+  /** What others saw. Empty until the caller has answered; the artist always sees them. `feeling` is there for the artist only. */
+  views: (CommentView & { feeling: Feeling | null })[];
+  /** People who chose a feeling and wrote nothing, newest first. Empty for everyone but the artist and those who made it with them. */
+  felt: { person: Profile; feeling: Feeling; at: string }[];
   viewCount: number;
   comments: CommentView[];
   /** Leaves out views and the replies to them. */

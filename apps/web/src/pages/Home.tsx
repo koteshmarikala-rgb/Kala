@@ -9,7 +9,7 @@ import { ArtsNews, Happened, PostUpdate, Updates } from '../components/news';
 import { sentence } from './Activity';
 import { Tile } from '../components/Logo';
 import { ShowcaseTile } from '../components/together';
-import { Feelings, Perception } from '../components/Perception';
+import { Perception } from '../components/Perception';
 import { Suggestions } from '../components/Suggestions';
 import { Avatar, Button, ButtonLink, Chip, Load, Page } from '../components/ui';
 
@@ -85,7 +85,7 @@ function LookFirst({ h }: { h: HomeSections }) {
       <div className="grid items-start gap-6 lg:grid-cols-[1.2fr_1fr] lg:gap-10">
         <div className="min-w-0"><Link to={`/w/${w.id}`} aria-label={`${w.title} by ${w.owner.displayName}`} className="hang block max-h-[30rem] overflow-hidden rounded-[4px] [&>*]:max-h-[30rem] [&>*]:object-cover"><Cover work={w} /></Link>
           <p className="mt-3 text-xl leading-snug font-semibold break-words"><Link to={`/w/${w.id}`}>{w.title}</Link></p><p className="text-muted"><Link to={`/u/${w.owner.username}`} className="hover:text-ink">{w.owner.displayName}</Link>, {w.discipline.toLowerCase()}</p></div>
-        <div className="min-w-0" key={w.id}><Feelings w={w} /><Perception w={w} from="home" /></div>
+        <div className="min-w-0" key={w.id}><Perception w={w} from="home" /></div>
       </div>
     </section>
   );
