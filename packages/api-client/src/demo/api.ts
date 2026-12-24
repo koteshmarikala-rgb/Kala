@@ -135,7 +135,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     return {
       ...rest, body: w.body.slice(0, 400), theatre: theatreRef(w.theatreId), challenge: challenge ? { id: challenge.id, title: challenge.title } : null,
       interprets: original ? { id: original.id, title: original.title, by: person(original.ownerId)!.displayName } : null, owner: toProfile(person(w.ownerId)!), makers, thumbUrl: url(thumb), likeCount: likes.length,
-      wantsFeedback: !!w.wantsFeedback, hasMeaning: !!meaning, answered: d.comments.some((c) => c.isView && c.workId === w.id && c.authorId === d.me),
+      wantsFeedback: !!w.wantsFeedback, hasMeaning: !!meaning, answered: answered(w.id),
       liked: likes.some((l) => l.a === d.me), feeling: likes.find((l) => l.a === d.me)?.feeling ?? null, collected: d.items.some((i) => i.workId === w.id && (mine.has(i.collectionId) || (!!d.me && i.by === d.me))), reason,
     };
   };
@@ -195,6 +195,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       covers: entries.map((w) => url(w.thumb)).filter((u): u is string => !!u).slice(0, 3),
     };
   };
+  const answered = (workId: string) => d.comments.some((c) => c.isView && c.workId === workId && c.authorId === d.me) || d.likes.some((l) => l.a === d.me && l.b === workId && !!l.feeling);
   const makes = (workId: string, who = d.me) => d.makers.some((m) => m.a === who && m.b === workId && m.accepted);
   type Show = Data['showcases'][number];
   const showVisible = (s: Show) => canWatch(s.theatreId) && (age(s.opensAt) >= 0 || directs(s.theatreId));
@@ -529,14 +530,15 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const visible = d.comments.filter((c) => c.workId === id && canSee(c.authorId)).sort(by((c) => -Date.parse(c.createdAt)));
       const view = ({ isView: _v, ...c }: (typeof visible)[number]): CommentView => ({ ...c, author: toProfile(person(c.authorId)!), replies: visible.filter((r) => r.parentId === c.id).map(view) });
       const comments = visible.filter((c) => !c.parentId && !c.isView).map(view), views = visible.filter((c) => c.isView).reverse();
-      const mine = views.find((c) => c.authorId === d.me), isMaker = makes(id), open = !!mine || isMaker || w.ownerId === d.me; // Everyone looks with their own eyes first.
-      const felt = d.likes.filter((l) => l.b === id && l.feeling && canSee(l.a)).map((l) => l.feeling!);
+      const mine = views.find((c) => c.authorId === d.me), isMaker = makes(id), ours = isMaker || w.ownerId === d.me, open = ours || answered(id); // Everyone looks with their own eyes first.
+      const taps = d.likes.filter((l) => l.b === id && l.feeling && canSee(l.a)), felt = taps.map((l) => l.feeling!), feelingOf = (who: string) => (ours && taps.find((l) => l.a === who)?.feeling) || null;
       return {
         ...toWork(w), body: w.body, mediaUrl: url(w.media), comments, isMaker, askedToMake: d.makers.some((m) => m.a === d.me && m.b === id && !m.accepted),
         asked: w.ownerId === d.me ? d.makers.filter((m) => m.b === id && !m.accepted && canSee(m.a)).map((m) => toProfile(person(m.a)!)) : [],
         showcases: d.showcases.filter((s) => showVisible(s) && s.rooms.some((r) => r.workId === id)).map((s) => ({ id: s.id, title: s.title })),
         feelings: [...new Set(felt)].map((feeling) => ({ feeling, count: felt.filter((f) => f === feeling).length })).sort((a, b) => b.count - a.count || a.feeling.localeCompare(b.feeling)),
-        meaning: (open && w.meaning) || null, myView: mine ? view(mine) : null, views: open ? views.filter((c) => c !== mine).map(view) : [], viewCount: views.length,
+        meaning: (open && w.meaning) || null, myView: mine ? view(mine) : null, views: open ? views.filter((c) => c !== mine).map((c) => ({ ...view(c), feeling: feelingOf(c.authorId) })) : [],
+        felt: ours ? taps.filter((l) => l.a !== d.me && !views.some((c) => c.authorId === l.a)).sort(by((l) => l.at)).map((l) => ({ person: toProfile(person(l.a)!), feeling: l.feeling!, at: l.at })) : [], viewCount: views.length,
         original: works().filter((x) => x.id === w.interpretsId).map((x) => toWork(x))[0] ?? null,
         interpretations: works().filter((x) => x.interpretsId === id).sort(by((x) => x.createdAt)).map((x) => toWork(x)), commentCount: comments.reduce((n, c) => n + 1 + c.replies.length, 0),
         inCollections: openCollections().filter((c) => d.items.some((i) => i.collectionId === c.id && i.workId === id)).map((c) => toCollection(c)).slice(0, 4),

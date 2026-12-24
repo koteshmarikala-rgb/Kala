@@ -283,6 +283,25 @@ it('counts a feeling as one like, and tells the artist once', async () => {
   expect(await api.work('monsoon')).toMatchObject({ likeCount: before, liked: false, feeling: null });
 });
 
+it('opens the meaning after a feeling alone, and tells only the artist who felt it', async () => {
+  await as('meher');
+  await api.setLiked('monsoon', true);
+  expect((await api.work('monsoon')).answered).toBe(false); // A plain like isn't an answer.
+  await api.setFeeling('monsoon', 'calm');
+  const w = await api.work('monsoon');
+  expect(w).toMatchObject({ answered: true, myView: null, felt: [] });
+  expect(w.meaning).toBeTruthy();
+  expect(w.views.every((v) => v.feeling === null)).toBe(true);
+  await as('ananya');
+  expect((await api.work('monsoon')).felt.find((f) => f.person.id === 'meher')).toMatchObject({ feeling: 'calm' });
+  await as('meher');
+  await api.shareView('monsoon', 'Home');
+  await as('ananya');
+  const mine = await api.work('monsoon');
+  expect(mine.felt.some((f) => f.person.id === 'meher')).toBe(false);
+  expect(mine.views.find((v) => v.authorId === 'meher')).toMatchObject({ feeling: 'calm', body: 'Home' });
+});
+
 it('suggests three people or places that fit, with a hello that can be sent', async () => {
   await as('ananya');
   const three = await api.suggestions();
