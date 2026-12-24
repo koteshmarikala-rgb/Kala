@@ -3,7 +3,10 @@
 set -u
 apk=$1 out=$2 id=com.koteshmarikala.kala
 mkdir -p "$out"
+# People install a new version over the one they have, so do the same here. It fails if Android would ask them to uninstall first.
+if curl -sfL -o /tmp/before.apk https://github.com/koteshmarikala-rgb/kala/releases/download/app-test/kala.apk && adb install /tmp/before.apk; then echo "The version before this one is on the phone."; else echo "There's no version before this one to try."; fi
 adb install -r "$apk" || exit 1
+adb shell dumpsys package $id | grep -m1 versionCode
 adb logcat -c
 shot() { adb exec-out screencap -p > "$out/android-$1.png"; }
 # Taps the middle of whatever carries these words.

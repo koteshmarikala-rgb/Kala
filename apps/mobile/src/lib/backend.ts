@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { createClient } from '@supabase/supabase-js';
 import type { KalaApi } from '@kala/api-client/contract';
@@ -53,6 +53,13 @@ export async function finishSignIn(url: string): Promise<string | null> {
   used = code;
   const { error } = await client.auth.exchangeCodeForSession(code);
   return error ? 'That link didn’t work here. Ask for a new one in this app, and open it on this phone.' : null;
+}
+/** The test version from GitHub, which can't update itself. A build for the app stores has no number, so it never asks. */
+const BUILD = Number(process.env.EXPO_PUBLIC_BUILD) || 0, FILES = 'https://github.com/koteshmarikala-rgb/kala/releases/download/app-test';
+/** Where to get a newer test version, or null when this is the newest. */
+export async function newerVersion(): Promise<string | null> {
+  if (!BUILD || Platform.OS !== 'android') return null;
+  try { const r = await fetch(`${FILES}/version.txt`); return r.ok && Number((await r.text()).trim()) > BUILD ? `${FILES}/kala.apk` : null; } catch { return null; }
 }
 /** Only the preview has sample people to draw. */
 export const sampleFace = (_username: string): string | null => null;

@@ -38,7 +38,7 @@ const newest = (p: PlaceCard) => p.latest[0], words = (p: PlaceCard) => (p.count
 /** Places on a drawn ground. Tapping one lights it up, and the card opens it. */
 function PlaceMap({ places, on, setOn, onAdd }: { places?: PlaceCard[]; /** The one that's lit. */ on: string; setOn: (id: string) => void; onAdd: () => void }) {
   const art = useArt(), { width } = useWindowDimensions(), [room, setRoom] = useState(0), nav = useNav(), inset = useSafeAreaInsets();
-  const foot = Math.max(16, inset.bottom + 6) + 82, below = foot + 158, ps = settle(places ?? []), tall = Math.max(room, 84 + below + Math.ceil(ps.length / 2.5) * 118), dots = ps.map((p) => onMap(p, width, tall, below));
+  const foot = Math.max(16, inset.bottom + 6) + 82, below = foot + 158, ps = settle(places ?? []), tall = Math.max(room, 84 + below + Math.ceil(ps.length / 2) * 116), dots = ps.map((p) => onMap(p, width, tall, below));
   // The liveliest place is lit first.
   const at = ps.find((p) => p.id === on) ?? [...ps].sort((a, b) => (newest(b)?.createdAt ?? '').localeCompare(newest(a)?.createdAt ?? ''))[0], w = at && newest(at), still = at?.latest.find((x) => x.thumbUrl)?.thumbUrl;
   return (

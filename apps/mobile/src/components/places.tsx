@@ -12,11 +12,11 @@ import { Button, Chip, Chips, Field, Input, Picture, Sheet } from './ui';
 export const usePlaces = (theatreId: string | undefined, art: Discipline | null = null) => { const { data: me } = useSession(); return useScreenQuery({ queryKey: ['places', theatreId, art, me?.id], queryFn: () => api.places(theatreId!, art ? { discipline: art } : {}), enabled: !!theatreId, placeholderData: (old, q) => (q?.queryKey[1] === theatreId ? old : undefined) }); };
 
 export type Spot = { x: number; y: number };
-/** Spots spread over the map like bricks, for places nobody has positioned. */
-const SPOTS: Spot[] = Array.from({ length: 12 }, (_, row) => (row % 2 ? [0.32, 0.68] : [0.17, 0.5, 0.83]).map((x) => ({ x, y: (row + 0.5) / 12 }))).flat();
+/** Spots spread over the map like bricks, two across so that names don't touch, for places nobody has positioned. */
+const SPOTS: Spot[] = Array.from({ length: 16 }, (_, row) => (row % 2 ? [0.4, 0.95] : [0.05, 0.6]).map((x) => ({ x, y: (row + 0.5) / 16 }))).flat();
 /** The emptiest spot on the map. Up and down count for more, because a map is taller than it's wide. */
 export function freeSpot(taken: Spot[]): Spot {
-  const room = (s: Spot) => Math.min(...taken.map((t) => Math.hypot(s.x - t.x, (s.y - t.y) * 1.3)));
+  const room = (s: Spot) => Math.min(...taken.map((t) => Math.hypot(s.x - t.x, (s.y - t.y) * 1.8)));
   return taken.length ? SPOTS.reduce((best, s) => (room(s) > room(best) + 1e-6 ? s : best)) : { x: 0.5, y: 0.45 };
 }
 /** Where each place is drawn. Those without a position fill the gaps, always in the same order. */

@@ -15,6 +15,7 @@ permissions:
 env:
   EXPO_NO_TELEMETRY: 1
   CI: 1
+  EXPO_PUBLIC_BUILD: ${{ github.run_number }}
 
 jobs:
   android:
@@ -57,6 +58,8 @@ jobs:
         run: |
           gh release view app-test >/dev/null 2>&1 || gh release create app-test --prerelease --target "$GITHUB_SHA" --title "KALA for Android, test version" --notes "For trying KALA on an Android phone before it is in the Play Store."
           if [ "${{ job.status }}" = success ]; then gh release upload app-test kala.apk --clobber; fi
+          # The app shows a notice when this number is higher than its own. Only versions from main count.
+          if [ "${{ job.status }}" = success ] && [ "$GITHUB_REF" = refs/heads/main ]; then echo "$GITHUB_RUN_NUMBER" > version.txt; gh release upload app-test version.txt --clobber; fi
           ls shots/* >/dev/null 2>&1 && gh release upload app-test shots/* --clobber || true
 
   ios:

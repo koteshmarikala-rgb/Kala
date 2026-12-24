@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { Linking, Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Check, ChevronDown, ChevronRight, Info, Layers, MessageCircle, Play, Search, Sparkles, Trophy, Users, X } from 'lucide-react-native';
+import { Bell, Check, ChevronDown, ChevronRight, Download, Info, Layers, MessageCircle, Play, Search, Sparkles, Trophy, Users, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ChallengeCard, HomeSections, NotificationView, WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, onStage, plural, useAct, useScreenQuery, useSession } from '../lib/app';
+import { newerVersion } from '../lib/backend';
 import { firstStepsHidden, hideFirstSteps } from '../lib/draft';
 import { useNav } from '../lib/nav';
 import { C } from '../theme';
@@ -68,6 +69,7 @@ function Canvases({ works: everything, challenge, h, theatre, fresh }: { fresh?:
   if (challenge && (!art || !challenge.disciplines.length || challenge.disciplines.includes(art))) first.splice(Math.min(8, first.length), 0, { id: `c-${challenge.id}`, kind: 'challenge', challenge });
   return (
     <View style={{ paddingBottom: inset.bottom + 110 }}>
+      <Newer />
       <Latest />
       {(art || new Set(everything.map((w) => w.discipline)).size > 1) && <Arts has={everything.map((w) => w.discipline)} style={{ marginLeft: 16, marginBottom: 12 }} />}
       {art && !works.length && <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T size={17} color={C.muted}>No {art.toLowerCase()} on this canvas yet.</T><Button look="quiet" label="Show all arts" onPress={() => setArt(null)} /></View>}
@@ -93,6 +95,12 @@ function gather(ns: NotificationView[], me?: string): NotificationView[] {
     if (!same) out.push({ ...n }); else { same.actors = [...new Map([...same.actors, ...n.actors].map((p) => [p.id, p])).values()]; if (same.kind === 'like') Object.assign(same, { kind: 'comment', text: n.text }); }
   }
   return out;
+}
+/** For the test version, which doesn't update by itself. */
+function Newer() {
+  const { data: file } = useQuery({ queryKey: ['newer'], queryFn: newerVersion, staleTime: 3_600_000 });
+  if (!file) return null;
+  return <Pressable accessibilityRole="link" onPress={() => { Linking.openURL(file).catch(() => {}); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, backgroundColor: C.main, padding: 14, marginHorizontal: 12, marginBottom: 12 }}><Download size={24} color={C.night} /><View style={{ flex: 1 }}><T size={17} w={700} color={C.night}>A newer KALA is ready</T><T size={15} color={C.night}>Install it over this one. You stay signed in.</T></View><ChevronRight size={22} color={C.night} /></Pressable>;
 }
 /** What came back since the last visit, first thing on the way in. */
 function Latest() {
