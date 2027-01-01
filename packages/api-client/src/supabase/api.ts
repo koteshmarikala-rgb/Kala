@@ -117,7 +117,10 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     async googleReady() {
       try {
         const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: publishableKey } });
-        return r.ok && !!((await r.json()) as { external?: { google?: boolean } }).external?.google;
+        if (!r.ok || !((await r.json()) as { external?: { google?: boolean } }).external?.google) return false;
+        // Google can be switched on before its details are filled in. Then this answers with an error instead of sending people on to Google.
+        const way = await fetch(`${url}/auth/v1/authorize?provider=google`, { redirect: 'manual' });
+        return way.type === 'opaqueredirect' || way.status < 400;
       } catch { return false; }
     },
     async signInWithGoogle(returnTo) {
