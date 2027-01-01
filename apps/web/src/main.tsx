@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Navigate, Outlet, createBrowserRouter, createMemoryRouter, useLocation } from 'react-router';
+import { Navigate, Outlet, createBrowserRouter, createMemoryRouter, useLocation, useRouteError } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { KalaError } from '@kala/types';
 import { ActProvider, isSingleFile, signInProblem, useSession } from './lib/api';
@@ -25,18 +25,22 @@ import { Settings } from './pages/Settings';
 import { Moderation } from './pages/Moderation';
 import { Numbers } from './pages/Numbers';
 import { Legal } from './pages/Legal';
+import { DecisionsPage, Suspended } from './pages/Standing';
+import { allowCounting, startCounting, reportError } from './lib/usage';
 import './index.css';
 
 function Members() {
   const { data: me, isPending } = useSession(), { pathname } = useLocation();
   if (isPending) return null;
   if (!me) return <Navigate to="/signin" replace state={{ from: pathname }} />;
+  if (me.suspended) return <Suspended />;
   return me.onboarded ? <Outlet /> : <Navigate to="/welcome" replace state={{ from: pathname }} />;
 }
 function Start() {
   const { data: me, isPending } = useSession();
   if (isPending) return null;
   if (!me && signInProblem) return <SignIn />;
+  if (me?.suspended) return <Suspended />;
   return !me ? <Landing /> : me.onboarded ? <Home /> : <Navigate to="/welcome" replace />;
 }
 /** The memory router used by the single-file demo has no scroll restoration of its own. */
@@ -46,10 +50,16 @@ function Root({ children }: { children: ReactNode }) {
   return children;
 }
 const Lost = () => <Page narrow><Empty title="We can’t find that page"><ButtonLink to="/" look="quiet" className="mt-3">Go home</ButtonLink></Empty></Page>;
-const Broken = () => <Page narrow><Empty title="Something went wrong">Reload the page to try again. Your work is saved.</Empty></Page>;
+/** Someone who came for a work or a theatre, signed in and isn't a member yet joins first, then comes back to it. */
+function JoinFirst({ children }: { children: ReactNode }) {
+  const { data: me } = useSession(), { pathname } = useLocation();
+  useEffect(() => { allowCounting(!!me?.countUse); }, [me?.countUse]);
+  return me && !me.onboarded && !/^\/(welcome|signin|legal)/.test(pathname) ? <Navigate to="/welcome" replace state={{ from: pathname }} /> : children;
+}
+const Broken = () => { const e = useRouteError(); useEffect(() => { reportError(e); }, [e]); return <Page narrow><Empty title="Something went wrong">Reload the page to try again. Your work is saved.</Empty></Page>; };
 
 const routes = [{
-  element: <Root><Shell embedded={isSingleFile} /></Root>, errorElement: <Broken />,
+  element: <Root><JoinFirst><Shell embedded={isSingleFile} /></JoinFirst></Root>, errorElement: <Broken />,
   children: [
     { path: '/', element: <Start /> },
     { path: '/signin', element: <SignIn /> },
@@ -77,6 +87,7 @@ const routes = [{
       { path: '/messages/:username', element: <Messages /> },
       { path: '/notifications', element: <Notifications /> },
       { path: '/settings', element: <Settings /> },
+      { path: '/decisions', element: <DecisionsPage /> },
       { path: '/admin', element: <Moderation /> },
       { path: '/admin/numbers', element: <Numbers /> },
     ] },
@@ -87,6 +98,7 @@ const routes = [{
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: (n, e) => !(e instanceof KalaError) && n < 2 } } });
 const router = isSingleFile ? createMemoryRouter(routes) : createBrowserRouter(routes);
 
+startCounting();
 createRoot(document.getElementById('root')!).render(
   <StrictMode><QueryClientProvider client={client}><ActProvider><RouterProvider router={router} /></ActProvider></QueryClientProvider></StrictMode>,
 );

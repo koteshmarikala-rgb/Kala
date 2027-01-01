@@ -1,4 +1,4 @@
-import { KalaError, type FileKind, type ReportReason, type Severity } from '@kala/types';
+import { KalaError, type ComplaintKind, type FileKind, type ReportReason, type Severity } from '@kala/types';
 
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
@@ -39,14 +39,16 @@ export function checkFile(file: { type: string; size: number }, seconds = 0): Fi
   return kind;
 }
 
-/** Severity and target response time per report reason (SOP section 21). */
+/** Severity and target response time per report reason. Intimate images: 2 hours under the IT Rules as amended in February 2026. */
 export const REPORT_RULES: Record<ReportReason, { severity: Severity; targetHours: number }> = {
   child_safety: { severity: 'critical', targetHours: 1 },
-  sexual: { severity: 'critical', targetHours: 24 },
+  sexual: { severity: 'critical', targetHours: 2 },
   harassment: { severity: 'high', targetHours: 24 },
   stolen: { severity: 'high', targetHours: 48 },
   ai_undisclosed: { severity: 'medium', targetHours: 72 },
   spam: { severity: 'medium', targetHours: 72 },
   other: { severity: 'low', targetHours: 168 },
 };
+/** The same rules give court and government orders 3 hours, and other complaints 7 days. */
+export const COMPLAINT_HOURS: Record<ComplaintKind, number> = { intimate: 2, order: 3, copyright: 168, privacy: 168, other: 168 };
 export const SEVERITY_ORDER: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };

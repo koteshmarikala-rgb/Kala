@@ -2,6 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Rea
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 import { browserStore, createDemoApi, createSupabaseApi, type DemoApi, type KalaApi } from '@kala/api-client';
+import { reportError } from './usage';
 import { KalaError, type ChallengeCard, type SharedKind } from '@kala/types';
 import { indiaDay } from '@kala/business-logic';
 import { track } from '@kala/analytics';
@@ -32,6 +33,9 @@ if (!isSingleFile) {
 }
 /** The emailed sign-in link may open in another browser, so it carries how the visitor arrived. */
 export const keepArrival = (path: string) => (arrival && !isSingleFile ? `${path}?from=${arrival}` : path);
+/** How they joined, remembered while they're away at Google or in their inbox. */
+export const joiningWith = (method: 'email' | 'google') => { try { localStorage.setItem('kala-method', method); } catch { /* storage refused */ } };
+export const joinedWith = () => { try { return localStorage.getItem('kala-method') === 'google' ? 'google' : 'email'; } catch { return 'email'; } };
 /** Counting never gets in anyone's way: if it fails, the person carries on. */
 export const recordArrival = () => {
   api.recordArrival(arrival ?? 'direct').catch(() => {});
@@ -76,7 +80,7 @@ export function ActProvider({ children }: { children: ReactNode }) {
       if (done) say(done);
       return r;
     } catch (e) {
-      if (!(e instanceof KalaError)) console.error(e);
+      if (!(e instanceof KalaError)) { console.error(e); reportError(e); }
       say(messageOf(e));
       return undefined;
     }

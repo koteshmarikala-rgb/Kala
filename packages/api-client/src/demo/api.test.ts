@@ -371,3 +371,45 @@ it('puts works at a theatre’s places', async () => {
   await api.deletePlace('oat');
   expect((await api.work('dancer')).place).toBeNull();
 });
+
+it('suspends, hears an appeal, and brings everything back', async () => {
+  await as('kala_team');
+  await api.suspend('ravi', { reason: 'spam', note: 'Too many.', days: 7 });
+  await as('ananya');
+  expect(await code(api.profile('ravi'))).toBe('not_available');
+  await as('ravi');
+  expect((await api.session())!.suspended).toBe(true);
+  expect(await code(api.setLiked('dusk', true))).toBe('not_allowed');
+  await api.appeal((await api.standing()).decisions[0]!.id, 'They were invitations.');
+  await as('kala_team');
+  const a = (await api.desk()).appeals[0]!;
+  expect(await code(api.decideAppeal(a.id, true, 'Yes.'))).toBe('not_allowed');
+  await as('asha');
+  await api.decideAppeal(a.id, true, 'Yes.');
+  await as('ananya');
+  expect((await api.profile('ravi')).username).toBe('ravi');
+});
+
+it('stops someone from posting while they can still look', async () => {
+  await as('kala_team');
+  await api.suspend('ravi', { reason: 'spam', note: 'Too many.', days: 3, scope: 'posting' });
+  await as('ravi');
+  expect((await api.session())!.suspended).toBe(false);
+  expect(await code(api.addComment('dusk', 'Hi'))).toBe('not_allowed');
+  await api.setLiked('dusk', true);
+  await api.setChoice('usage', true, 'Count me.');
+  expect((await api.session())!.countUse).toBe(true);
+});
+
+it('holds work reported for nudity, and keeps removed comments for an appeal', async () => {
+  await as('meher');
+  await api.report('work', 'dusk', { reason: 'sexual', note: '' });
+  expect(await code(api.work('dusk'))).toBe('not_available');
+  await as('kala_team');
+  const r = (await api.reports())[0]!;
+  expect(r).toMatchObject({ held: true, targetId: 'dusk' });
+  await api.resolveReport(r.id, 'dismiss');
+  await as('meher');
+  expect((await api.work('dusk')).id).toBe('dusk');
+  expect(await code(api.decisionLog())).toBe('not_allowed');
+});

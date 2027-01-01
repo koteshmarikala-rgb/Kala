@@ -33,6 +33,11 @@ export interface Events {
 
 type Gtag = (cmd: 'event', name: string, params: object) => void;
 
+let count: ((name: string) => void) | null = null;
+/** Lets an app add up what happens. It's given the event's name and nothing else. */
+export const onTrack = (f: (name: string) => void) => { count = f; };
+
 export function track<K extends keyof Events>(name: K, props: Events[K], platform = 'web') {
+  count?.(name);
   (globalThis as { gtag?: Gtag }).gtag?.('event', name, { ...props, platform });
 }

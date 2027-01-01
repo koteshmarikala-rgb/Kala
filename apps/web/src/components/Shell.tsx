@@ -36,7 +36,8 @@ const TABS = [['/', 'Home', House], ['/discover', 'Discover', Compass], ['/uploa
 export function Shell({ embedded }: { embedded?: boolean }) {
   const { data: me } = useSession();
   const { data: badges } = useQuery({ queryKey: ['badges'], queryFn: () => api.badges(), refetchInterval: me?.onboarded ? 30_000 : false });
-  const writing = useLocation().pathname.startsWith('/messages'); // Messages fill the screen, so there's no footer.
+  const here = useLocation(), { pathname } = here;
+  const writing = pathname.startsWith('/messages'); // Messages fill the screen, so there's no footer.
   const messages = badges?.messages ?? 0, requests = badges?.requests ?? 0;
   const member = !!me?.onboarded;
   useVisits(member ? me.id : undefined);
@@ -63,7 +64,7 @@ export function Shell({ embedded }: { embedded?: boolean }) {
               <NavLink to="/notifications" aria-label={`Notifications, ${badges?.notifications ?? 0} new`} title="Notifications" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><Bell size={22} /><Badge n={badges?.notifications} /></NavLink>
               <Link to={mine} aria-label="Your profile" className="ml-1 shrink-0"><Avatar person={me} size={36} /></Link>
             </>
-          ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <><Link to="/watch" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Watch</Link><Link to="/theatres" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Theatres</Link><ButtonLink to="/signin">Join or sign in</ButtonLink></>}
+          ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <><Link to="/watch" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Watch</Link><Link to="/theatres" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Theatres</Link><ButtonLink to="/signin" state={pathname === '/signin' ? here.state : { from: pathname }}>Join or sign in</ButtonLink></>}
         </div>
       </header>
       <main id="main"><Outlet /></main>

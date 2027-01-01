@@ -2,8 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Play, Plus } from 'lucide-react';
-import type { Happenings, HomeSections } from '@kala/types';
-import { ago, api, plural, useSession } from '../lib/api';
+import { INTERESTS, type Happenings, type HomeSections } from '@kala/types';
+import { ago, api, plural, useAct, useSession } from '../lib/api';
 import { ChallengePanel, ChallengeRows, CollectionTile, Cover, PairTile, VideoTile, Wall } from '../components/cards';
 import { ArtsNews, Happened, PostUpdate, Updates } from '../components/news';
 import { sentence } from './Activity';
@@ -38,6 +38,7 @@ export function Home() {
       <Load q={q}>{(h) => <>
         <FirstSteps h={h} />
         <LookFirst h={h} />
+        <AskInterests />
         <div className="grid items-start gap-x-10 lg:grid-cols-[1.35fr_1fr]">
           <News now={now} admin={!!me?.isAdmin} />
           <ForYou />
@@ -65,6 +66,21 @@ export function Home() {
         <Section title="Collections you may love" show={h.collections.length} more="/discover?tab=collections"><div className="rail grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">{h.collections.map((c, i) => <CollectionTile key={c.id} c={c} position={i} />)}</div></Section>
       </>}</Load>
     </Page>
+  );
+}
+
+/** Joining doesn't ask for interests, so Home does, once there has been something to see. */
+function AskInterests() {
+  const { data: me } = useSession(), { act } = useAct();
+  const [picked, setPicked] = useState<string[]>([]), [later, setLater] = useState(() => { try { return localStorage.getItem('kala-interests-later') === me?.id; } catch { return false; } });
+  if (!me || me.interests.length > 0 || later) return null;
+  return (
+    <section aria-label="What you love" className="mb-14 rounded-2xl bg-surface p-5 sm:p-6">
+      <h2 className="text-2xl font-semibold">What do you keep coming back to?</h2>
+      <p className="mt-1 mb-4 text-muted">Choose a few, and KALA can introduce you to people who love the same things.</p>
+      <div className="flex flex-wrap gap-2">{INTERESTS.map((x) => <Chip key={x} on={picked.includes(x)} onClick={() => setPicked((p) => (p.includes(x) ? p.filter((y) => y !== x) : [...p, x]))}>{x}</Chip>)}</div>
+      <div className="mt-5 flex flex-wrap gap-2"><Button disabled={!picked.length} onClick={() => act(() => api.updateProfile({ interests: picked }), 'Saved. Your suggestions will follow.')}>Save</Button><Button look="bare" onClick={() => { setLater(true); try { localStorage.setItem('kala-interests-later', me.id); } catch { /* storage refused */ } }}>Not now</Button></div>
+    </section>
   );
 }
 

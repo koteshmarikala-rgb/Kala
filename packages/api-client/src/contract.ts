@@ -1,9 +1,9 @@
 import type {
-  Arrival, ArtistCard, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ConnectionView, Conversation, ConversationCard, Feeling, Happenings, HomeSections, LaunchNumbers, NotificationKind,
-  NotificationView, Profile, ProfileDetail, ReportTarget, PlaceCard, PlaceDetail, ReportView, ShowcaseCard, ShowcaseDetail, Suggestion, TheatreCard, TheatreDetail, TheatreRole, Update, VideoCard, Win, WorkCard, WorkDetail,
+  Arrival, ArtistCard, ChoiceKind, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ComplaintStatus, ConnectionView, Conversation, ConversationCard, Desk, Feeling, Happenings, HomeSections, LaunchNumbers, LoggedDecision, MemberState, NotificationKind,
+  NotificationView, Profile, ProfileDetail, ReportTarget, PlaceCard, PlaceDetail, ReportView, ShowcaseCard, ShowcaseDetail, Standing, Suggestion, TheatreCard, TheatreDetail, TheatreRole, Update, UseNumbers, VideoCard, Win, WorkCard, WorkDetail,
 } from '@kala/types';
 import type {
-  ChallengeFields, CollectionFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, PlaceFields, ReportFields, ShowcaseFields, TheatreFields, UpdateFields, WorkFields,
+  ChallengeFields, CollectionFields, ComplaintFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, PlaceFields, ReportFields, ShowcaseFields, SuspensionFields, TheatreFields, UpdateFields, WorkFields,
 } from '@kala/schemas';
 
 /** Send either a file or, for a written piece, `body`. */
@@ -34,6 +34,15 @@ export interface KalaApi {
   session(): Promise<Profile | null>;
   /** The live app emails a link that opens `returnTo`. The demo signs in straight away. */
   signIn(email: string, returnTo: string): Promise<'signed_in' | 'check_email'>;
+  /** Whether Google sign-in is switched on, so that nobody meets a button that fails. */
+  googleReady(): Promise<boolean>;
+  /** Goes to Google, which brings the person back to `returnTo`. The demo signs in straight away. */
+  signInWithGoogle(returnTo: string): Promise<'signed_in' | 'leaving'>;
+  /** Counts what people do, and what went wrong, without saying who. Never fails. */
+  /** Keeps what the caller agreed to, in the words they read. */
+  setChoice(kind: ChoiceKind, agreed: boolean, wording: string): Promise<void>;
+  recordUse(events: Record<string, number>): Promise<void>;
+  recordError(message: string, place: string, version: string): Promise<void>;
   /** Calls back when someone signs in or out, for example in another tab. Returns a way to stop. */
   onSessionChange(changed: () => void): () => void;
   signOut(): Promise<void>;
@@ -183,6 +192,30 @@ export interface KalaApi {
   report(type: ReportTarget, id: string, f: ReportFields): Promise<void>;
   reports(): Promise<ReportView[]>;
   resolveReport(id: string, action: 'dismiss' | 'hide'): Promise<void>;
+
+  /** What KALA decided about the caller. Open to a suspended person. */
+  standing(): Promise<Standing>;
+  /** Asks for another look at a decision. Once for each. */
+  appeal(decisionId: string, words: string): Promise<void>;
+  /** For anyone, with or without an account. Gives a number to follow it by. */
+  fileComplaint(f: ComplaintFields): Promise<number>;
+  complaintStatus(number: number, email: string): Promise<ComplaintStatus>;
+
+  /** The rest is for moderators. */
+  desk(): Promise<Desk>;
+  decideAppeal(id: string, restore: boolean, words: string): Promise<void>;
+  answerComplaint(id: string, words: string): Promise<void>;
+  /** By username, name, or a full email address. */
+  findMembers(q: string): Promise<MemberState[]>;
+  suspend(personId: string, f: SuspensionFields): Promise<void>;
+  /** Says this moderator is on it. */
+  takeReport(id: string): Promise<void>;
+  setHideAtOnce(on: boolean): Promise<void>;
+  approveSuspension(id: string): Promise<void>;
+  liftSuspension(personId: string, words: string): Promise<void>;
+  decisionLog(): Promise<LoggedDecision[]>;
+  useNumbers(): Promise<UseNumbers>;
+
   /** Moderators only. */
   launchNumbers(): Promise<LaunchNumbers>;
   setFounding(personId: string, founding: boolean): Promise<void>;

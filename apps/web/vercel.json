@@ -1,1 +1,4 @@
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+{
+  "buildCommand": "cd ../.. && pnpm exec turbo run typecheck --filter=@kala/web... && pnpm test && pnpm --filter @kala/web build",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}

@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { KalaError, type ErrorCode, type Profile } from '@kala/types';
 import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, suggest, type RawNotification } from '@kala/business-logic';
-import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, appealWords, challengeFields, check, collectionFields, commentBody, complaintFields, connectionRequest, decisionWords, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, suspensionFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { ChallengeFields, TheatreFields } from '@kala/schemas';
 import type { ArtistCard, HomeSections, NotificationView, ReportView, TheatreCard, WorkCard } from '@kala/types';
 import type { KalaApi, Search, WorkSearch } from '../contract';
@@ -27,6 +27,10 @@ export interface SupabaseOptions {
   /** Where the emailed link brings people back to, such as https://kala.example. */
   siteUrl: string;
   client?: SupabaseClient;
+  /** Opens Google's page. The website goes there itself; the apps open the phone's browser. */
+  openUrl?: (url: string) => void | Promise<void>;
+  /** Where the counts of use come from. */
+  platform?: 'web' | 'android' | 'ios';
   /** Phones can't send a Blob straight from the photo library, so the apps read its bytes first. */
   readFile?: (file: Blob) => Promise<ArrayBuffer>;
 }
@@ -106,8 +110,25 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
       if (!data.session) return null;
       const me = await get<Profile | null>('me');
       if (!me) await db.auth.signOut({ scope: 'local' }); // The account was deleted elsewhere.
+      // Google gives a name, so nobody has to type it again.
+      if (me && !me.onboarded && !me.displayName) me.displayName = String(data.session.user.user_metadata['full_name'] ?? data.session.user.user_metadata['name'] ?? '').slice(0, 60);
       return me;
     },
+    async googleReady() {
+      try {
+        const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: publishableKey } });
+        return r.ok && !!((await r.json()) as { external?: { google?: boolean } }).external?.google;
+      } catch { return false; }
+    },
+    async signInWithGoogle(returnTo) {
+      const { data, error } = await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: options.siteUrl + returnTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } } });
+      if (error || !data.url) throw error ?? new Error('Google sign-in gave no address.');
+      if (options.openUrl) await options.openUrl(data.url); else globalThis.location.assign(data.url);
+      return 'leaving';
+    },
+    setChoice: (kind, agreed, wording) => call('set_choice', { kind, agreed, wording }),
+    async recordUse(events) { await db.rpc('record_use', { events, platform: options.platform ?? 'web' }); },
+    async recordError(message, place, version) { await db.rpc('record_error', { message, place, version, platform: options.platform ?? 'web' }); },
     async signIn(email, returnTo) {
       const address = email.trim().toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(address)) throw new KalaError('invalid', 'Enter a full email address.');
@@ -125,7 +146,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     async completeOnboarding(input) {
       const f = check(onboarding, input);
       return get<Profile>('complete_onboarding', {
-        new_username: f.username, new_display_name: f.displayName, new_role: f.role, new_bio: f.bio, new_city: f.city, new_show_city: f.showCity,
+        new_username: f.username, new_display_name: f.displayName, new_role: f.role, new_stage_roles: f.stageRoles ?? [], new_bio: f.bio, new_city: f.city, new_show_city: f.showCity,
         new_disciplines: f.disciplines, new_interests: f.interests, adult: f.adult, accepted_terms: TERMS_VERSION,
       });
     },
@@ -317,6 +338,21 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
         .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.createdAt.localeCompare(b.createdAt));
     },
     resolveReport: (report, action) => call('resolve_report', { report, hide: action === 'hide' }),
+    standing: () => call('my_standing'),
+    appeal: async (decision, words) => call('appeal', { decision, words: check(appealWords, words) }),
+    fileComplaint: async (input) => call<number>('file_complaint', check(complaintFields, input)),
+    complaintStatus: (number, email) => call('complaint_status', { number, email }),
+    desk: () => get('moderation_desk'),
+    decideAppeal: async (appeal, restore, words) => call('decide_appeal', { appeal, restore, words: check(decisionWords, words) }),
+    answerComplaint: async (complaint, words) => call('answer_complaint', { complaint, words: check(decisionWords, words) }),
+    findMembers: (q) => get('find_members', { q }),
+    async suspend(person, input) { const f = check(suspensionFields, input); await call('suspend', { person, why: f.reason, message: f.note, days: f.days, extent: f.scope }); },
+    takeReport: (report) => call('take_report', { report }),
+    setHideAtOnce: (hide) => call('set_hide_at_once', { hide }),
+    approveSuspension: (suspension) => call('approve_suspension', { suspension }),
+    liftSuspension: async (person, words) => call('lift_suspension', { person, message: check(decisionWords, words) }),
+    decisionLog: () => call('decision_log'),
+    useNumbers: () => call('use_numbers'),
     setFeatured: (collection, feature) => call('set_featured', { collection, feature }),
   };
 }

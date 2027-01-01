@@ -1,5 +1,6 @@
+import { USAGE_WORDING } from '@kala/business-logic';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { DISCIPLINES, INTERESTS, NOTIFICATION_KINDS, STAGE_ROLES, type NotificationKind, type Profile, type StageRole } from '@kala/types';
 import { api, useAct, useSession } from '../lib/api';
@@ -35,15 +36,19 @@ function Form({ me }: { me: Profile }) {
         <Field label="City">{(id) => <input id={id} className="field" maxLength={60} value={f.city} onChange={(e) => set({ city: e.target.value })} />}</Field>
         <Check checked={f.showCity} onChange={(showCity) => set({ showCity })}>Show my city on my profile and use it to suggest people nearby</Check>
         <Check checked={f.showTheatres} onChange={(showTheatres) => set({ showTheatres })}>Show my theatres and clubs on my profile. Members-only ones are shown only to their members.</Check>
-        <fieldset><legend className="font-medium">My roles</legend><p className="mb-2 text-[15px] text-muted">Choose one or both. If you run a theatre and show your theatres, Director is added by itself.</p><div className="flex flex-wrap gap-2">{(Object.keys(STAGE_ROLES) as StageRole[]).map((r) => <Chip key={r} on={f.stageRoles.includes(r)} onClick={() => set({ stageRoles: flip(f.stageRoles, r) })}>{STAGE_ROLES[r]}</Chip>)}</div></fieldset>
+        <fieldset><legend className="font-medium">I’m here as</legend><p className="mb-2 text-[15px] text-muted">Choose one or both. If you run a theatre and show your theatres, Director is added by itself.</p><div className="flex flex-wrap gap-2">{(Object.keys(STAGE_ROLES) as StageRole[]).map((r) => <Chip key={r} on={f.stageRoles.includes(r)} onClick={() => set({ stageRoles: flip(f.stageRoles, r) })}>{STAGE_ROLES[r]}</Chip>)}</div></fieldset>
         <fieldset><legend className="mb-2 font-medium">Art forms</legend><div className="flex flex-wrap gap-2">{DISCIPLINES.map((d) => <Chip key={d} on={f.disciplines.includes(d)} onClick={() => set({ disciplines: flip(f.disciplines, d) })}>{d}</Chip>)}</div></fieldset>
-        <fieldset><legend className="mb-2 font-medium">What I love, at least 5</legend><div className="flex flex-wrap gap-2">{INTERESTS.map((d) => <Chip key={d} on={f.interests.includes(d)} onClick={() => set({ interests: flip(f.interests, d) })}>{d}</Chip>)}</div></fieldset>
+        <fieldset><legend className="mb-2 font-medium">What I love</legend><div className="flex flex-wrap gap-2">{INTERESTS.map((d) => <Chip key={d} on={f.interests.includes(d)} onClick={() => set({ interests: flip(f.interests, d) })}>{d}</Chip>)}</div></fieldset>
         <Button type="submit">Save profile</Button>
       </form>
       <H>Tell me about</H>
       {(Object.keys(NOTIFICATION_KINDS) as NotificationKind[]).filter((k) => k !== 'content_hidden').map((k) => <Check key={k} checked={!me.mutedNotifications.includes(k)} onChange={(on) => act(() => api.setNotificationMuted(k, !on))}>{NOTIFICATION_KINDS[k]}</Check>)}
       <H>Blocked people</H>
       {blocked?.length ? <ul className="space-y-2">{blocked.map((p) => <li key={p.id} className="flex items-center gap-3"><Avatar person={p} /><span className="flex-1 font-medium">{p.displayName}</span><Button look="quiet" onClick={() => act(() => api.setBlocked(p.id, false), `${p.displayName} is unblocked.`)}>Unblock</Button></li>)}</ul> : <p className="text-muted">You haven’t blocked anyone.</p>}
+      <H>Decisions</H>
+      <p className="text-muted">When KALA hides something of yours, the reason is here, and you can ask for another look. <Link to="/decisions" className="inline-flex min-h-11 items-center font-medium text-green underline">See decisions about my work</Link></p>
+      <H>Your choices about data</H>
+      <Check checked={!!me.countUse} onChange={(on) => act(() => api.setChoice('usage', on, USAGE_WORDING), on ? 'Saved. Thank you.' : 'Saved. KALA has stopped counting.')}>{USAGE_WORDING}</Check>
       <H>Your data and account</H>
       <div className="flex flex-wrap gap-2">
         <Button look="quiet" onClick={async () => { const t = await act(() => api.exportData()); if (t) setCopy(t); }}>Get a copy of my data</Button>

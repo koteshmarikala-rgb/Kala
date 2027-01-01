@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CONNECTION_REASONS, DISCIPLINES, KalaError, REPORT_REASONS, ROLES, STAGE_ROLES, THEATRE_KINDS, type ReportReason, type Role, type StageRole, type TheatreKind } from '@kala/types';
+import { COMPLAINT_KINDS, CONNECTION_REASONS, DISCIPLINES, KalaError, REPORT_REASONS, ROLES, STAGE_ROLES, THEATRE_KINDS, type ComplaintKind, type ReportReason, type Role, type StageRole, type TheatreKind } from '@kala/types';
 
 export const TERMS_VERSION = '2026-12-draft';
 
@@ -14,19 +14,23 @@ export const profileFields = z.object({
   showCity: z.boolean(),
   link: z.string().trim().max(200).refine((v) => v === '' || /^https?:\/\/\S+\.\S+$/.test(v), 'Links must start with https://'),
   disciplines: z.array(z.enum(DISCIPLINES)).min(1, 'Choose at least one art form.'),
-  interests: z.array(z.string()).min(5, 'Choose at least 5 interests.'),
+  interests: z.array(z.string()).max(60),
 });
+
+const stageRoles = z.array(z.enum(Object.keys(STAGE_ROLES) as [StageRole, ...StageRole[]])).min(1, 'Choose artist, viewer or both.').transform((r) => [...new Set(r)]);
 
 export const onboarding = profileFields.omit({ link: true }).extend({
   username,
-  role: z.enum(Object.keys(ROLES) as [Role, ...Role[]]),
+  /** Artist, viewer or both. The phone app's older versions send `role` instead. */
+  stageRoles: stageRoles.optional(),
+  role: z.enum(Object.keys(ROLES) as [Role, ...Role[]]).optional(),
   adult: z.literal(true, { error: 'KALA is for people aged 18 and over.' }),
   terms: z.literal(true, { error: 'Please accept the Terms and Community Guidelines.' }),
-});
+}).transform((f) => ({ ...f, role: f.role ?? (!f.stageRoles || f.stageRoles.includes('performer') ? 'artist' as const : 'enthusiast' as const) }));
 export type OnboardingInput = z.input<typeof onboarding>;
 
 export const profileUpdate = profileFields.extend({
-  stageRoles: z.array(z.enum(Object.keys(STAGE_ROLES) as [StageRole, ...StageRole[]])).min(1, 'Choose at least one role.').transform((r) => [...new Set(r)]),
+  stageRoles,
   showTheatres: z.boolean(),
 }).partial();
 export type ProfileUpdate = z.input<typeof profileUpdate>;
@@ -133,3 +137,23 @@ export function check<S extends z.ZodType>(schema: S, value: unknown): z.output<
   if (r.success) return r.data;
   throw new KalaError('invalid', r.error.issues[0]?.message ?? 'Please check what you entered.');
 }
+
+const reply = (empty: string) => z.string().trim().min(1, empty).max(2000, 'Keep it under 2,000 characters.');
+export const appealWords = reply('Write why you see it differently.');
+export const decisionWords = reply('Write a line about why. The person reads it.');
+export const suspensionFields = z.object({
+  reason: z.enum(Object.keys(REPORT_REASONS) as [ReportReason, ...ReportReason[]]),
+  note: z.string().trim().min(1, 'Write a line about why. The person reads it.').max(1000, 'Keep it under 1,000 characters.'),
+  /** Null asks for good, which takes a second moderator. */
+  days: z.number().int().min(1).max(365).nullable(),
+  scope: z.enum(['everything', 'posting']).default('everything'),
+}).refine((f) => f.scope === 'everything' || f.days !== null, 'Choose how many days they can’t post.');
+export type SuspensionFields = z.input<typeof suspensionFields>;
+export const complaintFields = z.object({
+  kind: z.enum(Object.keys(COMPLAINT_KINDS) as [ComplaintKind, ...ComplaintKind[]], { error: 'Choose what it’s about.' }),
+  name: z.string().trim().min(1, 'Add your name.').max(100, 'Keep your name under 100 characters.'),
+  email: z.string().trim().max(200).regex(/^\S+@\S+\.\S+$/, 'Enter a full email address.'),
+  link: z.string().trim().max(500, 'That link is too long.'),
+  details: z.string().trim().min(1, 'Tell us what happened.').max(4000, 'Keep it under 4,000 characters.'),
+});
+export type ComplaintFields = z.input<typeof complaintFields>;

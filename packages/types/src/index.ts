@@ -19,8 +19,9 @@ export const ROLES = {
   organisation: 'Art organisation',
 } as const;
 export type Role = keyof typeof ROLES;
-/** What someone does here. They can choose both. Directors aren't chosen: they run a theatre. */
-export const STAGE_ROLES = { performer: 'Performer', audience: 'Audience' } as const;
+/** The one choice people make when they join, and can change in Settings: artist, viewer or both. Directors aren't chosen: they run a theatre.
+ *  `role` above is what older versions of the app still send and read. */
+export const STAGE_ROLES = { performer: 'Artist', audience: 'Viewer' } as const;
 export type StageRole = keyof typeof STAGE_ROLES;
 /** Earned by taking part, by watching as much as by making. Challenge wins are shown separately. */
 export const BADGES = {
@@ -49,6 +50,15 @@ export const REPORT_REASONS = {
 } as const;
 export type ReportReason = keyof typeof REPORT_REASONS;
 export type ReportTarget = 'work' | 'comment' | 'profile' | 'theatre' | 'message';
+/** What someone without an account can complain about. */
+export const COMPLAINT_KINDS = {
+  intimate: 'An intimate picture or video of me, or of a child',
+  order: 'A court or government order',
+  copyright: 'My work, used without my permission',
+  privacy: 'My personal information',
+  other: 'Something else',
+} as const;
+export type ComplaintKind = keyof typeof COMPLAINT_KINDS;
 export type Severity = 'critical' | 'high' | 'medium' | 'low';
 
 export const NOTIFICATION_KINDS = {
@@ -86,6 +96,10 @@ export interface Profile {
   displayName: string;
   role: Role;
   stageRoles: StageRole[];
+  /** Only on the caller's own session. They can read why, reply, take their data and leave. */
+  suspended?: boolean;
+  /** Only on the caller's own session: they agreed to be counted in usage numbers. */
+  countUse?: boolean;
   /** Whether other people see their theatres and clubs on their profile. */
   showTheatres: boolean;
   bio: string;
@@ -305,6 +319,17 @@ export interface ReportView {
   owner: Profile;
   work?: WorkCard;
   excerpt: string;
+  /** The work was hidden at once, until somebody looks. */
+  held?: boolean;
+  /** Decisions against the owner in the past year that still stand, and those about copyright. */
+  strikes?: number;
+  copyrightStrikes?: number;
+  ownerSuspended?: boolean;
+  /** The moderator who is on it. */
+  takenBy?: string | null;
+  /** Urgent reports by the reporter that turned out to be wrong, in the past year. */
+  wrongReports?: number;
+  mine?: boolean;
 }
 
 export interface Challenge {
@@ -525,4 +550,65 @@ export type ErrorCode =
 
 export class KalaError extends Error {
   constructor(public code: ErrorCode, message: string) { super(message); this.name = 'KalaError'; }
+}
+
+export interface SuspensionView {
+  /** 'posting' is the lighter one: they can look, and make nothing new. */
+  scope: 'everything' | 'posting';
+  reason: ReportReason;
+  note: string;
+  since: string;
+  /** Null when it's for good. */
+  until: string | null;
+}
+/** A decision about the caller, which they can answer once. */
+export interface Decision {
+  id: string;
+  action: 'hide' | 'suspend' | 'suspend_for_good' | 'restrict';
+  targetType: ReportTarget;
+  subject: string;
+  reason: ReportReason;
+  createdAt: string;
+  appeal: { statement: string; createdAt: string; decidedAt: string | null; restored: boolean | null; answer: string } | null;
+}
+export interface Standing { suspension: SuspensionView | null; decisions: Decision[] }
+
+export interface AppealView {
+  id: string;
+  person: Profile;
+  action: Decision['action'];
+  targetType: ReportTarget;
+  targetId: string;
+  subject: string;
+  reason: ReportReason;
+  note: string;
+  decidedAt: string;
+  decidedBy: string | null;
+  statement: string;
+  createdAt: string;
+  /** False for whoever took the decision or agreed to it. */
+  mayDecide: boolean;
+}
+export interface ComplaintView { id: string; number: number; kind: ComplaintKind; name: string; email: string; link: string; details: string; createdAt: string }
+export interface ComplaintStatus { number: number; kind: ComplaintKind; createdAt: string; answeredAt: string | null; answer: string }
+/** What moderators have waiting, besides reports. */
+export interface Desk {
+  /** Whether work reported for nudity or child safety is hidden before a moderator looks. */
+  hideAtOnce: boolean;
+  appeals: AppealView[];
+  /** Suspensions for good that need a second moderator. */
+  toApprove: { id: string; person: Profile; reason: ReportReason; note: string; until: string; mine: boolean }[];
+  complaints: ComplaintView[];
+}
+export interface MemberState { person: Profile; joinedAt: string; lastSignIn: string | null; emailConfirmed: boolean; strikes: number; wrongReports: number; suspension: SuspensionView | null }
+export type ChoiceKind = 'usage' | 'suggestions' | 'marketing';
+export const DECISIONS = {
+  hide: 'Hidden', dismiss: 'Kept up', hold: 'Hidden until checked', suspend: 'Suspended', suspend_for_good: 'Suspended for good', lift: 'Suspension ended',
+  restrict: 'Stopped from posting', take: 'Report taken', setting: 'Setting changed', restore: 'Restored after an appeal', uphold: 'Kept after an appeal', answer_complaint: 'Complaint answered',
+} as const;
+export interface LoggedDecision { id: string; action: keyof typeof DECISIONS; targetType: ReportTarget | 'complaint'; subject: string; reason: string; note: string; rules: string; createdAt: string; moderator: string | null; owner: string | null }
+export interface UseNumbers {
+  /** This week, and the week before. */
+  events: { event: string; week: number; before: number }[];
+  errors: { message: string; place: string; platform: string; version: string; n: number; lastAt: string }[];
 }

@@ -46,7 +46,7 @@ function Detail({ c, mine, me, admin, visitor }: { c: CollectionDetail; mine: bo
   };
   return (
     <>
-      {visitor && <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green p-6 text-white"><p className="text-lg">Collect works like these and meet the people who made them.</p><ButtonLink to="/signin" className="!bg-marigold !text-ink">Join KALA</ButtonLink></div>}
+      {visitor && <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green p-6 text-white"><p className="text-lg">Collect works like these and meet the people who made them.</p><ButtonLink to="/signin" state={{ from: '/collections' }} className="!bg-marigold !text-ink">Join KALA</ButtonLink></div>}
       <header className="mb-8">
         <h1 className="text-[34px] leading-[1.08] font-semibold break-words sm:text-[46px]">{c.title}</h1>
         {c.description && <p className="mt-3 max-w-2xl text-lg text-muted">{c.description}</p>}

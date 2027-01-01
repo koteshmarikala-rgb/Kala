@@ -1,13 +1,13 @@
 import {
-  BADGES, KalaError, type Badge, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type ConnectionState, type Feeling, type NotificationKind,
+  BADGES, KalaError, type Badge, type ChoiceKind, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type Decision, type ReportReason, type ReportTarget, type StageRole, type Standing, type ConnectionState, type Feeling, type NotificationKind,
   type Message, type Place, type PlaceCard, type Profile, type ShowcaseCard, type TheatreCard, type Update, type Win, type WorkCard,
 } from '@kala/types';
 import {
   DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, indiaDay, scoreArtist, scoreWork, suggest, type Taste,
 } from '@kala/business-logic';
-import { TERMS_VERSION, challengeFields, check, collectionFields, commentBody, connectionRequest, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, appealWords, challengeFields, check, collectionFields, commentBody, complaintFields, connectionRequest, decisionWords, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, suspensionFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { KalaApi, Search, WorkSearch } from '../contract';
-import type { ConnectionRow, Data, MessageRow, ProfileRow, Store, WorkRow } from './store';
+import type { ActionRow, ConnectionRow, Data, MessageRow, ProfileRow, Store, WorkRow } from './store';
 import { seed } from './seed';
 import { drawArt } from './art';
 import { toneUrl } from './audio';
@@ -26,6 +26,8 @@ const clipUrl = (c: (typeof CLIPS)[string]) => (globalThis.document?.createEleme
 const gone = () => new KalaError('not_available', 'This content isn’t available.');
 const by = <T>(f: (x: T) => string | number) => (a: T, b: T) => (f(a) < f(b) ? 1 : f(a) > f(b) ? -1 : 0);
 
+const rolesOf = (p: Pick<ProfileRow, 'stageRoles' | 'role'>): StageRole[] => p.stageRoles ?? [p.role === 'enthusiast' ? 'audience' : 'performer'];
+
 /** The same counts as launch_numbers() in the database. */
 function countLaunch(d: Data, now: number): LaunchNumbers {
   const today = dayNumber(indiaDay(now)), thisWeek = today - (new Date(today * DAY).getUTCDay() + 2) % 7; // Weeks start on Friday.
@@ -35,8 +37,8 @@ function countLaunch(d: Data, now: number): LaunchNumbers {
     const at = Date.parse(p.termsAcceptedAt!), early = (x: string) => Date.parse(x) < at + 7 * DAY, mine = d.works.filter((w) => w.ownerId === p.id);
     const joined = dayOf(p.termsAcceptedAt!), visits = (d.visits[p.id] ?? []).map(dayNumber), own = new Set(d.collections.filter((c) => c.ownerId === p.id).map((c) => c.id));
     return {
-      id: p.id, viewer: p.role === 'enthusiast', joined, visits, published: mine.some((w) => early(w.createdAt)), posted: mine.length > 0,
-      joinedIn: d.follows.some((f) => f.a === p.id && early(f.at)) || d.comments.some((c) => c.authorId === p.id && early(c.createdAt)) || d.items.some((i) => own.has(i.collectionId) && early(i.at)),
+      id: p.id, viewer: !rolesOf(p).includes('performer'), joined, visits, published: mine.some((w) => early(w.createdAt)), posted: mine.length > 0,
+      joinedIn: d.likes.some((l) => l.a === p.id && early(l.at)) || d.follows.some((f) => f.a === p.id && early(f.at)) || d.comments.some((c) => c.authorId === p.id && early(c.createdAt)) || d.items.some((i) => own.has(i.collectionId) && early(i.at)),
       active: visits.some((v) => v > today - 7), entered: mine.some((w) => w.challengeId && now - Date.parse(w.createdAt) < 7 * DAY),
     };
   });
@@ -83,17 +85,31 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
 
   // ---- identity and visibility ----
   const meRow = () => d.profiles.find((p) => p.id === d.me) ?? null;
-  const need = (): ProfileRow => {
+  /** Someone signed in, suspended or not. */
+  const needAnyone = (): ProfileRow => {
     const p = meRow();
     if (!p) throw new KalaError('signed_out', 'Sign in to do that.');
     return p;
   };
+  const need = (): ProfileRow => {
+    const p = needAnyone();
+    if (suspension(p.id)) throw new KalaError('not_allowed', 'Your account is suspended. Open KALA’s website to read why, and to reply.');
+    return p;
+  };
   const needAdmin = () => { const p = need(); if (!p.isAdmin) throw new KalaError('not_allowed', 'Only KALA moderators can do that.'); return p; };
   const blockedPair = (x: string, y: string) => d.blocks.some((b) => (b.a === x && b.b === y) || (b.a === y && b.b === x));
-  const canSee = (id: string) => !d.me || !blockedPair(d.me, id);
+  /** What counts right now, a stop on posting included. */
+  const limited = (id: string | null) => d.suspensions.find((s) => s.personId === id && !s.liftedAt && (!s.until || age(s.until) < 0)) ?? null;
+  const suspension = (id: string | null) => { const s = limited(id); return s?.scope === 'everything' ? s : null; };
+  const needPosting = () => {
+    const p = need();
+    if (limited(p.id)) throw new KalaError('not_allowed', 'You can look around, but you can’t post anything for now. Open Decisions in Settings on KALA’s website to read why, and to reply.');
+    return p;
+  };
+  const canSee = (id: string) => (!d.me || !blockedPair(d.me, id)) && (id === d.me || !!meRow()?.isAdmin || !suspension(id));
   const person = (id: string) => d.profiles.find((p) => p.id === id);
   const seenPerson = (id: string) => { const p = person(id); if (!p || !p.onboarded || !canSee(id)) throw gone(); return p; };
-  const roleIn = (theatre: string | null, who = d.me) => { const r = d.members.find((m) => m.b === theatre && m.a === who)?.role; return r === 'removed' ? null : r ?? null; };
+  const roleIn = (theatre: string | null, who = d.me) => { const r = d.members.find((m) => m.b === theatre && m.a === who)?.role; return r === 'removed' || (who && suspension(who)) ? null : r ?? null; };
   /** Moderators run KALA's own challenges, and can step in at any theatre. */
   const directs = (theatre: string | null) => !!meRow()?.isAdmin || roleIn(theatre) === 'director';
   const canWatch = (id: string | null) => { const t = d.theatres.find((x) => x.id === id); return !id || directs(id) || (!!t && !t.hidden && (t.visibility === 'public' || !!roleIn(id))); };
@@ -126,7 +142,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     return made;
   };
   const toProfile = ({ email: _email, avatar, ...p }: ProfileRow): Profile =>
-    ({ ...p, stageRoles: p.stageRoles ?? [p.role === 'enthusiast' ? 'audience' : 'performer'], city: p.showCity || p.id === d.me ? p.city : '', avatarUrl: url(avatar) });
+    ({ ...p, stageRoles: rolesOf(p), city: p.showCity || p.id === d.me ? p.city : '', avatarUrl: url(avatar) });
   const toWork = (w: WorkRow, reason?: string): WorkCard => {
     const { media: _m, thumb, meaning, placeId, ...rest } = w, makers = d.makers.filter((m) => m.b === w.id && m.accepted && canSee(m.a)).map((m) => toProfile(person(m.a)!));
     const challenge = d.challenges.find((c) => c.id === w.challengeId), original = works().find((o) => o.id === w.interpretsId);
@@ -365,21 +381,61 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     if (c.isPublic || roleIn(c.theatreId, w.ownerId)) notify(w.ownerId, 'collect', { workId });
   };
 
+  const signInAs = (e: string, name = '') => {
+    let p = d.profiles.find((x) => x.email === e);
+    if (!p) {
+      p = {
+        id: uid(), email: e, username: '', displayName: name, role: 'artist', bio: '', city: '', showCity: true, showTheatres: false, link: '', disciplines: [], interests: [],
+        avatar: null, isFounding: false, isAdmin: false, onboarded: false, termsAcceptedAt: null, termsVersion: null, mutedNotifications: [], createdAt: iso(),
+      };
+      d.profiles.push(p);
+    }
+    d.me = p.id;
+    return 'signed_in' as const;
+  };
+
+  // ---- moderation ----
+  const tellModerators = (text: string) => { for (const p of d.profiles.filter((x) => x.isAdmin)) d.notifications.push({ id: uid(), userId: p.id, kind: 'report_outcome', actorId: null, workId: null, text, createdAt: iso(), read: false }); };
+  const logged = (moderatorId: string | null, action: ActionRow['action'], targetType: ActionRow['targetType'], targetId: string, ownerId: string | null, subject: string, reason: string, note = '') => { d.actions.push({ id: uid(), moderatorId, action, targetType, targetId, ownerId, subject, reason, note, createdAt: iso() }); };
+  /** One decision settles every open report about the same thing. */
+  const settle = (targetId: string, upheld: boolean, text: string) => {
+    for (const x of d.reports.filter((r) => r.targetId === targetId && r.status === 'open')) {
+      Object.assign(x, { status: upheld ? 'actioned' : 'dismissed', resolvedBy: d.me, resolvedAt: iso() });
+      notify(x.reporterId, 'report_outcome', { system: true, text });
+    }
+  };
+  const strikes = (id: string, why?: ReportReason) => d.actions.filter((a) => a.ownerId === id && a.action === 'hide' && age(a.createdAt) < 365 * DAY && (!why || a.reason === why) && !d.appeals.some((x) => x.actionId === a.id && x.restored)).length;
+  const wrongReports = (id: string) => d.reports.filter((r) => r.reporterId === id && r.status === 'dismissed' && ['child_safety', 'sexual'].includes(r.reason) && age(r.createdAt) < 365 * DAY).length;
+  /** Suspensions for good that still need a second moderator. */
+  const waiting = () => d.suspensions.filter((s) => s.forGood && !s.approvedBy && !s.liftedAt && age(s.until!) < 0);
+  const answerable = (a: ActionRow) => ['hide', 'suspend', 'suspend_for_good', 'restrict'].includes(a.action) && age(a.createdAt) < 180 * DAY;
+  /** Whoever took the decision, or agreed to it, can never decide the appeal. */
+  const mayReview = (m: ActionRow) => {
+    return ![m.moderatorId, m.targetType === 'profile' ? suspension(m.targetId)?.approvedBy : null].includes(d.me);
+  };
+  const standingOf = (id: string): Standing => {
+    const s = limited(id);
+    return {
+      suspension: s && { scope: s.scope, reason: s.reason, note: s.note, since: s.since, until: s.until },
+      decisions: d.actions.filter((a) => a.ownerId === id && answerable(a)).reverse().map((a) => {
+        const x = d.appeals.find((y) => y.actionId === a.id);
+        return { id: a.id, action: a.action as Decision['action'], targetType: a.targetType as ReportTarget, subject: a.subject, reason: a.reason as ReportReason, createdAt: a.createdAt, appeal: x ? { statement: x.statement, createdAt: x.createdAt, decidedAt: x.decidedAt, restored: x.restored, answer: x.answer } : null };
+      }),
+    };
+  };
+
   return {
-    session: read(() => { const p = meRow(); return p && toProfile(p); }),
+    session: read(() => { const p = meRow(); return p && { ...toProfile(p), suspended: !!suspension(p.id), countUse: d.choices.filter((c) => c.userId === p.id && c.kind === 'usage').at(-1)?.agreed ?? false }; }),
+    googleReady: async () => true,
+    // A made-up person from "Google", so the demo shows the same steps.
+    signInWithGoogle: write(() => signInAs('you@gmail.example', 'Your Name')),
+    setChoice: write((kind: ChoiceKind, agreed: boolean, wording: string) => { d.choices.push({ userId: needAnyone().id, kind, agreed, wording, at: iso() }); }),
+    recordUse: write((events: Record<string, number>) => { for (const [k, n] of Object.entries(events)) d.use[k] = (d.use[k] ?? 0) + n; }),
+    recordError: async () => {},
     signIn: write((email: string) => {
       const e = email.trim().toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(e)) throw new KalaError('invalid', 'Enter a full email address.');
-      let p = d.profiles.find((x) => x.email === e);
-      if (!p) {
-        p = {
-          id: uid(), email: e, username: '', displayName: '', role: 'artist', bio: '', city: '', showCity: true, showTheatres: false, link: '', disciplines: [], interests: [],
-          avatar: null, isFounding: false, isAdmin: false, onboarded: false, termsAcceptedAt: null, termsVersion: null, mutedNotifications: [], createdAt: iso(),
-        };
-        d.profiles.push(p);
-      }
-      d.me = p.id;
-      return 'signed_in' as const;
+      return signInAs(e);
     }),
     onSessionChange: () => () => {},
     signOut: write(() => { d.me = null; }),
@@ -412,7 +468,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       p.mutedNotifications = [...p.mutedNotifications.filter((k) => k !== kind), ...(muted ? [kind] : [])];
     }),
     exportData: read(() => {
-      const p = need(), { avatar: _a, ...profile } = p;
+      const p = needAnyone(), { avatar: _a, ...profile } = p;
       return JSON.stringify({
         exportedAt: iso(), profile,
         works: d.works.filter((w) => w.ownerId === p.id).map(({ media: _m, thumb: _t, ...w }) => w),
@@ -426,11 +482,12 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         madeTogether: d.makers.filter((m) => m.a === p.id && m.accepted).map((m) => d.works.find((w) => w.id === m.b)?.title),
         feelings: d.likes.filter((l) => l.a === p.id).map((l) => ({ work: d.works.find((w) => w.id === l.b)?.title, feeling: l.feeling ?? null, at: l.at })),
         votes: d.votes.filter((v) => v.a === p.id).map((v) => ({ challenge: d.challenges.find((c) => c.id === v.challengeId)?.title, work: d.works.find((w) => w.id === v.b)?.title, votedAt: v.at })),
+        decisions: standingOf(p.id), complaints: d.complaints.filter((c) => c.email.toLowerCase() === p.email).map((c) => ({ number: c.number, details: c.details, sentAt: c.createdAt, answer: c.answer })),
         daysVisited: d.visits[p.id] ?? [], arrivedFrom: d.arrivals[p.id] ?? null,
       }, null, 2);
     }),
     deleteAccount: write(() => {
-      const id = need().id;
+      const id = needAnyone().id;
       d.works.filter((w) => w.ownerId === id).forEach((w) => removeWork(w.id));
       // A theatre's collection carries on without whoever started it.
       for (const c of d.collections) if (c.ownerId === id && c.theatreId) c.ownerId = d.members.filter((m) => m.b === c.theatreId && m.a !== id && m.role !== 'removed').sort((a, b) => a.role.localeCompare(b.role))[0]?.a ?? id;
@@ -449,7 +506,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         connections: d.connections.filter((c) => c.from !== id && c.to !== id),
         messages: d.messages.filter((m) => m.from !== id && m.to !== id),
         notifications: d.notifications.filter((n) => n.userId !== id && n.actorId !== id), updates: d.updates.filter((u) => u.authorId !== id),
-        reports: d.reports.filter((r) => r.reporterId !== id && r.ownerId !== id),
+        reports: d.reports.filter((r) => r.reporterId !== id && r.ownerId !== id), suspensions: d.suspensions.filter((s) => s.personId !== id), choices: d.choices.filter((c) => c.userId !== id), appeals: d.appeals.filter((a) => a.personId !== id),
         profiles: d.profiles.filter((p) => p.id !== id),
       } satisfies Partial<Data>);
     }),
@@ -509,7 +566,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     }),
     updates: read((id?: string) => d.updates.filter((u) => u.theatreId === (id ?? null) && canWatch(u.theatreId) && canSee(u.authorId)).sort(by((u) => u.createdAt)).slice(0, 40).map(toUpdate)),
     postUpdate: write((input, id?: string) => {
-      const p = need(), f = check(updateFields, input);
+      const p = needPosting(), f = check(updateFields, input);
       runs(id ?? null);
       if (f.kind === 'news' && id) throw new KalaError('invalid', 'Please check what you entered.');
       limit(d.updates.filter((u) => u.authorId === p.id && age(u.createdAt) < DAY).length, LIMITS.updatesPerDay, 'posts today');
@@ -561,7 +618,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       };
     }),
     createWork: write(({ file, thumb, width, height, seconds, withIds = [], ...fields }) => {
-      const p = need();
+      const p = needPosting();
       limit(d.works.filter((w) => w.ownerId === p.id && age(w.createdAt) < DAY).length, LIMITS.uploadsPerDay, 'uploads today');
       const f = check(newWork, fields), mediaKind = file ? checkFile(file, seconds) : 'text';
       if (!file && !f.body) throw new KalaError('invalid', 'Write something first.');
@@ -631,7 +688,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       notify(w.ownerId, 'comment', { workId, text });
     }),
     addComment: write((workId: string, body: string, parentId?: string) => {
-      const p = need(), w = seenWork(workId), text = check(commentBody, body);
+      const p = needPosting(), w = seenWork(workId), text = check(commentBody, body);
       limit(d.comments.filter((c) => c.authorId === p.id && age(c.createdAt) < HOUR).length, LIMITS.commentsPerHour, 'comments this hour');
       const parent = parentId ? d.comments.find((c) => c.id === parentId && c.workId === workId && canSee(c.authorId)) : undefined;
       if (parentId && !parent) throw gone();
@@ -693,7 +750,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       };
     }),
     createTheatre: write((f, partOf?: string) => {
-      const p = need(), id = uid(), t = check(theatreFields, f), home = partOf ? seenTheatre(partOf) : null;
+      const p = needPosting(), id = uid(), t = check(theatreFields, f), home = partOf ? seenTheatre(partOf) : null;
       if (home && !roleIn(home.id)) throw new KalaError('not_allowed', 'Join this theatre to start a club in it.');
       if (home?.partOf) throw new KalaError('not_allowed', 'A club can’t have clubs of its own.');
       if (home?.visibility === 'members') t.visibility = 'members';
@@ -823,7 +880,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       .map((c) => toCollection(c, workId ? { containsWork: d.items.some((i) => i.collectionId === c.id && i.workId === workId) } : {}))),
     collection: read((id: string) => { const c = seenCollection(id); return { ...toCollection(c), works: worksIn(id).map((w) => toWork(w)), addedBy: !c.theatreId ? {} : Object.fromEntries(itemsOf(id).flatMap((i) => (i.by ? [[i.workId, { id: i.by, name: person(i.by)!.displayName }]] : []))) }; }),
     createCollection: write((f, firstWorkId?: string) => {
-      const p = need(), fields = check(collectionFields, f);
+      const p = needPosting(), fields = check(collectionFields, f);
       if (firstWorkId) seenWork(firstWorkId);
       if (fields.theatreId && !roleIn(fields.theatreId)) throw new KalaError('not_allowed', 'Join this theatre to curate with it.');
       const id = uid();
@@ -865,7 +922,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     setFollowing: write((id: string, on: boolean) => { notSelf(id); d.follows = toggle(d.follows, id, on); if (on) notify(id, 'follow'); }),
     requestConnection: write((to: string, r) => {
       notSelf(to);
-      const me = need().id, f = check(connectionRequest, r), existing = link(me, to);
+      const me = needPosting().id, f = check(connectionRequest, r), existing = link(me, to);
       if (existing?.status === 'accepted') return;
       if (existing?.from === me || (!existing && stateWith(to) === 'outgoing')) throw new KalaError('already_requested', 'You’ve already sent a request. It’s waiting for an answer.');
       if (existing) { // Both people asked, so they're connected.
@@ -930,7 +987,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       return { person: toProfile(them), canSend: connectedTo(me).includes(them.id), messages: all.slice(-most).map(toMessage), hasMore: all.length > most };
     }),
     sendMessage: write((to: string, body: string) => {
-      const me = need().id, text = check(messageBody, body);
+      const me = needPosting().id, text = check(messageBody, body);
       if (!connectedTo(me).includes(to)) throw new KalaError('not_allowed', 'You can only message people you’re connected with.');
       limit(d.messages.filter((m) => m.from === me && age(m.createdAt) < HOUR).length, LIMITS.messagesPerHour, 'messages this hour');
       d.messages.push({ id: uid(), from: me, to, body: text, createdAt: iso(), read: false });
@@ -944,7 +1001,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         messages: new Set(d.messages.filter((m) => m.to === p.id && !m.read && canSee(m.from)).map((m) => m.from)).size,
         notifications: groupNotifications(d.notifications.filter((n) => n.userId === p.id && !n.read)).length,
         requests: d.connections.filter((c) => c.to === p.id && c.status === 'pending' && !expired(c)).length,
-        reports: p.isAdmin ? d.reports.filter((r) => r.status === 'open').length : 0,
+        reports: p.isAdmin ? d.reports.filter((r) => r.status === 'open').length + d.appeals.filter((a) => !a.decidedAt).length + d.complaints.filter((c) => !c.answeredAt).length + waiting().filter((s) => s.decidedBy !== p.id).length : 0,
       };
     }),
     notifications: read(() => {
@@ -954,7 +1011,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         return { id: n.id, kind: n.kind, createdAt: n.createdAt, read: n.read, text: n.text ?? undefined, work: w && toWork(w), actors: g.flatMap((x) => { const p = x.actorId && person(x.actorId); return p ? [toProfile(p)] : []; }) };
       });
     }),
-    markNotificationsRead: write(() => { const me = need().id; for (const n of d.notifications) if (n.userId === me) n.read = true; }),
+    markNotificationsRead: write(() => { const me = needAnyone().id; for (const n of d.notifications) if (n.userId === me) n.read = true; }),
 
     report: write((targetType, targetId: string, input) => {
       const p = need(), f = check(reportFields, input);
@@ -963,7 +1020,16 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       if (targetType === 'message' && ownerId) seenPerson(ownerId);
       if (!ownerId) throw gone();
       if (ownerId === p.id) throw new KalaError('not_allowed', 'You can’t report yourself.');
-      d.reports.push({ id: uid(), reporterId: p.id, targetType, targetId, ownerId, ...f, createdAt: iso(), status: 'open', resolvedBy: null, resolvedAt: null });
+      const urgent = f.reason === 'child_safety' || f.reason === 'sexual', w = d.works.find((x) => x.id === targetId);
+      // Hidden at once, until a moderator looks. One person can do that three times a day, and not to work that was already checked.
+      const held = d.hideAtOnce && urgent && !!w && d.reports.filter((r) => r.reporterId === p.id && r.held && age(r.createdAt) < DAY).length < 3 && !d.actions.some((a) => a.targetId === targetId && ['dismiss', 'restore'].includes(a.action) && ['child_safety', 'sexual'].includes(a.reason));
+      d.reports.push({ id: uid(), reporterId: p.id, targetType, targetId, ownerId, ...f, createdAt: iso(), status: 'open', resolvedBy: null, resolvedAt: null, held });
+      if (held) {
+        w.hidden = true;
+        logged(null, 'hold', 'work', targetId, ownerId, w.title, f.reason);
+        notify(ownerId, 'content_hidden', { system: true, workId: w.id, text: `“${w.title}” is hidden while KALA checks a report about it. You’ll hear the outcome here.` });
+      }
+      if (urgent) tellModerators(`Urgent: something was reported for ${f.reason === 'sexual' ? 'nudity. Decide within 2 hours.' : 'child safety. Decide within 1 hour.'}`);
     }),
     reports: read(() => {
       needAdmin();
@@ -971,7 +1037,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         const rule = REPORT_RULES[r.reason], w = d.works.find((x) => x.id === r.targetId), owner = person(r.ownerId)!;
         return {
           id: r.id, targetType: r.targetType, targetId: r.targetId, reason: r.reason, note: r.note, createdAt: r.createdAt, severity: rule.severity,
-          overdue: age(r.createdAt) > rule.targetHours * HOUR, reporter: toProfile(person(r.reporterId)!), owner: toProfile(owner), work: w && toWork(w),
+          overdue: age(r.createdAt) > rule.targetHours * HOUR, held: !!r.held, takenBy: person(r.takenBy ?? '')?.displayName ?? null, mine: r.takenBy === d.me, strikes: strikes(r.ownerId), wrongReports: wrongReports(r.reporterId), copyrightStrikes: strikes(r.ownerId, 'stolen'), ownerSuspended: !!suspension(r.ownerId), reporter: toProfile(person(r.reporterId)!), owner: toProfile(owner), work: w && toWork(w),
           excerpt: w?.title ?? d.theatres.find((t) => t.id === r.targetId)?.name ?? d.comments.find((c) => c.id === r.targetId)?.body ?? d.messages.find((m) => m.id === r.targetId)?.body ?? owner.bio,
         };
       }).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.createdAt.localeCompare(b.createdAt));
@@ -979,23 +1045,131 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     resolveReport: write((id: string, action: 'dismiss' | 'hide') => {
       const admin = needAdmin(), r = d.reports.find((x) => x.id === id && x.status === 'open');
       if (!r) return;
-      if (action === 'hide' && r.targetType === 'profile') throw new KalaError('not_allowed', 'Suspending a profile isn’t built yet.');
-      const comment = d.comments.find((c) => c.id === r.targetId);
+      if (action === 'hide' && r.targetType === 'profile') throw new KalaError('not_allowed', 'To act on a profile, suspend the person.');
+      const comment = d.comments.find((c) => c.id === r.targetId), w = d.works.find((x) => x.id === r.targetId), theatre = d.theatres.find((t) => t.id === r.targetId), message = d.messages.find((m) => m.id === r.targetId);
+      const subject = (w?.title ?? theatre?.name ?? comment?.body ?? message?.body ?? person(r.ownerId)?.displayName ?? '').slice(0, 200);
       if (action === 'hide') {
-        const w = d.works.find((x) => x.id === r.targetId);
-        const theatre = d.theatres.find((t) => t.id === r.targetId);
         if (w) w.hidden = true;
         if (theatre) theatre.hidden = true;
-        d.comments = d.comments.filter((c) => c.id !== r.targetId && c.parentId !== r.targetId);
-        d.messages = d.messages.filter((m) => m.id !== r.targetId);
-        notify(r.ownerId, 'content_hidden', { system: true, workId: w?.id ?? comment?.workId, text: w ? `“${w.title}” was hidden after a report. You can appeal to the grievance officer.` : theatre ? `Your theatre “${theatre.name}” was hidden after a report. You can appeal to the grievance officer.` : r.targetType === 'message' ? 'A message you sent was removed after a report. You can appeal to the grievance officer.' : 'Your comment was removed after a report. You can appeal to the grievance officer.' });
+        const what = w ? `“${w.title}” was hidden after a report.` : theatre ? `Your theatre “${theatre.name}” was hidden after a report.` : message ? 'A message you sent was removed after a report.' : 'Your comment was removed after a report.';
+        notify(r.ownerId, 'content_hidden', { system: true, workId: w?.id ?? comment?.workId, text: `${what} To ask for another look, open Settings on KALA’s website and choose Decisions.` });
+      } else if (w && d.reports.some((x) => x.targetId === w.id && x.held && x.status === 'open')) {
+        w.hidden = false;
+        notify(r.ownerId, 'content_hidden', { system: true, workId: w.id, text: `“${w.title}” is back. KALA checked the report, and it stays up.` });
       }
-      // One decision settles every open report about the same thing.
-      for (const x of d.reports.filter((x) => x.targetId === r.targetId && x.status === 'open')) {
-        Object.assign(x, { status: action === 'hide' ? 'actioned' : 'dismissed', resolvedBy: admin.id, resolvedAt: iso() });
-        notify(x.reporterId, 'report_outcome', { system: true, text: action === 'hide' ? 'We reviewed your report and removed the content. Thank you.' : 'We reviewed your report and the content stays up. It doesn’t break the Community Guidelines.' });
+      logged(admin.id, action, r.targetType, r.targetId, r.ownerId, subject, r.reason);
+      settle(r.targetId, action === 'hide', action === 'hide' ? 'We reviewed your report and removed the content. Thank you.' : 'We reviewed your report and the content stays up. It doesn’t break the Community Guidelines.');
+      if (action === 'hide' && (comment || message)) {
+        const gone = (c: Data['comments'][number]) => c.id === r.targetId || c.parentId === r.targetId;
+        d.removed.push({ id: r.targetId, comments: d.comments.filter(gone), messages: message ? [message] : [] });
+        d.comments = d.comments.filter((c) => !gone(c));
+        d.messages = d.messages.filter((m) => m.id !== r.targetId);
       }
     }),
+    standing: read(() => standingOf(needAnyone().id)),
+    appeal: write((decisionId: string, words: string) => {
+      const p = needAnyone(), m = d.actions.find((a) => a.id === decisionId && a.ownerId === p.id && answerable(a)), statement = check(appealWords, words);
+      if (!m) throw new KalaError('not_available', 'This decision can’t be appealed any more.');
+      if (d.appeals.some((a) => a.actionId === m.id)) throw new KalaError('not_allowed', 'You’ve already replied to this decision.');
+      d.appeals.push({ id: uid(), actionId: m.id, personId: p.id, statement, createdAt: iso(), decidedAt: null, restored: null, answer: '' });
+      tellModerators('Someone asked for another look at a decision.');
+    }),
+    fileComplaint: write((input) => {
+      const f = check(complaintFields, input), number = Math.max(1000, ...d.complaints.map((c) => c.number)) + 1;
+      limit(d.complaints.filter((c) => c.email.toLowerCase() === f.email.toLowerCase() && age(c.createdAt) < DAY).length, 5, 'complaints today');
+      d.complaints.push({ id: uid(), number, ...f, createdAt: iso(), answeredAt: null, answer: '' });
+      tellModerators(f.kind === 'intimate' ? `Urgent: complaint ${number} is about an intimate image. Decide within 2 hours.` : f.kind === 'order' ? `Urgent: complaint ${number} is a court or government order. Act within 3 hours.` : `Complaint ${number} has arrived. Settle it within 7 days.`);
+      return number;
+    }),
+    complaintStatus: read((number: number, email: string) => {
+      const c = d.complaints.find((x) => x.number === number && x.email.toLowerCase() === email.trim().toLowerCase());
+      if (!c) throw new KalaError('not_available', 'No complaint has that number and email address. Check both.');
+      return { number: c.number, kind: c.kind, createdAt: c.createdAt, answeredAt: c.answeredAt, answer: c.answer };
+    }),
+    desk: read(() => {
+      const admin = needAdmin();
+      return {
+        hideAtOnce: d.hideAtOnce,
+        appeals: d.appeals.filter((a) => !a.decidedAt).map((a) => {
+          const m = d.actions.find((x) => x.id === a.actionId)!;
+          return {
+            id: a.id, person: toProfile(person(a.personId)!), action: m.action as Decision['action'], targetType: m.targetType as ReportTarget, targetId: m.targetId, subject: m.subject, reason: m.reason as ReportReason, note: m.note,
+            decidedAt: m.createdAt, decidedBy: person(m.moderatorId ?? '')?.displayName ?? null, statement: a.statement, createdAt: a.createdAt, mayDecide: mayReview(m),
+          };
+        }),
+        toApprove: waiting().map((s) => ({ id: s.id, person: toProfile(person(s.personId)!), reason: s.reason, note: s.note, until: s.until!, mine: s.decidedBy === admin.id })),
+        complaints: d.complaints.filter((c) => !c.answeredAt).map(({ answeredAt: _w, answer: _a, ...c }) => c),
+      };
+    }),
+    decideAppeal: write((id: string, restore: boolean, words: string) => {
+      const admin = needAdmin(), a = d.appeals.find((x) => x.id === id && !x.decidedAt), answer = check(decisionWords, words);
+      if (!a) return;
+      const m = d.actions.find((x) => x.id === a.actionId)!;
+      if (!mayReview(m)) throw new KalaError('not_allowed', 'You took this decision, so a different moderator has to look again.');
+      if (restore) {
+        const w = d.works.find((x) => x.id === m.targetId), t = d.theatres.find((x) => x.id === m.targetId), s = limited(m.targetId), kept = d.removed.find((x) => x.id === m.targetId);
+        if (w) w.hidden = false;
+        if (t) t.hidden = false;
+        if (s) s.liftedAt = iso();
+        if (kept) { d.comments.push(...kept.comments.filter((c) => d.works.some((x) => x.id === c.workId) && person(c.authorId))); d.messages.push(...kept.messages.filter((x) => person(x.from) && person(x.to))); d.removed = d.removed.filter((x) => x !== kept); }
+      }
+      Object.assign(a, { decidedAt: iso(), restored: restore, answer });
+      logged(admin.id, restore ? 'restore' : 'uphold', m.targetType, m.targetId, m.ownerId, m.subject, m.reason, answer);
+      notify(a.personId, 'report_outcome', { system: true, text: `We looked again and ${restore ? 'changed' : 'kept'} our decision about ${m.targetType === 'profile' ? 'your account' : `“${m.subject.slice(0, 60)}”`}: ${answer}` });
+    }),
+    answerComplaint: write((id: string, words: string) => {
+      const admin = needAdmin(), c = d.complaints.find((x) => x.id === id && !x.answeredAt), answer = check(decisionWords, words);
+      if (!c) return;
+      Object.assign(c, { answeredAt: iso(), answer });
+      logged(admin.id, 'answer_complaint', 'complaint', c.id, null, `Complaint ${c.number}`, c.kind, answer);
+    }),
+    findMembers: read((q: string) => {
+      needAdmin();
+      const term = q.trim().toLowerCase();
+      if (term.length < 2) return [];
+      return d.profiles.filter((p) => p.onboarded && (p.username.startsWith(term.replace(/^@/, '')) || p.displayName.toLowerCase().includes(term) || p.email === term)).slice(0, 20).map((p) => {
+        const s = limited(p.id), days = d.visits[p.id];
+        return { person: toProfile(p), joinedAt: p.termsAcceptedAt!, lastSignIn: days?.length ? `${days.at(-1)}T06:00:00Z` : null, emailConfirmed: true, strikes: strikes(p.id), wrongReports: wrongReports(p.id), suspension: s && { scope: s.scope, reason: s.reason, note: s.note, since: s.since, until: s.until } };
+      });
+    }),
+    suspend: write((id: string, input) => {
+      const admin = needAdmin(), f = check(suspensionFields, input), p = person(id);
+      if (!p?.onboarded) throw new KalaError('not_available', 'This person isn’t on KALA.');
+      if (p.isAdmin) throw new KalaError('not_allowed', 'KALA team accounts can’t be suspended.');
+      if (limited(id)) throw new KalaError('not_allowed', 'This person is already suspended or stopped from posting. End that first to change it.');
+      d.suspensions.push({ id: uid(), personId: id, scope: f.scope, reason: f.reason, note: f.note, since: iso(), until: new Date(now() + (f.days ?? 30) * DAY).toISOString(), forGood: f.days === null, decidedBy: admin.id, approvedBy: null, liftedAt: null });
+      if (f.scope === 'posting') notify(id, 'report_outcome', { system: true, text: `You can’t post for ${f.days === 1 ? '1 day' : `${f.days} days`}, but you can still look around. To read why and reply, open Settings on KALA’s website and choose Decisions.` });
+      logged(admin.id, f.scope === 'posting' ? 'restrict' : 'suspend', 'profile', id, id, p.displayName, f.reason, `${f.days === null ? 'For good, if a second moderator agrees.' : f.days === 1 ? '1 day.' : `${f.days} days.`} ${f.note}`);
+      settle(id, true, 'We reviewed your report and acted on the account. Thank you.');
+    }),
+    takeReport: write((id: string) => {
+      const admin = needAdmin(), r = d.reports.find((x) => x.id === id && x.status === 'open' && !x.takenBy);
+      if (!r) throw new KalaError('not_available', 'Someone has already taken this report.');
+      r.takenBy = admin.id;
+      logged(admin.id, 'take', r.targetType, r.targetId, r.ownerId, 'Report', r.reason);
+    }),
+    setHideAtOnce: write((on: boolean) => {
+      const admin = needAdmin();
+      if (d.hideAtOnce === on) return;
+      d.hideAtOnce = on;
+      logged(admin.id, 'setting', 'profile', admin.id, null, `Hiding at once turned ${on ? 'on' : 'off'}`, 'other');
+    }),
+    approveSuspension: write((id: string) => {
+      const admin = needAdmin(), s = waiting().find((x) => x.id === id);
+      if (!s) throw new KalaError('not_available', 'This isn’t waiting for an answer any more.');
+      if (s.decidedBy === admin.id) throw new KalaError('not_allowed', 'A different moderator has to agree to this.');
+      Object.assign(s, { approvedBy: admin.id, until: null });
+      logged(admin.id, 'suspend_for_good', 'profile', s.personId, s.personId, person(s.personId)!.displayName, s.reason, s.note);
+    }),
+    liftSuspension: write((id: string, words: string) => {
+      const admin = needAdmin(), s = limited(id), note = check(decisionWords, words);
+      if (!s) return;
+      s.liftedAt = iso();
+      logged(admin.id, 'lift', 'profile', id, id, person(id)!.displayName, s.reason, note);
+      notify(id, 'report_outcome', { system: true, text: 'You can use all of KALA again. Welcome back.' });
+    }),
+    decisionLog: read(() => { needAdmin(); return [...d.actions].reverse().slice(0, 100).map((a) => ({ id: a.id, action: a.action, targetType: a.targetType, subject: a.subject, reason: a.reason, note: a.note, rules: TERMS_VERSION, createdAt: a.createdAt, moderator: a.moderatorId ? person(a.moderatorId)?.displayName ?? 'Someone who has left' : null, owner: person(a.ownerId ?? '')?.displayName ?? null })); }),
+    useNumbers: read(() => { needAdmin(); return { events: Object.entries(d.use).map(([event, week]) => ({ event, week, before: 0 })).sort(by((e) => e.week)), errors: [] }; }),
     setFeatured: write((id: string, on: boolean) => { needAdmin(); const c = seenCollection(id); if (!c.isPublic) throw new KalaError('not_allowed', 'Only public collections can be featured.'); c.featured = on; }),
 
     people: read(() => d.profiles.filter((p) => p.onboarded).map(toProfile)),

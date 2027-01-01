@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
   const single = mode === 'singlefile';
   return {
     plugins: [react(), tailwindcss(), ...(single ? [viteSingleFile()] : [])],
+    // Which version somebody was using when something broke.
+    define: { 'import.meta.env.VITE_VERSION': JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA ?? (single ? 'demo' : 'local')).slice(0, 7)) },
     build: { outDir: single ? 'dist-demo' : 'dist', assetsInlineLimit: single ? 1e8 : 4096 },
   };
 });

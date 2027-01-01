@@ -814,6 +814,181 @@ describe.skipIf(!url)('Supabase', () => {
     expect((await artist.api.work(inUni)).place).toBeNull();
   }, 30000);
 
+  it('suspends a person: nobody sees them, and they can only read why, reply, take their data and leave', async () => {
+    const [sam, pal, second] = await Promise.all([join('sam'), join('pal'), join('second')]);
+    await root.from('admins').insert({ user_id: second.id });
+    const w = await share(sam, `Suspended ${stamp}`), theirs = await share(pal, `Pal ${stamp}`), url1 = (await visitor.work(w)).mediaUrl!;
+    await pal.api.requestConnection(sam.id, ask);
+    await sam.api.addComment(theirs, 'A comment by Sam');
+    expect(await code(pal.api.suspend(sam.id, { reason: 'spam', note: 'x', days: 7 }))).toBe('not_allowed');
+    expect(await code(mod.api.suspend(second.id, { reason: 'spam', note: 'x', days: 7 }))).toBe('not_allowed');
+    await pal.api.report('profile', sam.id, { reason: 'spam', note: '' });
+    await mod.api.suspend(sam.id, { reason: 'spam', note: 'Forty copies of one message.', days: 7 });
+    for (const who of [visitor, pal.api]) {
+      expect(await code(who.work(w))).toBe('not_available');
+      expect(await code(who.profile(sam.name))).toBe('not_available');
+    }
+    expect((await pal.api.work(theirs)).comments).toEqual([]);
+    expect((await pal.api.discoverWorks({ q: `suspended ${stamp}` }))).toEqual([]);
+    expect((await visitorDb.storage.from('works').createSignedUrl(`${sam.id}/${w}.jpg`, 60)).error).toBeTruthy();
+    expect(url1).toBeTruthy();
+    expect((await mod.api.work(w)).id).toBe(w); // Moderators still can.
+    expect((await pal.api.notifications()).some((n) => n.kind === 'report_outcome')).toBe(true);
+
+    expect(await sam.api.session()).toMatchObject({ id: sam.id, suspended: true });
+    expect((await sam.api.standing()).suspension).toMatchObject({ reason: 'spam', note: 'Forty copies of one message.' });
+    for (const tried of [() => share(sam), () => sam.api.addComment(theirs, 'Again'), () => sam.api.setLiked(theirs, true), () => sam.api.setFeeling(theirs, 'calm'), () => sam.api.report('work', theirs, { reason: 'spam', note: '' }), () => sam.api.createTheatre({ name: `No ${stamp}`, kind: 'arts', about: '', city: '', visibility: 'public', needsInvite: false })]) expect(await code(tried())).not.toBe('ok');
+    await sam.db.from('works').update({ title: 'Changed' }).eq('id', w); await sam.db.from('profiles').update({ bio: 'Changed' }).eq('id', sam.id);
+    expect((await mod.api.work(w)).title).toBe(`Suspended ${stamp}`); expect((await mod.api.profile(sam.name)).bio).toBe('');
+    expect((await sam.db.from('connections').update({ status: 'accepted' }).eq('recipient_id', sam.id)).error).toBeTruthy();
+    const { data: request } = await root.from('connections').select('id').eq('recipient_id', sam.id).single();
+    expect(await code(sam.api.respondConnection(request!.id, true))).toBe('not_allowed');
+    expect(JSON.parse(await sam.api.exportData()).decisions.suspension.reason).toBe('spam');
+
+    // One reply, read by somebody else.
+    const d = (await sam.api.standing()).decisions[0]!;
+    expect(await code(pal.api.appeal(d.id, 'Not mine'))).toBe('not_available');
+    await sam.api.appeal(d.id, 'They were invitations to a show.');
+    expect(await code(sam.api.appeal(d.id, 'And another thing'))).toBe('not_allowed');
+    const a = (await mod.api.desk()).appeals.find((x) => x.person.id === sam.id)!;
+    expect(a).toMatchObject({ statement: 'They were invitations to a show.', mayDecide: false });
+    expect(await code(mod.api.decideAppeal(a.id, false, 'No.'))).toBe('not_allowed');
+    expect(await code(pal.api.desk())).toBe('not_allowed');
+    await second.api.decideAppeal(a.id, true, 'You’re right, sorry.');
+    expect((await visitor.work(w)).id).toBe(w);
+    expect(await sam.api.session()).toMatchObject({ suspended: false });
+    expect((await sam.api.standing())).toMatchObject({ suspension: null, decisions: [{ appeal: { restored: true, answer: 'You’re right, sorry.' } }] });
+    expect((await pal.api.work(theirs)).comments).toHaveLength(1);
+
+    // For good takes two moderators.
+    await mod.api.suspend(sam.id, { reason: 'harassment', note: 'Threats.', days: null });
+    const wait = (await second.api.desk()).toApprove.find((x) => x.person.id === sam.id)!;
+    expect(await code(mod.api.approveSuspension(wait.id))).toBe('not_allowed');
+    await second.api.approveSuspension(wait.id);
+    expect((await sam.api.standing()).suspension).toMatchObject({ until: null });
+    expect((await mod.api.findMembers(`sam-${stamp}@example.com`))[0]).toMatchObject({ person: { id: sam.id }, suspension: { until: null } });
+    expect(await mod.api.findMembers(`am-${stamp}@example`)).toEqual([]); // Part of an address finds nobody.
+    expect(await code(pal.api.findMembers('sam'))).toBe('not_allowed');
+    const log = await mod.api.decisionLog();
+    expect(log.slice(0, 2).map((x) => x.action)).toEqual(['suspend_for_good', 'suspend']);
+    expect((await root.from('moderation_actions').delete().eq('owner_id', sam.id)).error).toBeTruthy(); // Not even KALA's own key can change the record.
+    expect((await mod.db.from('suspensions').select()).error).toBeTruthy();
+    await sam.api.deleteAccount();
+    await root.from('admins').delete().eq('user_id', second.id);
+  }, 30000);
+
+  it('hides a work reported for nudity at once, and puts removed comments back exactly as they were', async () => {
+    const [art, rep] = await Promise.all([join('art'), join('rep')]);
+    const w = await share(art, `Held ${stamp}`);
+    await rep.api.report('work', w, { reason: 'sexual', note: '' });
+    expect(await code(visitor.work(w))).toBe('not_available');
+    const r = (await mod.api.reports()).find((x) => x.targetId === w)!;
+    expect(r).toMatchObject({ held: true, severity: 'critical', strikes: 0 });
+    expect((await mod.api.notifications()).some((n) => n.text?.startsWith('Urgent: something was reported for nudity'))).toBe(true);
+    await mod.api.resolveReport(r.id, 'dismiss');
+    expect((await visitor.work(w)).id).toBe(w);
+    await rep.api.report('work', w, { reason: 'sexual', note: '' });
+    expect((await visitor.work(w)).id).toBe(w); // Already looked at, so it waits for a moderator instead.
+    const again = (await mod.api.reports()).find((x) => x.targetId === w)!;
+    expect(again.wrongReports).toBe(1); // So moderators can see who sends false ones.
+    await mod.api.resolveReport(again.id, 'dismiss');
+    expect((await mod.api.findMembers(rep.name))[0]!.wrongReports).toBe(2);
+
+    await rep.api.addComment(w, 'First thought');
+    const c = (await art.api.work(w)).comments[0]!;
+    await art.api.addComment(w, 'A reply', c.id);
+    const before = (await visitor.work(w)).comments;
+    await art.api.report('comment', c.id, { reason: 'harassment', note: '' });
+    await mod.api.resolveReport((await mod.api.reports()).find((x) => x.targetId === c.id)!.id, 'hide');
+    expect((await art.api.work(w)).comments).toEqual([]);
+    expect((await art.db.from('removed_content').select()).error).toBeTruthy();
+    await rep.api.appeal((await rep.api.standing()).decisions[0]!.id, 'It was kind.');
+    const ap = (await mod.api.desk()).appeals.find((x) => x.person.id === rep.id)!;
+    expect(ap.mayDecide).toBe(false); // Not even when KALA has no other moderator.
+    expect(await code(mod.api.decideAppeal(ap.id, true, 'It was.'))).toBe('not_allowed');
+    const other = await join('other'); await root.from('admins').insert({ user_id: other.id });
+    const told = (await art.api.notifications()).length;
+    await other.api.decideAppeal(ap.id, true, 'It was.');
+    await root.from('admins').delete().eq('user_id', other.id);
+    expect((await visitor.work(w)).comments).toEqual(before);
+    expect((await art.api.notifications())).toHaveLength(told);
+  }, 30000);
+
+  it('stops someone from posting while they can still look, and moves urgent reports on when nobody takes them', async () => {
+    const [lou, kim, back] = await Promise.all([join('stopped'), join('keen'), join('backup')]);
+    await root.from('admins').insert({ user_id: back.id });
+    const mine = await share(lou, `Lou ${stamp}`), w = await share(kim, `Kim ${stamp}`);
+    expect(await code(mod.api.suspend(lou.id, { reason: 'spam', note: 'x', days: null, scope: 'posting' }))).toBe('invalid');
+    await mod.api.suspend(lou.id, { reason: 'spam', note: 'Too many comments.', days: 3, scope: 'posting' });
+    expect((await visitor.work(mine)).id).toBe(mine);
+    expect(await lou.api.session()).toMatchObject({ suspended: false });
+    await lou.api.setFeeling(w, 'calm');
+    for (const tried of [() => share(lou), () => lou.api.addComment(w, 'Hi'), () => lou.api.requestConnection(kim.id, ask)]) expect(await code(tried())).toBe('not_allowed');
+    expect((await lou.db.from('works').insert({ id: crypto.randomUUID(), owner_id: lou.id, title: 'Straight in' })).error).toBeTruthy();
+    expect((await lou.api.standing())).toMatchObject({ suspension: { scope: 'posting' }, decisions: [{ action: 'restrict' }] });
+    await lou.api.appeal((await lou.api.standing()).decisions[0]!.id, 'I’ve stopped.');
+    await back.api.decideAppeal((await back.api.desk()).appeals.find((x) => x.person.id === lou.id)!.id, true, 'Thank you.');
+    await lou.api.addComment(w, 'Hi');
+
+    // Hiding at once can be turned off. Then the work stays up, and somebody has to take the report.
+    expect(await code(kim.api.setHideAtOnce(false))).toBe('not_allowed');
+    await mod.api.setHideAtOnce(false);
+    await lou.api.report('work', w, { reason: 'sexual', note: '' });
+    expect((await visitor.work(w)).id).toBe(w);
+    await mod.api.setHideAtOnce(true);
+    const r = (await mod.api.reports()).find((x) => x.targetId === w)!;
+    expect(r).toMatchObject({ held: false, takenBy: null, mine: false });
+    const nudges = async () => (await back.api.notifications()).filter((n) => n.text?.startsWith('Urgent: nobody has taken')).length;
+    await kim.api.recordVisit(); expect(await nudges()).toBe(0);
+    await root.from('reports').update({ created_at: new Date(Date.now() - 21 * 60_000).toISOString() }).eq('id', r.id);
+    await kim.api.recordVisit(); expect(await nudges()).toBe(1);
+    expect(await code(kim.api.takeReport(r.id))).toBe('not_allowed');
+    await back.api.takeReport(r.id);
+    expect((await mod.api.reports()).find((x) => x.targetId === w)).toMatchObject({ mine: false });
+    expect(await code(mod.api.takeReport(r.id))).toBe('not_available');
+    await back.api.resolveReport(r.id, 'dismiss');
+    expect((await mod.api.decisionLog()).every((x) => x.rules)).toBe(true);
+
+    // A choice is kept with its words, and the newest one counts.
+    expect((await kim.api.session())!.countUse).toBe(false);
+    await kim.api.setChoice('usage', true, 'Count me.'); expect((await kim.api.session())!.countUse).toBe(true);
+    await kim.api.setChoice('usage', false, 'Count me.'); expect((await kim.api.session())!.countUse).toBe(false);
+    expect(JSON.parse(await kim.api.exportData()).choices).toHaveLength(2);
+    expect(await code(visitor.setChoice('usage', true, 'x'))).not.toBe('ok');
+    expect((await kim.db.from('choices').select()).error).toBeTruthy();
+    await root.from('admins').delete().eq('user_id', back.id);
+  }, 30000);
+
+  it('takes complaints from people without an account, and counts use without names', async () => {
+    const f = { kind: 'copyright' as const, name: 'Lata', email: `lata-${stamp}@example.com`, link: '', details: 'That is my photograph.' };
+    const n = await visitor.fileComplaint(f);
+    expect(await visitor.complaintStatus(n, f.email.toUpperCase())).toMatchObject({ number: n, answeredAt: null });
+    expect(await code(visitor.complaintStatus(n, 'someone@example.com'))).toBe('not_available');
+    expect((await visitorDb.from('complaints').select()).error).toBeTruthy();
+    const c = (await mod.api.desk()).complaints.find((x) => x.number === n)!;
+    await mod.api.answerComplaint(c.id, 'We took it down.');
+    expect(await visitor.complaintStatus(n, f.email)).toMatchObject({ answer: 'We took it down.' });
+    for (let i = 0; i < 4; i++) await visitor.fileComplaint(f);
+    expect(await code(visitor.fileComplaint(f))).toBe('rate_limited');
+    await visitor.recordUse({ feeling: 3, 'Not an event': 2, like: 1 }); await ben.api.recordUse({ feeling: 2 });
+    await visitor.recordError('It broke', '/w/:id', 'test'); await visitor.recordError('It broke', '/w/:id', 'test');
+    const used = await mod.api.useNumbers();
+    expect(used.events.find((e) => e.event === 'feeling')!.week).toBeGreaterThanOrEqual(5);
+    expect(used.events.some((e) => e.event.startsWith('Not'))).toBe(false);
+    expect(used.errors.find((e) => e.message === 'It broke')!.n).toBeGreaterThanOrEqual(2);
+    expect(await code(ben.api.useNumbers())).toBe('not_allowed');
+  }, 30000);
+
+  it('lets people join as artist, viewer or both, without interests', async () => {
+    const both = await join('both', { onboard: false }), f = { displayName: 'Both', bio: '', city: '', showCity: true, disciplines: ['Music' as const], interests: [], adult: true as const, terms: true as const };
+    const p = await both.api.completeOnboarding({ ...f, username: `both_${stamp}`, stageRoles: ['performer', 'audience'] });
+    expect(p).toMatchObject({ stageRoles: ['performer', 'audience'], role: 'artist', interests: [] });
+    const look = await join('look', { onboard: false });
+    expect(await look.api.completeOnboarding({ ...f, username: `look_${stamp}`, stageRoles: ['audience'] })).toMatchObject({ stageRoles: ['audience'], role: 'enthusiast' });
+    expect((await look.api.home()).artists).toBeDefined();
+    expect(await look.api.googleReady()).toBe(false);
+  }, 30000);
+
   it('deletes an account with its files', async () => {
     const eve = await join('eve'), w = await share(eve, 'Gone soon');
     await eve.api.setAvatar(jpg);

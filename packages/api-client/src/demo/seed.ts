@@ -150,6 +150,7 @@ export function seed(now: number): Data {
     profiles: [
       ...PEOPLE.map(([id, name, role, city, disciplines, interests, bio, isFounding = false], i) => profile(id, name, { role, city, disciplines, interests, bio, isFounding, showTheatres: ['ananya', 'kavya', 'arjun', 'ravi'].includes(id), ...(['ananya', 'kavya'].includes(id) && { stageRoles: ['performer' as const, 'audience' as const] }), termsAcceptedAt: ago(joinedDaysAgo(i) * DAY) })),
       profile('kala_team', 'KALA team', { role: 'organisation', isAdmin: true, bio: 'Curation and moderation.', disciplines: ['Painting and drawing'] }),
+      profile('asha', 'Asha from KALA', { isAdmin: true, bio: 'Looks again when someone asks.', disciplines: ['Literature and poetry'] }),
     ],
     works,
     challenges: [
@@ -201,6 +202,8 @@ export function seed(now: number): Data {
       { id: 'r1', reporterId: 'meher', targetType: 'work', targetId: 'weave', ownerId: owner('weave'), reason: 'ai_undisclosed', note: 'Is this generated? It isn’t labelled.', createdAt: ago(80 * HOUR), status: 'open', resolvedBy: null, resolvedAt: null },
       { id: 'r2', reporterId: 'arjun', targetType: 'work', targetId: 'auto', ownerId: owner('auto'), reason: 'stolen', note: 'I think I’ve seen this on a poster. Please check.', createdAt: ago(6 * HOUR), status: 'open', resolvedBy: null, resolvedAt: null },
     ],
+    hideAtOnce: true, choices: [], suspensions: [], actions: [], appeals: [], removed: [], use: {},
+    complaints: [{ id: 'k1', number: 1001, kind: 'copyright', name: 'Sunil Verma', email: 'sunil@example.com', link: '', details: 'One of the posters on KALA uses a photograph I took in 2019. I’d like my name on it, or for it to come down.', createdAt: ago(20 * HOUR), answeredAt: null, answer: '' }],
     updates: [
       { id: 'u1', theatreId: 'musi', authorId: 'kavya', kind: 'update', body: 'The dance club meets this Friday at 5 in the open-air theatre. Come to move or come to watch, no experience needed.', link: '', createdAt: ago(5 * HOUR) },
       { id: 'u2', theatreId: null, authorId: 'kala_team', kind: 'update', body: 'You can now answer any work with one of your own. Look for “Interpret this” under a photo, a song or a poem.', link: '', createdAt: ago(2 * DAY) },

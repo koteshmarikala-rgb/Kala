@@ -5,3 +5,5 @@ export * from './days';
 export * from './legal';
 export * from './star';
 export * from './suggest';
+export * from './names';
+export * from './choices';
