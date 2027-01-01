@@ -1,5 +1,5 @@
 import { KalaError, type FileKind } from '@kala/types';
-import { checkFile } from '@kala/business-logic';
+import { checkBytes, checkFile, cleanGif } from '@kala/business-logic';
 
 export interface Prepared { file: Blob; kind: FileKind; thumb: Blob | null; width: number; height: number; seconds?: number; previewUrl: string }
 
@@ -27,14 +27,15 @@ const event = (el: HTMLMediaElement, name: string) => new Promise<void>((ok, no)
 });
 
 /** Checks a chosen file against KALA's limits and makes its preview. */
-export async function prepare(file: File): Promise<Prepared> {
+export async function prepare(file: File, onProgress?: (part: number) => void): Promise<Prepared> {
   const kind = checkFile(file);
-  if (kind === 'audio') return { file, kind, thumb: null, width: 800, height: 800, previewUrl: URL.createObjectURL(file) };
+  checkBytes(kind, new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+  if (kind === 'audio') return { file: /mp4|m4a/.test(file.type) ? await (await import('./video')).cleanSound(file).catch(() => { throw unreadable(); }) : file, kind, thumb: null, width: 800, height: 800, previewUrl: URL.createObjectURL(file) };
   if (kind === 'image') {
     const bmp = await readImage(file), { width, height } = bmp;
     const thumb = await toJpeg(bmp, width, height, 900);
     // Animated GIFs would lose their movement if re-encoded.
-    const full = file.type === 'image/gif' ? file : await toJpeg(bmp, width, height, 2400);
+    const full = file.type === 'image/gif' ? new Blob([cleanGif(new Uint8Array(await file.arrayBuffer())) as BlobPart], { type: 'image/gif' }) : await toJpeg(bmp, width, height, 2400);
     return { file: full, kind, thumb, width, height, previewUrl: URL.createObjectURL(full) };
   }
   const previewUrl = URL.createObjectURL(file), v = document.createElement('video');
@@ -48,7 +49,8 @@ export async function prepare(file: File): Promise<Prepared> {
     v.currentTime = Math.min(1, v.duration / 3);
     await seeked;
     const thumb = await toJpeg(v, v.videoWidth, v.videoHeight, 900);
-    return { file, kind, thumb, width: v.videoWidth, height: v.videoHeight, seconds: v.duration, previewUrl };
+    const small = await (await import('./video')).shrink(file, v.duration, onProgress).catch((e) => { throw e instanceof KalaError ? e : unreadable(); });
+    return { file: small, kind, thumb, width: v.videoWidth, height: v.videoHeight, seconds: v.duration, previewUrl };
   } catch (e) { URL.revokeObjectURL(previewUrl); throw e; }
 }
 

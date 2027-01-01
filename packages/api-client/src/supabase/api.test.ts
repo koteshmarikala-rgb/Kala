@@ -959,6 +959,34 @@ describe.skipIf(!url)('Supabase', () => {
     await root.from('admins').delete().eq('user_id', back.id);
   }, 30000);
 
+  it('says how a work was made, shows links only what is public, and hands Discover out in pages', async () => {
+    const [art, fan] = await Promise.all([join('pagemaker'), join('pagefan')]);
+    const w = await share(art, `Linked ${stamp}`);
+    await art.api.updateWork(w, { title: `Linked ${stamp}`, description: '', discipline: 'Photography', tags: [`p${stamp}`], noAiTraining: true, ai: 'helped' });
+    expect((await visitor.work(w)).ai).toBe('helped');
+    const look = async (kind: string, target: string) => (await visitorDb.rpc('link_preview', { kind, target })).data as { title: string; picture: string; ai: string } | null;
+    const shown = (await look('work', w))!;
+    expect(shown).toMatchObject({ title: `Linked ${stamp}`, ai: 'helped' });
+    const at = `${process.env.SUPABASE_TEST_URL}/storage/v1/object/works/${shown.picture}`, headers = { apikey: process.env.SUPABASE_TEST_KEY! };
+    if (shown.picture) expect((await fetch(at, { headers })).ok).toBe(true);
+
+    for (let i = 0; i < 3; i++) await art.api.updateWork(await share(art, `Page ${i} ${stamp}`), { title: `Page ${i} ${stamp}`, description: '', discipline: 'Photography', tags: [`p${stamp}`], noAiTraining: true });
+    const rows = async (skip: number, most: number) => ((await fan.db.rpc('discover_works', { q: `#p${stamp}`, most, skip })).data as { id: string }[]).map((x) => x.id);
+    const all = await rows(0, 10);
+    expect(all).toHaveLength(4);
+    expect([...await rows(0, 2), ...await rows(2, 2)]).toEqual(all);
+    expect(await fan.api.discoverWorks({ q: `#p${stamp}`, page: 1 })).toEqual([]);
+    await fan.api.setBlocked(art.id, true);
+    expect(await rows(2, 2)).toEqual([]); // Later pages keep to the same rules.
+    await fan.api.setBlocked(art.id, false);
+
+    await root.from('works').update({ hidden: true }).eq('id', w);
+    expect(await look('work', w)).toBeNull();
+    if (shown.picture) expect((await fetch(at, { headers })).ok).toBe(false);
+    const t = await art.api.createTheatre({ name: `Quiet ${stamp}`, kind: 'arts', about: '', city: '', visibility: 'members', needsInvite: false });
+    expect(await look('theatre', typeof t === 'string' ? t : (t as { id: string }).id)).toBeNull();
+  }, 30000);
+
   it('takes complaints from people without an account, and counts use without names', async () => {
     const f = { kind: 'copyright' as const, name: 'Lata', email: `lata-${stamp}@example.com`, link: '', details: 'That is my photograph.' };
     const n = await visitor.fileComplaint(f);

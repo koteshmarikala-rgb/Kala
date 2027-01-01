@@ -18,7 +18,12 @@ export interface NewWork extends NewWorkFields {
   seconds?: number;
 }
 
-export interface Search { q?: string; discipline?: string; city?: string }
+export interface Search {
+  q?: string; discipline?: string; city?: string;
+  /** From 0. Without it, the best ones come at once. Each page has PAGE_SIZE at most, and a shorter one is the last. */
+  page?: number;
+}
+export const PAGE_SIZE = 24;
 export interface WorkSearch extends Search {
   /** 'new' is for works nobody has felt anything about yet. */
   mood?: Feeling | 'new';

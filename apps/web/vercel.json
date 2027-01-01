@@ -1,4 +1,53 @@
 {
   "buildCommand": "cd ../.. && pnpm exec turbo run typecheck --filter=@kala/web... && pnpm test && pnpm --filter @kala/web build",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/w/:id([0-9a-fA-F-]{36})",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|Pinterestbot|SkypeUriPreview|redditbot).*"
+        }
+      ],
+      "destination": "/api/preview?kind=work&id=:id"
+    },
+    {
+      "source": "/theatres/:id([0-9a-fA-F-]{36})",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|Pinterestbot|SkypeUriPreview|redditbot).*"
+        }
+      ],
+      "destination": "/api/preview?kind=theatre&id=:id"
+    },
+    {
+      "source": "/c/:id([0-9a-fA-F-]{36})",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|Pinterestbot|SkypeUriPreview|redditbot).*"
+        }
+      ],
+      "destination": "/api/preview?kind=collection&id=:id"
+    },
+    {
+      "source": "/challenges/:id([0-9a-fA-F-]{36})",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|Pinterestbot|SkypeUriPreview|redditbot).*"
+        }
+      ],
+      "destination": "/api/preview?kind=challenge&id=:id"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
 }

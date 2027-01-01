@@ -45,9 +45,9 @@ const theatreAudience = (t?: TheatreCard) => (t?.visibility === 'members' ? 'its
 /** An answer to a members-only work starts out in the same theatre. */
 function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDetail; original?: WorkDetail; theatreId?: string }) {
   const only = challenge?.disciplines.length ? challenge.disciplines : undefined;
-  const { draft, set } = useWorkDraft({ title: '', description: '', discipline: only?.length === 1 ? only[0]! : '', tags: '', noAiTraining: true, body: '', meaning: '', wantsFeedback: false });
+  const { draft, set } = useWorkDraft({ title: '', description: '', discipline: only?.length === 1 ? only[0]! : '', tags: '', noAiTraining: true, ai: 'none', body: '', meaning: '', wantsFeedback: false });
   const [media, setMedia] = useState<Prepared | null>(null), [written, setWritten] = useState(false);
-  const [own, setOwn] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [over, setOver] = useState(false);
+  const [own, setOwn] = useState(false), [busy, setBusy] = useState(false), [part, setPart] = useState(0), [error, setError] = useState(''), [over, setOver] = useState(false);
   const [where, setWhere] = useState(theatreId), [membersOnly, setMembersOnly] = useState(!!original?.membersOnly);
   const { act } = useAct(), navigate = useNavigate(), { data: me } = useSession();
   const { data: all } = useQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
@@ -59,9 +59,9 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
   const place = usePlace(challenge ? challenge.theatreId : theatre?.id);
   const choose = async (file?: File) => {
     if (!file) return;
-    setBusy(true); setError('');
-    try { const p = await prepare(file); if (media) URL.revokeObjectURL(media.previewUrl); setMedia(p); } catch (e) { setError(messageOf(e)); }
-    setBusy(false);
+    setBusy(true); setError(''); setPart(0);
+    try { const p = await prepare(file, setPart); if (media) URL.revokeObjectURL(media.previewUrl); setMedia(p); } catch (e) { setError(messageOf(e)); }
+    setBusy(false); setPart(0);
   };
   const write = (on: boolean) => {
     setWritten(on); setError('');
@@ -102,6 +102,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
             {media && <span className="font-medium text-green underline">Choose a different file</span>}
           </label>
         )}
+        {part > 0 && <div className="mt-4"><p id="shrinking">Making your video smaller, so it plays on any connection. You can fill in the rest.</p><div role="progressbar" aria-labelledby="shrinking" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)} className="mt-2 h-2 overflow-hidden rounded-full bg-line"><div className="h-full bg-green" style={{ width: `${part * 100}%` }} /></div></div>}
         <p role="alert" className="mt-3 text-danger">{error}</p>
       </div>
       <div className="space-y-5">
