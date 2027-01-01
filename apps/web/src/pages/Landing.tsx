@@ -104,6 +104,7 @@ export function SignIn() {
   const [email, setEmail] = useState(''), [sent, setSent] = useState(''), [busy, setBusy] = useState(false);
   const { act } = useAct(), { data: me } = useSession(), navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/';
+  const { data: google } = useQuery({ queryKey: ['google'], queryFn: () => api.googleReady(), staleTime: Infinity });
   if (me && !demo) return <Navigate to={me.onboarded ? from : '/welcome'} replace state={{ from }} />;
   const send = async () => {
     setBusy(true);
@@ -112,7 +113,6 @@ export function SignIn() {
     if (result === 'check_email') setSent(email.trim());
     if (result === 'signed_in') navigate((await api.session())?.onboarded ? from : '/welcome', { state: { from } });
   };
-  const { data: google } = useQuery({ queryKey: ['google'], queryFn: () => api.googleReady(), staleTime: Infinity });
   const withGoogle = async () => {
     setBusy(true);
     if (await act(() => (joiningWith('google'), api.signInWithGoogle(keepArrival(from)))) === 'signed_in') navigate((await api.session())?.onboarded ? from : '/welcome', { state: { from } });
