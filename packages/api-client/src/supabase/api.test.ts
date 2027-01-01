@@ -1027,4 +1027,25 @@ describe.skipIf(!url)('Supabase', () => {
     expect((await root.storage.from('avatars').list(eve.id)).data).toEqual([]);
     expect((await root.auth.admin.getUserById(eve.id)).data.user).toBeNull();
   });
+
+  it('works out first steps from what members did, and nothing else', async () => {
+    const [dee, eli] = await Promise.all([join('dee'), join('eli')]);
+    const start = await dee.api.guide();
+    expect(start.done).toEqual([]);
+    const id = await share(eli);
+    expect((await eli.api.guide()).done).toEqual(['share']);
+    expect((await eli.api.guide()).at).toMatchObject({ mean: id, reply: undefined });
+    expect((await dee.api.guide()).at).toMatchObject({ feel: id, say: id, meet: eli.name });
+    await dee.api.setFeeling(id, 'calm');
+    expect((await dee.api.guide()).done).toEqual(['feel']);
+    await dee.api.shareView(id, 'Rain on a tin roof');
+    await dee.api.requestConnection(eli.id, ask);
+    expect((await dee.api.guide()).done).toEqual(['feel', 'say', 'meet']);
+    const heard = await eli.api.guide();
+    expect([heard.done, heard.at.reply]).toEqual([['share'], id]);
+    await eli.api.addComment(id, 'Thank you', (await eli.api.work(id)).views[0]!.id);
+    await eli.api.createTheatre({ name: `Eli ${stamp}`, kind: 'group', about: '', city: '', visibility: 'public', needsInvite: false });
+    expect((await eli.api.guide()).done).toEqual(['share', 'theatre', 'reply']);
+    expect(await code(visitor.guide())).toBe('signed_out');
+  });
 });

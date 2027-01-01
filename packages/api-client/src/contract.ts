@@ -1,4 +1,5 @@
 import type {
+  GuideProgress,
   Arrival, ArtistCard, ChoiceKind, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ComplaintStatus, ConnectionView, Conversation, ConversationCard, Desk, Feeling, Happenings, HomeSections, LaunchNumbers, LoggedDecision, MemberState, NotificationKind,
   NotificationView, Profile, ProfileDetail, ReportTarget, PlaceCard, PlaceDetail, ReportView, ShowcaseCard, ShowcaseDetail, Standing, Suggestion, TheatreCard, TheatreDetail, TheatreRole, Update, UseNumbers, VideoCard, Win, WorkCard, WorkDetail,
 } from '@kala/types';
@@ -189,6 +190,8 @@ export interface KalaApi {
   sendMessage(personId: string, body: string): Promise<void>;
   markConversationRead(personId: string): Promise<void>;
 
+  /** How far the member is with their first steps, worked out from what they have done. Nothing is stored for it. */
+  guide(): Promise<GuideProgress>;
   /** `messages` counts conversations with something new. */
   badges(): Promise<{ messages: number; notifications: number; requests: number; reports: number }>;
   notifications(): Promise<NotificationView[]>;

@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { KalaError, type ErrorCode, type Profile } from '@kala/types';
-import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, suggest, type RawNotification } from '@kala/business-logic';
+import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, guideProgress, suggest, type RawNotification } from '@kala/business-logic';
 import { TERMS_VERSION, appealWords, challengeFields, check, collectionFields, commentBody, complaintFields, connectionRequest, decisionWords, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, suspensionFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { ChallengeFields, TheatreFields } from '@kala/schemas';
 import type { ArtistCard, HomeSections, NotificationView, ReportView, TheatreCard, WorkCard } from '@kala/types';
@@ -323,6 +323,26 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     async sendMessage(person, body) { await call('send_message', { person, message: check(messageBody, body) }); },
     markConversationRead: (person) => call('mark_conversation_read', { person }),
 
+    async guide() {
+      const me = await uid(), rows = async <T>(q: PromiseLike<{ data: unknown; error: Failure | null }>) => (done(await q) ?? []) as T[];
+      const own = done(await db.from('profiles').select('username').eq('id', me).single())!.username as string;
+      const [page, mates, sent, others, felt, said, heard, answers] = await Promise.all([
+        call<{ works: WorkCard[]; followingCount: number; connectionCount: number }>('profile_page', { name: own }),
+        rows(db.from('theatre_members').select('theatre_id').eq('user_id', me).neq('role', 'removed').limit(1)),
+        call<{ outgoing: unknown[] }>('my_connections'),
+        rows<{ id: string; owner: { username: string } }>(db.from('works').select('id, owner:profiles!works_owner_id_fkey(username)').neq('owner_id', me).eq('hidden', false).order('created_at', { ascending: false }).limit(60)),
+        rows<{ work_id: string }>(db.from('likes').select('work_id, works!inner(owner_id)').eq('user_id', me).neq('works.owner_id', me).order('created_at', { ascending: false }).limit(60)),
+        rows<{ work_id: string }>(db.from('comments').select('work_id, works!inner(owner_id)').eq('author_id', me).eq('is_view', true).neq('works.owner_id', me).order('created_at', { ascending: false }).limit(60)),
+        rows<{ id: string; work_id: string }>(db.from('comments').select('id, work_id, works!inner(owner_id)').eq('works.owner_id', me).eq('is_view', true).neq('author_id', me).order('created_at', { ascending: false }).limit(60)),
+        rows<{ parent_id: string }>(db.from('comments').select('parent_id, works!inner(owner_id)').eq('works.owner_id', me).eq('author_id', me).not('parent_id', 'is', null).order('created_at', { ascending: false }).limit(200)),
+      ]);
+      const answered = new Set(answers.map((r) => r.parent_id));
+      return guideProgress({
+        mine: page.works.filter((w) => w.ownerId === me), others: others.map((w) => ({ id: w.id, by: w.owner.username })),
+        felt: felt.map((l) => l.work_id), said: said.map((c) => c.work_id), waiting: heard.filter((c) => !answered.has(c.id)).map((c) => c.work_id),
+        replied: heard.some((c) => answered.has(c.id)), inTheatre: mates.length > 0, metSomeone: page.followingCount + page.connectionCount + sent.outgoing.length > 0,
+      });
+    },
     badges: () => call('badges'),
     async notifications() {
       const rows = await get<(RawNotification & { actor: Profile | null; work: WorkCard | null })[]>('my_notifications');

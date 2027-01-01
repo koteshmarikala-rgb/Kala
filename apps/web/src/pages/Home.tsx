@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Play, Plus } from 'lucide-react';
+import { Play, Plus } from 'lucide-react';
 import { INTERESTS, type Happenings, type HomeSections } from '@kala/types';
 import { ago, api, plural, useAct, useSession } from '../lib/api';
 import { ChallengePanel, ChallengeRows, CollectionTile, Cover, PairTile, VideoTile, Wall } from '../components/cards';
 import { ArtsNews, Happened, PostUpdate, Updates } from '../components/news';
 import { sentence } from './Activity';
+import { GuideCard } from '../components/Guide';
 import { Tile } from '../components/Logo';
 import { ShowcaseTile } from '../components/together';
 import { Perception } from '../components/Perception';
@@ -36,7 +37,7 @@ export function Home() {
         <div className="flex flex-wrap gap-2"><ButtonLink to="/upload"><Plus size={19} />Share something</ButtonLink><ButtonLink to="/watch" look="quiet"><Play size={18} />Watch</ButtonLink></div>
       </div>
       <Load q={q}>{(h) => <>
-        <FirstSteps h={h} />
+        <GuideCard />
         <LookFirst h={h} />
         <AskInterests />
         <div className="grid items-start gap-x-10 lg:grid-cols-[1.35fr_1fr]">
@@ -96,7 +97,7 @@ function LookFirst({ h }: { h: HomeSections }) {
   useEffect(() => { if (!looked.length && shown) setLooked([shown]); }, [looked, shown]);
   if (!w) return null;
   return (
-    <section className="mb-14">
+    <section id="look" className="mb-14 scroll-mt-20">
       <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-[28px] leading-tight font-semibold">Look at this one first</h2>{next && <button type="button" onClick={() => setLooked([...looked, next.id])} className="min-h-11 shrink-0 font-medium text-green underline underline-offset-4">Another one</button>}</div>
       <div className="grid items-start gap-6 lg:grid-cols-[1.2fr_1fr] lg:gap-10">
         <div className="min-w-0"><Link to={`/w/${w.id}`} aria-label={`${w.title} by ${w.owner.displayName}`} className="hang block max-h-[30rem] overflow-hidden rounded-[4px] [&>*]:max-h-[30rem] [&>*]:object-cover"><Cover work={w} /></Link>
@@ -175,36 +176,6 @@ function TheWall({ h }: { h: HomeSections }) {
       <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-[28px] leading-tight font-semibold">On the wall</h2>{now.more && <Link to={now.more} className="shrink-0 py-2 font-medium text-green underline underline-offset-4">See all</Link>}</div>
       {views.length > 1 && <div className="-mx-4 mb-7 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0 [&>*]:shrink-0">{views.map((v) => <Chip key={v.name} on={v === now} onClick={() => setChosen(v.name)}>{v.name}</Chip>)}</div>}
       <Wall key={now.name} works={now.works} />
-    </section>
-  );
-}
-
-const HIDDEN = 'kala-first-steps-hidden';
-/** For new members, until they've done all of it or put it away. Nothing here asks anyone to post. */
-function FirstSteps({ h }: { h: HomeSections }) {
-  const { data: me } = useSession();
-  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(HIDDEN) === me?.id; } catch { return false; } });
-  const on = !!me && !hidden;
-  const profile = useQuery({ queryKey: ['profile', me?.username, me?.id], queryFn: () => api.profile(me!.username), enabled: on });
-  const mine = useQuery({ queryKey: ['my-collections', me?.id], queryFn: () => api.myCollections(), enabled: on });
-  if (!on || !profile.data || !mine.data) return null;
-  const steps: { letter: 0 | 1 | 2 | 3; done: boolean; title: string; text: string; to: string }[] = [
-    { letter: 1, done: h.theatres.length > 0, title: 'Find your theatre', text: 'Your university, city or friends.', to: '/theatres' },
-    { letter: 0, done: profile.data.followingCount >= 3, title: 'Follow three people', text: 'Their new work comes to you.', to: '/discover' },
-    { letter: 3, done: mine.data.some((c) => c.count > 0 && !c.theatreId), title: 'Collect a work you love', text: 'Start a list in your own order.', to: '/discover?tab=works' },
-  ];
-  const left = steps.filter((s) => !s.done).length;
-  if (!left) return null;
-  const hide = () => { setHidden(true); try { localStorage.setItem(HIDDEN, me.id); } catch { /* storage refused */ } };
-  return (
-    <section className="mb-14">
-      <div className="mb-4 flex items-baseline justify-between gap-4"><h2 className="text-[28px] leading-tight font-semibold">Settle in</h2><button type="button" onClick={hide} className="min-h-11 shrink-0 text-muted underline underline-offset-4">Hide this</button></div>
-      <ul className="grid gap-4 md:grid-cols-3">{steps.map((s) => (
-        <li key={s.title}><Link to={s.to} className={`flex h-full items-center gap-4 rounded-2xl p-3 pr-5 ${s.done ? 'bg-green-soft' : 'hang bg-surface'}`}>
-          {s.done ? <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-green text-white"><Check size={28} aria-hidden /></span> : <Tile letter={s.letter} className="size-16 shrink-0 rounded-xl" />}
-          <span className="min-w-0"><span className="block text-lg leading-snug font-semibold">{s.title}</span><span className="block text-muted">{s.done ? 'Done' : s.text}</span></span>
-        </Link></li>))}
-      </ul>
     </section>
   );
 }

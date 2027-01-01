@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { DISCIPLINES, INTERESTS, NOTIFICATION_KINDS, STAGE_ROLES, type NotificationKind, type Profile, type StageRole } from '@kala/types';
 import { api, useAct, useSession } from '../lib/api';
+import { restartGuide } from '../components/Guide';
 import { prepareAvatar } from '../lib/media';
 import { Avatar, Button, Check, Chip, Confirm, Dialog, Field, Page, Title } from '../components/ui';
 
@@ -49,6 +50,9 @@ function Form({ me }: { me: Profile }) {
       <p className="text-muted">When KALA hides something of yours, the reason is here, and you can ask for another look. <Link to="/decisions" className="inline-flex min-h-11 items-center font-medium text-green underline">See decisions about my work</Link></p>
       <H>Your choices about data</H>
       <Check checked={!!me.countUse} onChange={(on) => act(() => api.setChoice('usage', on, USAGE_WORDING), on ? 'Saved. Thank you.' : 'Saved. KALA has stopped counting.')}>{USAGE_WORDING}</Check>
+      <H>First steps</H>
+      <p className="text-muted">Want the guide from your first day again?</p>
+      <Button look="quiet" className="mt-2" onClick={() => { restartGuide(me.id); navigate('/'); }}>Show me the first steps</Button>
       <H>Your data and account</H>
       <div className="flex flex-wrap gap-2">
         <Button look="quiet" onClick={async () => { const t = await act(() => api.exportData()); if (t) setCopy(t); }}>Get a copy of my data</Button>
