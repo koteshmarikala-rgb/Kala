@@ -8,3 +8,4 @@ export * from './suggest';
 export * from './names';
 export * from './choices';
 export * from './mp4';
+export * from './guide';

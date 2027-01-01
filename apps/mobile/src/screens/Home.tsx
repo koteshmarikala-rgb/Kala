@@ -10,6 +10,7 @@ import { newerVersion } from '../lib/backend';
 import { firstStepsHidden, hideFirstSteps } from '../lib/draft';
 import { useNav } from '../lib/nav';
 import { C } from '../theme';
+import { FirstSteps } from '../components/first';
 import { Arts, setArt, useArt } from '../components/arts';
 import { asPieces, canvases, Quilt, type Piece } from '../components/canvas';
 import { Crest } from '../components/cards';
@@ -71,10 +72,11 @@ function Canvases({ works: everything, challenge, h, theatre, fresh }: { fresh?:
     <View style={{ paddingBottom: inset.bottom + 110 }}>
       <Newer />
       <Latest />
+      <FirstSteps />
       {(art || new Set(everything.map((w) => w.discipline)).size > 1) && <Arts has={everything.map((w) => w.discipline)} style={{ marginLeft: 16, marginBottom: 12 }} />}
       {art && !works.length && <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T size={17} color={C.muted}>No {art.toLowerCase()} on this canvas yet.</T><Button look="quiet" label="Show all arts" onPress={() => setArt(null)} /></View>}
       <Quilt pieces={first} wide={width} fresh={fresh} onOpen={open} />
-      <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}<NextStep h={h} />{!everything.length && <T center color={C.muted} style={{ marginBottom: 18 }}>Nobody has added anything yet. Your piece can be the first.</T>}</View>
+      <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}{!everything.length && <T center color={C.muted} style={{ marginBottom: 18 }}>Nobody has added anything yet. Your piece can be the first.</T>}</View>
       <AskInterests />
       {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}
       <More />
@@ -128,24 +130,3 @@ function More() {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 12 }}>{ways.map(([label, I, back, go]) => <Pressable key={label} accessibilityRole="button" onPress={go} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: 72, borderRadius: 18, backgroundColor: back, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.8 : 1 })}><I size={24} color="#fff" /><T head size={20} color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</T></Pressable>)}</View>;
 }
 
-/** For new members: the next useful thing, one at a time, until it's all done or put away. Never asks anyone to post. */
-function NextStep({ h }: { h: HomeSections }) {
-  const { data: me } = useSession(), nav = useNav(), [hidden, setHidden] = useState(true), id = me?.id;
-  useEffect(() => { let on = true; if (id) firstStepsHidden(id).then((x) => { if (on) setHidden(x); }); return () => { on = false; }; }, [id]);
-  const on = !!me && !hidden;
-  const profile = useScreenQuery({ queryKey: ['profile', me?.username, id], queryFn: () => api.profile(me!.username), enabled: on });
-  const mine = useScreenQuery({ queryKey: ['my-collections', id], queryFn: () => api.myCollections(), enabled: on });
-  if (!on || !profile.data || !mine.data) return null;
-  const steps: { done: boolean; title: string; text: string; go: () => void }[] = [
-    { done: h.theatres.length > 0, title: 'Find your theatre', text: 'Your university, city or friends', go: () => nav.navigate('AllTheatres') },
-    { done: profile.data.followingCount + profile.data.connectionCount >= 3, title: 'Meet three people who fit', text: 'The hello is already written', go: () => nav.navigate('Meet') },
-    { done: mine.data.some((c) => c.count > 0 && !c.theatreId), title: 'Keep a work you love', text: 'Tap the ribbon beside its name', go: () => nav.navigate('Discover', { tab: 'works' }) },
-  ], next = steps.find((s) => !s.done);
-  if (!next) return null;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 16, backgroundColor: C.surface, marginBottom: 12 }}>
-      <Pressable accessibilityRole="button" onPress={next.go} style={{ flex: 1, padding: 16 }}><T size={18} w={600}>{next.title}</T><T color={C.muted}>{next.text}</T></Pressable>
-      <IconButton label="Hide this" icon={X} color={C.muted} onPress={() => { setHidden(true); hideFirstSteps(me.id); }} />
-    </View>
-  );
-}

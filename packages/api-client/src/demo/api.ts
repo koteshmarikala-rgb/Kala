@@ -3,7 +3,7 @@ import {
   type Message, type Place, type PlaceCard, type Profile, type ShowcaseCard, type TheatreCard, type Update, type Win, type WorkCard,
 } from '@kala/types';
 import {
-  DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, indiaDay, scoreArtist, scoreWork, suggest, type Taste,
+  DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, guideProgress, indiaDay, scoreArtist, scoreWork, suggest, type Taste,
 } from '@kala/business-logic';
 import { TERMS_VERSION, appealWords, challengeFields, check, collectionFields, commentBody, complaintFields, connectionRequest, decisionWords, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, suspensionFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import { PAGE_SIZE, type KalaApi, type Search, type WorkSearch } from '../contract';
@@ -995,6 +995,17 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     }),
     markConversationRead: write((id: string) => { const me = need().id; for (const m of d.messages) if (m.to === me && m.from === id) m.read = true; }),
 
+    guide: read(() => {
+      const me = need().id, newest = works().sort(by((w) => w.createdAt)), others = newest.filter((w) => w.ownerId !== me), theirs = new Set(others.map((w) => w.id));
+      const mine = newest.filter((w) => w.ownerId === me), heard = d.comments.filter((c) => c.isView && c.authorId !== me && canSee(c.authorId) && mine.some((w) => w.id === c.workId)).sort(by((c) => c.createdAt));
+      const answered = (id: string) => d.comments.some((c) => c.parentId === id && c.authorId === me);
+      return guideProgress({
+        mine: mine.map((w) => ({ id: w.id, hasMeaning: !!w.meaning })), others: others.map((w) => ({ id: w.id, by: person(w.ownerId)!.username })),
+        felt: d.likes.filter((l) => l.a === me && theirs.has(l.b)).sort(by((l) => l.at)).map((l) => l.b), said: d.comments.filter((c) => c.isView && c.authorId === me && theirs.has(c.workId)).map((c) => c.workId),
+        waiting: heard.filter((c) => !answered(c.id)).map((c) => c.workId), replied: heard.some((c) => answered(c.id)),
+        inTheatre: d.members.some((m) => m.a === me && m.role !== 'removed'), metSomeone: d.follows.some((f) => f.a === me) || d.connections.some((c) => c.from === me || (c.to === me && c.status === 'accepted')),
+      });
+    }),
     badges: read(() => {
       const p = meRow();
       if (!p) return { messages: 0, notifications: 0, requests: 0, reports: 0 };

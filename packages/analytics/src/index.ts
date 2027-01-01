@@ -16,6 +16,8 @@ export interface Events {
   maker_ask: { from: 'work' | 'upload' };
   place_add: Record<string, never>;
   showcase_create: { works: number };
+  guide_step: { step: string };
+  guide_skip: { step: string };
   follow: { source: 'discover' | 'profile' | 'work' | 'onboarding' };
   like: Record<string, never>;
   feeling: { feeling: string };

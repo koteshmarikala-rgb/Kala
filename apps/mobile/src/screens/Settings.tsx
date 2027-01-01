@@ -7,6 +7,7 @@ import { chooseAvatar } from '../lib/media';
 import { useNav, type Props } from '../lib/nav';
 import { C } from '../theme';
 import { LegalLinks } from './Landing';
+import { restartGuide } from '../components/first';
 import { YourData } from '../components/account';
 import { Complaint, FollowComplaint } from '../components/complaint';
 import { Go, Heading, T } from '../components/text';
@@ -43,6 +44,7 @@ function Form({ me }: { me: Profile }) {
       <Part title="Tell me about">{(Object.keys(NOTIFICATION_KINDS) as NotificationKind[]).filter((k) => k !== 'content_hidden').map((k) => <Check key={k} on={!me.mutedNotifications.includes(k)} onChange={(on) => act(() => api.setNotificationMuted(k, !on))}>{NOTIFICATION_KINDS[k]}</Check>)}</Part>
       <Part title="Blocked people">{blocked?.length ? blocked.map((p) => <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}><Avatar person={p} /><T w={500} style={{ flex: 1 }}>{p.displayName}</T><Button look="quiet" label="Unblock" onPress={() => act(() => api.setBlocked(p.id, false), `${p.displayName} is unblocked.`)} /></View>) : <T color={C.muted}>You haven’t blocked anyone.</T>}</Part>
       {me.isAdmin && <Part title="Moderation"><Button look="quiet" label="See reports" onPress={() => nav.navigate('Moderation')} /></Part>}
+      <Part title="First steps"><T color={C.muted}>Want the guide from your first day again?</T><Button look="quiet" label="Show me the first steps" onPress={() => { restartGuide(me.id); nav.popTo('Start'); }} style={{ marginTop: 10 }} /></Part>
       <Part title="Decisions"><T color={C.muted}>When KALA hides something of yours, the reason is here, and you can ask for another look.</T><Button look="quiet" label="See decisions about my work" onPress={() => nav.navigate('Decisions')} style={{ marginTop: 10 }} /></Part>
       <Part title="Your choices about data"><Check on={!!me.countUse} onChange={(on) => act(() => api.setChoice('usage', on, USAGE_WORDING), on ? 'Saved. Thank you.' : 'Saved. KALA has stopped counting.')}>{USAGE_WORDING}</Check></Part>
       <View style={{ marginTop: 32 }}><YourData /></View>

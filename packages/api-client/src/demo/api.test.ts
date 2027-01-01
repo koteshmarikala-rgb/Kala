@@ -413,3 +413,12 @@ it('holds work reported for nudity, and keeps removed comments for an appeal', a
   expect((await api.work('dusk')).id).toBe('dusk');
   expect(await code(api.decisionLog())).toBe('not_allowed');
 });
+
+it('knows a new member’s first steps from what they did', async () => {
+  await as('ananya');
+  const before = await api.guide(), id = before.at.feel!;
+  await api.setFeeling(id, 'calm');
+  const after = await api.guide();
+  expect(after.done).toContain('feel');
+  expect(after.at.feel).not.toBe(id);
+});

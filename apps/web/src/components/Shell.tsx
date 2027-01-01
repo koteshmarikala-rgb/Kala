@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Bell, Compass, House, Layers, MessageCircle, Play, Plus, ShieldCheck, Theater, UsersRound } from 'lucide-react';
 import type { DemoApi } from '@kala/api-client';
 import { api, demo, plural, useAct, useSession, useVisits } from '../lib/api';
+import { GuideNext } from './Guide';
 import { Logo } from './Logo';
 import { Avatar, Button, ButtonLink, Dialog } from './ui';
 
@@ -66,6 +67,7 @@ export function Shell({ embedded }: { embedded?: boolean }) {
             </>
           ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <><Link to="/watch" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Watch</Link><Link to="/theatres" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Theatres</Link><ButtonLink to="/signin" state={pathname === '/signin' ? here.state : { from: pathname }}>Join or sign in</ButtonLink></>}
         </div>
+        {member && <GuideNext />}
       </header>
       <main id="main"><Outlet /></main>
       {!writing && <footer className="border-t border-line px-4 py-8 text-center text-[15px] text-muted">

@@ -619,3 +619,7 @@ export interface UseNumbers {
   events: { event: string; week: number; before: number }[];
   errors: { message: string; place: string; platform: string; version: string; n: number; lastAt: string }[];
 }
+
+export type GuideStep = 'share' | 'mean' | 'feel' | 'say' | 'theatre' | 'meet' | 'reply';
+/** First steps a member has taken. `at` says where a step can happen: a work's id, a username for `meet`, or empty for anywhere. */
+export interface GuideProgress { done: GuideStep[]; at: Partial<Record<GuideStep, string>> }
