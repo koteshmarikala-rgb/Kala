@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { DISCIPLINES, INTERESTS, NOTIFICATION_KINDS, STAGE_ROLES, type NotificationKind, type Profile, type StageRole } from '@kala/types';
 import { api, useAct, useSession } from '../lib/api';
+import { useSignOut } from '../components/AccountMenu';
 import { restartGuide } from '../components/Guide';
 import { prepareAvatar } from '../lib/media';
 import { Avatar, Button, Check, Chip, Confirm, Dialog, Field, Page, Title } from '../components/ui';
@@ -17,7 +18,7 @@ export function Settings() {
 }
 
 function Form({ me }: { me: Profile }) {
-  const { act, say } = useAct(), navigate = useNavigate();
+  const { act, say } = useAct(), navigate = useNavigate(), signOut = useSignOut();
   const [f, setF] = useState({ displayName: me.displayName, bio: me.bio, city: me.city, showCity: me.showCity, link: me.link, disciplines: me.disciplines, interests: me.interests, stageRoles: me.stageRoles, showTheatres: me.showTheatres });
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const [copy, setCopy] = useState(''), [deleting, setDeleting] = useState(false);
@@ -56,7 +57,7 @@ function Form({ me }: { me: Profile }) {
       <H>Your data and account</H>
       <div className="flex flex-wrap gap-2">
         <Button look="quiet" onClick={async () => { const t = await act(() => api.exportData()); if (t) setCopy(t); }}>Get a copy of my data</Button>
-        <Button look="quiet" onClick={async () => { navigate('/'); await act(() => api.signOut(), 'You’re signed out.'); }}>Sign out</Button>
+        <Button look="quiet" onClick={signOut}>Sign out</Button>
         <Button look="bare" className="!text-danger" onClick={() => setDeleting(true)}>Delete my account</Button>
       </div>
       {copy && <Dialog wide title="Your data" onClose={() => setCopy('')}><textarea readOnly aria-label="Your data" className="field font-mono !text-sm" rows={14} value={copy} /><Button className="mt-4" onClick={() => navigator.clipboard.writeText(copy).then(() => say('Copied.'), () => say('Select the text and copy it.'))}>Copy all</Button></Dialog>}

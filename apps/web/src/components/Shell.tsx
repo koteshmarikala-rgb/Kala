@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Bell, Compass, House, Layers, MessageCircle, Play, Plus, ShieldCheck, Theater, UsersRound } from 'lucide-react';
 import type { DemoApi } from '@kala/api-client';
 import { api, demo, plural, useAct, useSession, useVisits } from '../lib/api';
+import { AccountMenu, useSignOut } from './AccountMenu';
 import { GuideNext } from './Guide';
 import { Logo } from './Logo';
 import { Avatar, Button, ButtonLink, Dialog } from './ui';
@@ -40,9 +41,8 @@ export function Shell({ embedded }: { embedded?: boolean }) {
   const here = useLocation(), { pathname } = here;
   const writing = pathname.startsWith('/messages'); // Messages fill the screen, so there's no footer.
   const messages = badges?.messages ?? 0, requests = badges?.requests ?? 0;
-  const member = !!me?.onboarded;
+  const member = !!me?.onboarded, signOut = useSignOut();
   useVisits(member ? me.id : undefined);
-  const mine = `/u/${me?.username}`;
   return (
     <div style={{ '--demo-bar': demo ? '44px' : '0px' } as CSSProperties} className={`min-h-dvh ${!member ? '' : writing ? 'pb-16 md:pb-0' : 'pb-20 md:pb-0'}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-3">Skip to content</a>
@@ -63,9 +63,9 @@ export function Shell({ embedded }: { embedded?: boolean }) {
               <NavLink to="/messages" aria-label={`Messages, ${plural(messages, 'conversation')} with something new`} title="Messages" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><MessageCircle size={22} /><Badge n={messages} className="max-lg:hidden" /><Badge n={messages + requests} className="lg:hidden" /></NavLink>
               <NavLink to="/connections" aria-label={`Connections, ${requests} requests`} title="Connections" className="relative hidden lg:flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><UsersRound size={22} /><Badge n={requests} /></NavLink>
               <NavLink to="/notifications" aria-label={`Notifications, ${badges?.notifications ?? 0} new`} title="Notifications" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><Bell size={22} /><Badge n={badges?.notifications} /></NavLink>
-              <Link to={mine} aria-label="Your profile" className="ml-1 shrink-0"><Avatar person={me} size={36} /></Link>
+              <AccountMenu me={me} />
             </>
-          ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <><Link to="/watch" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Watch</Link><Link to="/theatres" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Theatres</Link><ButtonLink to="/signin" state={pathname === '/signin' ? here.state : { from: pathname }}>Join or sign in</ButtonLink></>}
+          ) : me ? <>{pathname !== '/welcome' && <Link to="/welcome" className="flex min-h-11 items-center px-2 font-medium text-green underline">Finish joining</Link>}<Button look="bare" onClick={signOut}>Sign out</Button></> : <><Link to="/watch" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Watch</Link><Link to="/theatres" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Theatres</Link><ButtonLink to="/signin" state={pathname === '/signin' ? here.state : { from: pathname }}>Join or sign in</ButtonLink></>}
         </div>
         {member && <GuideNext />}
       </header>
