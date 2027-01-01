@@ -13,16 +13,18 @@ import { Avatar, Button, IconButton, Input, Menu, Sheet, type Icon } from './ui'
 
 export const FEELING_ICONS: Record<Feeling, Icon> = { moved: Heart, smile: Smile, calm: Waves, think: Lightbulb, create: Brush };
 const SHORT: Record<Feeling, string> = { moved: 'Moved me', smile: 'Made me smile', calm: 'Calmed me', think: 'Made me think', create: 'Want to create' };
+/** Each feeling has its own light. */
+export const FEELING_LIGHT: Record<Feeling, string> = { moved: '#ff7d66', smile: '#f6b022', calm: '#4fc9c0', think: '#b79bff', create: '#7fb2ff' };
 const ALL = Object.keys(FEELINGS) as Feeling[];
 
 /** One tap says how it felt. A second tap takes it back. */
 function Feelings({ w }: { w: WorkDetail }) {
   const { act } = useAct(), gate = useGate();
   return (
-    <View accessibilityLabel="How did it make you feel?" style={{ flexDirection: 'row', paddingHorizontal: 8 }}>{ALL.map((f) => { const I = FEELING_ICONS[f], on = w.feeling === f; return (
+    <View accessibilityLabel="How did it make you feel?" style={{ flexDirection: 'row', paddingHorizontal: 8 }}>{ALL.map((f) => { const I = FEELING_ICONS[f], on = w.feeling === f, light = FEELING_LIGHT[f]; return (
       <Pressable key={f} accessibilityRole="button" accessibilityLabel={FEELINGS[f]} accessibilityState={{ selected: on }} onPress={() => gate(() => { if (!on) track('feeling', { feeling: f }); act(() => api.setFeeling(w.id, on ? null : f)); })} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}>
-        <View style={[s.round, on && { backgroundColor: C.main }]}><I size={24} color={on ? C.night : C.ink} /></View>
-        <T center size={13} w={on ? 700 : 500} color={on ? C.main : C.deep} numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ lineHeight: 16 }}>{SHORT[f]}</T>
+        <View style={[s.round, { backgroundColor: on ? light : `${light}2e` }]}><I size={28} color={on ? C.night : light} /></View>
+        <T center size={14} w={on ? 700 : 500} color={on ? light : C.deep} numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ lineHeight: 17 }}>{SHORT[f]}</T>
       </Pressable>); })}</View>
   );
 }
@@ -40,9 +42,9 @@ const STARTS = ['It reminds me of ', 'I notice ', 'It feels like '];
 export function Feel({ w, asking, onAsk }: { w: WorkDetail; /** The question is open. */ asking: boolean; onAsk: (on: boolean) => void }) {
   const { act } = useAct(), nav = useNav(), gate = useGate(), [body, setBody] = useState(''), [busy, setBusy] = useState(false), name = firstName(w.owner), v = w.myView, last = v?.replies.at(-1);
   if (!w.feeling && !v) return (
-    <View style={{ gap: 14 }}><T size={18} w={600} center>How does it make you feel?</T><View style={{ marginHorizontal: -8 }}><Feelings w={w} /></View></View>
+    <View style={{ gap: 14 }}><Heading size={23} center>How does it make you feel?</Heading><View style={{ marginHorizontal: -8 }}><Feelings w={w} /></View></View>
   );
-  const felt = w.feeling && <View style={{ flexDirection: 'row' }}><Pressable accessibilityRole="button" accessibilityLabel={`${SHORT[w.feeling]}. Change`} onPress={() => act(() => api.setFeeling(w.id, null))} style={[s.felt, { backgroundColor: C.main }]}><Mark f={w.feeling} color={C.night} /><T w={700} color={C.night}>{SHORT[w.feeling]}</T><X size={16} color={C.night} /></Pressable></View>;
+  const felt = w.feeling && <View style={{ flexDirection: 'row' }}><Pressable accessibilityRole="button" accessibilityLabel={`${SHORT[w.feeling]}. Change`} onPress={() => act(() => api.setFeeling(w.id, null))} style={[s.felt, { backgroundColor: FEELING_LIGHT[w.feeling] }]}><Mark f={w.feeling} color={C.night} /><T w={700} color={C.night}>{SHORT[w.feeling]}</T><X size={16} color={C.night} /></Pressable></View>;
   if (!v && asking) {
     const send = () => gate(async () => {
       setBusy(true);
@@ -69,7 +71,7 @@ export function Feel({ w, asking, onAsk }: { w: WorkDetail; /** The question is 
     </View>
   );
 }
-const Mark = ({ f, color = C.main }: { f: Feeling; color?: string }) => { const I = FEELING_ICONS[f]; return <I size={18} color={color} />; };
+const Mark = ({ f, color = FEELING_LIGHT[f] }: { f: Feeling; color?: string }) => { const I = FEELING_ICONS[f]; return <I size={18} color={color} />; };
 
 const MOST = 4;
 /** The artist's side: one card for each person, and the ones still waiting come first. */
@@ -103,7 +105,7 @@ function Exchange({ v, w, feeling, artist }: { v: CommentView; w: WorkDetail; fe
   return (
     <View style={{ borderRadius: 20, backgroundColor: C.soft, padding: 16, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username: v.author.username })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>{artist && <Avatar person={v.author} size={44} />}<View style={{ flex: 1 }}><T w={600} color={artist ? C.ink : C.muted}>{artist ? v.author.displayName : 'You saw'}</T>{feeling && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Mark f={feeling} /><T size={15} color={C.main}>{artist ? THEY[feeling] : SHORT[feeling]}</T></View>}</View></Pressable>
+        <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username: v.author.username })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>{artist && <Avatar person={v.author} size={44} />}<View style={{ flex: 1 }}><T w={600} color={artist ? C.ink : C.muted}>{artist ? v.author.displayName : 'You saw'}</T>{feeling && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Mark f={feeling} /><T size={15} color={FEELING_LIGHT[feeling]}>{artist ? THEY[feeling] : SHORT[feeling]}</T></View>}</View></Pressable>
         <IconButton label={artist ? `More about what ${v.author.displayName} saw` : 'More about what you saw'} icon={Ellipsis} color={C.muted} onPress={() => setOpen('menu')} />
       </View>
       <T head size={21} style={{ lineHeight: 28 }}>{v.body}</T>
@@ -150,6 +152,6 @@ export function HelloSheet({ person: p, reason, hello, source, onClose }: { pers
 export const Quiet = ({ children }: { children: ReactNode }) => <View style={{ borderRadius: 20, backgroundColor: C.surface, padding: 18, gap: 8 }}>{children}</View>;
 
 const s = StyleSheet.create({
-  round: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  round: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
   felt: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, backgroundColor: C.soft, paddingHorizontal: 14, minHeight: 44 },
 });
