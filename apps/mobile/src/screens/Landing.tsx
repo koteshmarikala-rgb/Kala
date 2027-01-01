@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, demo, useAct, useScreenQuery, useSession } from '../lib/app';
@@ -22,6 +22,7 @@ const PROMISES = ['Free, whether you make things or love what others make.', 'Yo
 
 /** The first thing a visitor sees: a real canvas, what KALA is, and one way in. */
 export function Landing() {
+  useGoogle(); // Asked early, so that the sign-in page is ready when it opens.
   const nav = useNav(), inset = useSafeAreaInsets(), { width, height } = useWindowDimensions(), { data } = useScreenQuery({ queryKey: ['featured'], queryFn: () => api.featured() }), works = data?.works ?? [], tall = Math.max(300, height * 0.5);
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.canvas }} contentContainerStyle={{ paddingBottom: inset.bottom + 24 }}>
@@ -42,6 +43,7 @@ export function Landing() {
 }
 
 const GoogleMark = () => <Svg viewBox="0 0 48 48" width={21} height={21}><Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><Path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><Path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></Svg>;
+const useGoogle = () => useScreenQuery({ queryKey: ['google'], queryFn: () => api.googleReady(), staleTime: 300_000 });
 /** How they're joining. Only right while the app stays open, and only used for a count. */
 export const joining: { method: 'email' | 'google' } = { method: 'email' };
 
@@ -50,7 +52,7 @@ export const trouble: { text: string | null } = { text: null };
 
 export function SignIn({ navigation: nav }: Props<'SignIn'>) {
   const [email, setEmail] = useState(sampleEmail), [sent, setSent] = useState(''), [busy, setBusy] = useState(false), [problem] = useState(trouble.text);
-  const { act } = useAct(), { data: me } = useSession(), { data: google } = useScreenQuery({ queryKey: ['google'], queryFn: () => api.googleReady(), staleTime: 300_000 });
+  const { act } = useAct(), { data: me } = useSession(), { data: google, isPending: asking } = useGoogle();
   const withGoogle = async () => { setBusy(true); joining.method = 'google'; await act(() => api.signInWithGoogle('')); setBusy(false); };
   useEffect(() => { trouble.text = null; }, []);
   useEffect(() => { if (me && nav.canGoBack()) nav.popTo('Start'); }, [me, nav]);
@@ -73,6 +75,8 @@ export function SignIn({ navigation: nav }: Props<'SignIn'>) {
       <Title sub={google ? 'No password needed.' : 'No password needed. We’ll email you a link that signs you in.'}>Join or sign in</Title>
       {problem && <Notice>{problem}</Notice>}
       <View style={{ gap: 16 }}>
+        {/* Keeps its place while KALA finds out, so that nothing moves under a finger. */}
+        {asking && <View style={{ height: 54, justifyContent: 'center' }}><ActivityIndicator accessibilityLabel="Loading" color={C.main} /></View>}
         {google && <>
           <Pressable accessibilityRole="button" disabled={busy} onPress={withGoogle} style={({ pressed }) => ({ minHeight: 54, borderRadius: 27, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, opacity: pressed || busy ? 0.7 : 1 })}><GoogleMark /><T size={17} w={600} color="#1f1f1f">Continue with Google</T></Pressable>
           {!demo && <T size={15} color={C.muted}>Google opens in your browser. Afterwards, tap “Open KALA” to come back here.</T>}

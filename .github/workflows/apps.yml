@@ -55,8 +55,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            bash apps/mobile/scripts/try-android.sh kala.apk shots
-            cd apps/mobile/android && ./gradlew :kala-video:connectedDebugAndroidTest --no-daemon -PreactNativeArchitectures=x86_64
+            bash apps/mobile/scripts/try-android.sh kala.apk shots; app=$?; cd apps/mobile/android && ./gradlew :kala-video:connectedDebugAndroidTest --no-daemon -PreactNativeArchitectures=x86_64 && [ $app = 0 ]
       - name: Publish the Android file and pictures
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
