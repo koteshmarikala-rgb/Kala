@@ -118,6 +118,11 @@ export interface Profile {
   createdAt: string;
 }
 
+/** What the artist chooses. */
+export const AI_USES = { none: 'Made by me', helped: 'Made with AI help', made: 'Made by AI' } as const;
+export type AiUse = keyof typeof AI_USES;
+/** What everyone else reads. */
+export const AI_LABELS: Record<AiUse, string> = { none: 'Made without AI', helped: 'Made with AI help', made: 'Made by AI' };
 export interface Work {
   id: string;
   ownerId: string;
@@ -129,6 +134,8 @@ export interface Work {
   width: number;
   height: number;
   noAiTraining: boolean;
+  /** How it was made. Empty for work shared before KALA asked. */
+  ai?: AiUse | null;
   /** The artist would like to hear what works and what to try. */
   wantsFeedback: boolean;
   ownershipConfirmed: boolean;

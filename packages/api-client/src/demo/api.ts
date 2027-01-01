@@ -6,7 +6,7 @@ import {
   DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, indiaDay, scoreArtist, scoreWork, suggest, type Taste,
 } from '@kala/business-logic';
 import { TERMS_VERSION, appealWords, challengeFields, check, collectionFields, commentBody, complaintFields, connectionRequest, decisionWords, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, suspensionFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
-import type { KalaApi, Search, WorkSearch } from '../contract';
+import { PAGE_SIZE, type KalaApi, type Search, type WorkSearch } from '../contract';
 import type { ActionRow, ConnectionRow, Data, MessageRow, ProfileRow, Store, WorkRow } from './store';
 import { seed } from './seed';
 import { drawArt } from './art';
@@ -381,6 +381,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     if (c.isPublic || roleIn(c.theatreId, w.ownerId)) notify(w.ownerId, 'collect', { workId });
   };
 
+  const paged = <T,>(s: Search, all: () => T[]) => (s.page === undefined ? all() : all().slice(s.page * PAGE_SIZE, (s.page + 1) * PAGE_SIZE));
   const signInAs = (e: string, name = '') => {
     let p = d.profiles.find((x) => x.email === e);
     if (!p) {
@@ -574,25 +575,25 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     }),
     deleteUpdate: write((id: string) => { const u = d.updates.find((x) => x.id === id); if (u) { runs(u.theatreId); d.updates = d.updates.filter((x) => x !== u); } }),
     cities: read(() => [...new Set(d.profiles.filter((p) => p.onboarded && canSee(p.id)).map(publicCity).filter(Boolean))].sort()),
-    discoverArtists: read((s: Search) => {
+    discoverArtists: read((s: Search) => paged(s, () => {
       const q = query(s), taste = myTaste();
       const list = q
         ? d.profiles.filter((p) => p.onboarded && p.id !== d.me && canSee(p.id) && matches(q.replace(/^[@#]/, ''), p.displayName, p.username, ...p.disciplines, ...p.interests)).map((p) => toArtist(p, taste))
         : recommendedArtists();
       return list.filter((a) => (!s.discipline || a.disciplines.includes(s.discipline as never)) && (!s.city || a.city === s.city));
-    }),
-    discoverWorks: read((s: WorkSearch) => {
+    })),
+    discoverWorks: read((s: WorkSearch) => paged(s, () => {
       const q = query(s);
       return recommendedWorks().concat(q ? works().filter((w) => w.ownerId === d.me || myTaste()?.collected.has(w.id)).map((w) => toWork(w)) : []).filter((w, i, all) =>
         all.findIndex((x) => x.id === w.id) === i
         && (!q || (q.startsWith('#') ? w.tags.some((t) => t.startsWith(q.slice(1))) : matches(q, w.title, w.owner.displayName, ...w.tags)))
         && (!s.discipline || w.discipline === s.discipline) && (!s.city || w.owner.city === s.city) && (!s.mood || (w.mood ?? 'new') === s.mood));
-    }),
-    discoverCollections: read((s: Search) => {
+    })),
+    discoverCollections: read((s: Search) => paged(s, () => {
       const q = query(s).replace(/^#/, '');
       return recommendedCollections().filter((c) => (!q || matches(q, c.title, c.description, c.owner.displayName))
         && (!s.discipline || worksIn(c.id).some((w) => w.discipline === s.discipline)) && (!s.city || c.owner.city === s.city));
-    }),
+    })),
     notInterested: write((id: string) => { notSelf(id); d.dismissed = toggle(d.dismissed, id, true); }),
 
     videos: read(() => works().filter((w) => w.mediaKind === 'video').sort(by((w) => w.createdAt)).map((w) => ({ ...toWork(w), mediaUrl: url(w.media)! }))),

@@ -138,7 +138,7 @@ export function seed(now: number): Data {
     const a = ART[art];
     return {
       id: art, ownerId, title, description, discipline, tags, mediaKind: body ? 'text' : clip ? 'video' : tone ? 'audio' : 'image', body, challengeId: challenge, theatreId: theatre, membersOnly, picked, interpretsId: interprets, width: clip?.[0] ?? a?.w ?? 800, height: clip?.[1] ?? a?.h ?? 800, noAiTraining: true, meaning: MEANINGS[art], placeId: theatre === 'musi' ? PLACES.find((p) => p[4].split(' ').includes(art))?.[0] : undefined, wantsFeedback: ['monsoon', 'weave', 'film', 'lane', 'dusk'].includes(art),
-      ownershipConfirmed: true, hidden: false, createdAt: ago(days * DAY - 3 * HOUR), media: body ? null : clip ? `clip:${art}` : tone ? `tone:${tone}` : `art:${art}`, thumb: clip ? `poster:${art}` : a ? `art:${art}` : null,
+      ai: art === 'arches' ? 'helped' : 'none', ownershipConfirmed: true, hidden: false, createdAt: ago(days * DAY - 3 * HOUR), media: body ? null : clip ? `clip:${art}` : tone ? `tone:${tone}` : `art:${art}`, thumb: clip ? `poster:${art}` : a ? `art:${art}` : null,
     };
   });
   const owner = (id: string) => works.find((w) => w.id === id)!.ownerId;

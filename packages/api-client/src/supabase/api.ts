@@ -4,7 +4,7 @@ import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifica
 import { TERMS_VERSION, appealWords, challengeFields, check, collectionFields, commentBody, complaintFields, connectionRequest, decisionWords, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, suspensionFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { ChallengeFields, TheatreFields } from '@kala/schemas';
 import type { ArtistCard, HomeSections, NotificationView, ReportView, TheatreCard, WorkCard } from '@kala/types';
-import type { KalaApi, Search, WorkSearch } from '../contract';
+import { PAGE_SIZE, type KalaApi, type Search, type WorkSearch } from '../contract';
 
 const LINK_SECONDS = 3600;
 const EXTENSION: Record<string, string> = {
@@ -79,10 +79,10 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
   const challengeRow = (input: ChallengeFields) => { const f = check(challengeFields, input); return { title: f.title, brief: f.brief, disciplines: f.disciplines, starts_at: f.startsAt, ends_at: f.endsAt, open_to_all: f.openToAll, minutes: f.minutes, needs: f.needs }; };
   const theatreRow = (input: TheatreFields) => { const f = check(theatreFields, input); return { name: f.name, kind: f.kind, about: f.about, city: f.city, visibility: f.visibility, needs_invite: f.needsInvite }; };
   const nameTaken = (e: Failure | null) => { if (e?.code === '23505') throw new KalaError('invalid', 'There’s already a theatre with that name.'); if (e) throw readable(e); };
-  const filters = (s: Search) => ({ q: s.q ?? '', in_discipline: s.discipline ?? '', in_city: s.city ?? '' });
-  const artists = async (s: Search, most = 60) => diversify(await get<ArtistCard[]>('discover_artists', { ...filters(s), most }), (a) => a.disciplines[0]);
-  const works = async (s: WorkSearch, most = 120) => diversify(await get<WorkCard[]>('discover_works', { ...filters(s), most, ...(s.mood ? { in_mood: s.mood } : {}) }), (w) => w.discipline);
-  const collections = (s: Search, most = 60) => get<Awaited<ReturnType<KalaApi['discoverCollections']>>>('discover_collections', { ...filters(s), most });
+  const filters = (s: Search) => ({ q: s.q ?? '', in_discipline: s.discipline ?? '', in_city: s.city ?? '', ...(s.page ? { skip: s.page * PAGE_SIZE } : {}) });
+  const artists = async (s: Search, most = 60) => diversify(await get<ArtistCard[]>('discover_artists', { ...filters(s), most: s.page === undefined ? most : PAGE_SIZE }), (a) => a.disciplines[0]);
+  const works = async (s: WorkSearch, most = 120) => diversify(await get<WorkCard[]>('discover_works', { ...filters(s), most: s.page === undefined ? most : PAGE_SIZE, ...(s.mood ? { in_mood: s.mood } : {}) }), (w) => w.discipline);
+  const collections = (s: Search, most = 60) => get<Awaited<ReturnType<KalaApi['discoverCollections']>>>('discover_collections', { ...filters(s), most: s.page === undefined ? most : PAGE_SIZE });
   /** Adds or removes one of the caller's own rows. Adding twice is fine. */
   const mark = async (table: string, me: string, column: string, id: string, on: boolean) => {
     if (on) {
@@ -214,7 +214,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
         if (thumb_path) sent.push(thumb_path);
         done(await db.from('works').insert({
           id, title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, media_kind, width, height,
-          no_ai_training: f.noAiTraining, ownership_confirmed: f.ownershipConfirmed, media_path, thumb_path,
+          no_ai_training: f.noAiTraining, ...(f.ai ? { ai: f.ai } : {}), ownership_confirmed: f.ownershipConfirmed, media_path, thumb_path,
           body: file ? '' : f.body, theatre_id: f.theatreId, members_only: f.membersOnly ?? false, challenge_id: f.challengeId, interprets_id: f.interpretsId, wants_feedback: f.wantsFeedback ?? false, ...(f.placeId ? { place_id: f.placeId } : {}),
         }));
         if (f.meaning) try { await call('set_meaning', { work: id, words: f.meaning }); } catch (e) { await db.from('works').delete().eq('id', id); throw e; }
@@ -228,7 +228,7 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     },
     async updateWork(id, fields) {
       const f = check(workFields, fields);
-      done(await db.from('works').update({ title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, no_ai_training: f.noAiTraining, body: f.body, members_only: f.membersOnly, wants_feedback: f.wantsFeedback, place_id: f.placeId }).eq('id', id));
+      done(await db.from('works').update({ title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, no_ai_training: f.noAiTraining, ...(f.ai ? { ai: f.ai } : {}), body: f.body, members_only: f.membersOnly, wants_feedback: f.wantsFeedback, place_id: f.placeId }).eq('id', id));
       if (f.meaning !== undefined) await call('set_meaning', { work: id, words: f.meaning });
     },
     async deleteWork(id) {

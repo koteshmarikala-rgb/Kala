@@ -41,6 +41,7 @@ export const workFields = z.object({
   discipline: z.enum(DISCIPLINES, { error: 'Choose an art form.' }),
   tags: z.array(tag).max(10, 'Use up to 10 tags.').transform((t) => [...new Set(t)]),
   noAiTraining: z.boolean(),
+  ai: z.enum(['none', 'helped', 'made'], { error: 'Say how it was made.' }).optional(),
   wantsFeedback: z.boolean().optional(),
   /** What it means to the artist. Empty takes it away. */
   meaning: z.string().trim().max(1000, 'Keep what it means under 1,000 characters.').optional(),

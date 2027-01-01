@@ -28,6 +28,45 @@ export function mediaKindOf(mime: string): FileKind | null {
   return null;
 }
 
+const text = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
+/** What a file really is, from its first bytes. A name or a declared type can say anything. */
+export function kindOfBytes(b: Uint8Array): FileKind | null {
+  if ((b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) || text(b, 0, 8) === '\x89PNG\r\n\x1a\n' || /^GIF8[79]a/.test(text(b, 0, 6)) || (text(b, 0, 4) === 'RIFF' && text(b, 8, 4) === 'WEBP')) return 'image';
+  if (text(b, 0, 3) === 'ID3' || (b[0] === 0xff && (b[1]! & 0xe0) === 0xe0) || (text(b, 0, 4) === 'RIFF' && text(b, 8, 4) === 'WAVE') || text(b, 0, 4) === 'OggS') return 'audio';
+  if (text(b, 4, 4) === 'ftyp') return text(b, 8, 3) === 'M4A' ? 'audio' : /^(avif|heic|heix|mif1)/.test(text(b, 8, 4)) ? null : 'video';
+  if (['moov', 'mdat', 'wide', 'free'].includes(text(b, 4, 4)) || (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3)) return 'video';
+  return null;
+}
+/** Throws when the contents don't match the declared type. Sound can sit in a video's kind of file. */
+export function checkBytes(kind: FileKind, first: Uint8Array) {
+  const real = kindOfBytes(first);
+  if (real !== kind && !(kind === 'audio' && real === 'video')) throw new KalaError('invalid', 'That file isn’t what its name says. Choose a picture, a sound or a video.');
+}
+
+/** Takes the comments and hidden notes out of a GIF, where apps can leave a place or a name, and keeps every frame. */
+export function cleanGif(b: Uint8Array): Uint8Array {
+  const out: Uint8Array[] = [], colours = (flags: number) => (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0);
+  const blocks = (at: number) => { while (b[at]) at += b[at]! + 1; return at + 1; }; // Runs of up to 255 bytes, ended by a zero.
+  let at = 13 + colours(b[10]!);
+  out.push(b.subarray(0, at));
+  while (at < b.length && b[at] !== 0x3b) {
+    const from = at;
+    if (b[at] === 0x21) {
+      at = blocks(at + 2);
+      const label = b[from + 1], app = text(b, from + 3, 11);
+      if (label === 0xf9 || (label === 0xff && /^(NETSCAPE2\.0|ANIMEXTS1\.0)$/.test(app))) out.push(b.subarray(from, at));
+    } else if (b[at] === 0x2c) { at = blocks(at + 10 + colours(b[at + 9]!) + 1); out.push(b.subarray(from, at)); }
+    else break; // Damaged from here on, so the rest is left out.
+  }
+  out.push(Uint8Array.of(0x3b));
+  const whole = new Uint8Array(out.reduce((n, x) => n + x.length, 0));
+  let n = 0; for (const x of out) { whole.set(x, n); n += x.length; }
+  return whole;
+}
+
+/** What a video is made small enough for: a minute at about 1.4 Mbps. */
+export const VIDEO_TARGET_BYTES = 12 * MB;
+
 /** Throws when a file can't be published. `seconds` is only needed for video. */
 export function checkFile(file: { type: string; size: number }, seconds = 0): FileKind {
   const kind = mediaKindOf(file.type);

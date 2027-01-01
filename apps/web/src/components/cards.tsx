@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AI_LABELS } from '@kala/types';
 import { Link } from 'react-router';
 import { AudioLines, Check, Heart, Layers, Lock, Palette, Pin, Play, Star, TextQuote, Timer, Trophy, Vote } from 'lucide-react';
 import type { ArtistCard, ChallengeCard, CollectionCard, InterpretationPair, VideoCard, Win, WorkCard } from '@kala/types';
@@ -54,6 +55,7 @@ export function WorkTile({ work, crop, below }: { work: WorkCard; crop?: boolean
           <IconButton label={`Add ${work.title} to a collection`} onClick={() => gate(() => setCollecting(true))}><Layers size={20} className={work.collected ? 'fill-green-soft text-green' : ''} /></IconButton>
         </div>
       </div>
+      {work.ai && work.ai !== 'none' && <p className="mt-0.5 text-[15px] text-muted">{AI_LABELS[work.ai]}</p>}
       {work.picked && <p className="mt-1"><Picked work={work} /></p>}
       {work.interprets && <p className="mt-0.5 text-[15px] text-muted">Interprets <Link to={`/w/${work.interprets.id}`} className="text-ink underline decoration-line underline-offset-2 hover:decoration-ink">{work.interprets.title}</Link></p>}
       {work.reason && <p className="mt-0.5 text-[15px] text-green">{work.reason}</p>}

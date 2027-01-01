@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Brush, Flag, Image, UsersRound, Layers, Lock, Pencil, Share2, Trash2 } from 'lucide-react';
-import type { CommentView, Feeling, WorkDetail } from '@kala/types';
+import { AI_LABELS, type CommentView, Feeling, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useGate, useSession, useShare } from '../lib/api';
 import { Media } from '../components/Media';
@@ -65,7 +65,7 @@ function Detail({ w }: { w: WorkDetail }) {
           {challenge?.voting && challenge.canEnter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-green-soft p-4"><p className="text-green-deep">{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</p><VoteButton c={challenge} work={w} /></div>}
           {w.showcases.length > 0 && <p className="mb-5">Shown in {w.showcases.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link to={`/showcases/${s.id}`} className="font-medium text-green underline underline-offset-4">{s.title}</Link></span>)}</p>}
           {w.description && <p className="text-lg break-words whitespace-pre-line">{w.description}</p>}
-          <p className="mt-4 text-muted">{w.discipline}, shared {ago(w.createdAt)}{w.noAiTraining && '. No AI training.'}</p>
+          <p className="mt-4 text-muted">{w.discipline}, shared {ago(w.createdAt)}{w.ai && `. ${AI_LABELS[w.ai]}`}{w.noAiTraining ? '. No AI training.' : w.ai && '.'}</p>
           <p className="mt-1 flex flex-wrap gap-x-4">{w.tags.map((t) => <Link key={t} to={`/discover?tab=works&q=${encodeURIComponent(`#${t}`)}`} className="flex min-h-9 items-center text-green hover:underline">#{t}</Link>)}</p>
           <Comments w={w} />
           </>}
@@ -90,7 +90,7 @@ function Detail({ w }: { w: WorkDetail }) {
 
 function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
   const { act } = useAct();
-  const { draft, set } = useWorkDraft({ title: w.title, description: w.description, discipline: w.discipline, tags: w.tags.join(', '), noAiTraining: w.noAiTraining, body: w.body, meaning: w.meaning ?? '', wantsFeedback: w.wantsFeedback }), [membersOnly, setMembersOnly] = useState(w.membersOnly);
+  const { draft, set } = useWorkDraft({ title: w.title, description: w.description, discipline: w.discipline, tags: w.tags.join(', '), noAiTraining: w.noAiTraining, ai: w.ai ?? '', body: w.body, meaning: w.meaning ?? '', wantsFeedback: w.wantsFeedback }), [membersOnly, setMembersOnly] = useState(w.membersOnly);
   const { data: theatres } = useQuery({ queryKey: ['theatres', 'edit'], queryFn: () => api.theatres(), enabled: w.membersOnly || !!w.theatreId });
   // In a members-only theatre there's no choice to make.
   const canChoose = (w.membersOnly || !!w.theatreId) && theatres && theatres.find((t) => t.id === w.theatreId)?.visibility !== 'members';
