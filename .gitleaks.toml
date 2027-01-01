@@ -2,6 +2,6 @@
 useDefault = true
 
 # Supabase's publishable key is made to be public: it's in every copy of the website and the app, and the database's own rules decide what it can reach.
-[[allowlists]]
+[allowlist]
 regexTarget = "match"
 regexes = ['''sb_publishable_[A-Za-z0-9_-]+''']
