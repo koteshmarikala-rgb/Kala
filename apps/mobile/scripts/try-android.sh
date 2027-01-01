@@ -27,7 +27,7 @@ adb shell am start -W -n $id/.MainActivity; sleep 15; shot 1-welcome
 tap "Join or sign in"; sleep 8; shot 2-signin
 # The button only shows when Google sign-in works for real, and it opens Google in the phone's browser.
 tap "Continue with Google"; sleep 12; shot 2b-google; adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity"
-adb shell am start -W -n $id/.MainActivity; sleep 4; tap "Email"; sleep 3; adb shell input text "someone@example"; sleep 2; shot 2c-email
+adb shell am start -W -n $id/.MainActivity; sleep 4; tap "Use my email"; sleep 2; tap "Email"; sleep 3; adb shell input text "someone@example"; sleep 2; shot 2c-email
 adb shell am start -W -a android.intent.action.VIEW -d "kala://theatres" $id; sleep 6; shot 3-theatres
 adb shell am start -W -a android.intent.action.VIEW -d "kala://watch" $id; sleep 6; shot 4-watch
 adb shell am start -W -a android.intent.action.VIEW -d "kala://signin?error_code=otp_expired" $id; sleep 2; shot 5-expired-link

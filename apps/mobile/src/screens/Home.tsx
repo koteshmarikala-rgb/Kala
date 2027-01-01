@@ -12,7 +12,7 @@ import { useNav } from '../lib/nav';
 import { C } from '../theme';
 import { FirstSteps } from '../components/first';
 import { Arts, setArt, useArt } from '../components/arts';
-import { asPieces, canvases, Quilt, type Piece } from '../components/canvas';
+import { asPieces, canvases, Full, LEAST, Quilt, Young, type Piece } from '../components/canvas';
 import { Crest } from '../components/cards';
 import { Heading, T } from '../components/text';
 import { ShowcaseTile } from '../components/together';
@@ -61,11 +61,11 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
 const ROW = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70 } as const, DOT = { width: 50, height: 50, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' } as const;
 
 function Canvases({ works: everything, challenge, theatre, fresh }: { fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; theatre?: string }) {
-  const { width } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), art = useArt(), works = art ? everything.filter((w) => w.discipline === art) : everything, all = canvases(works), inset = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), art = useArt(), works = art ? everything.filter((w) => w.discipline === art) : everything, all = canvases(works), inset = useSafeAreaInsets();
   // On a theatre's canvas, only its own.
   const { data: shows } = useScreenQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() }), show = shows?.find((s) => !theatre || s.theatre?.id === theatre);
   const open = (p: Piece) => { if (p.kind === 'work') nav.push('Work', { id: p.work.id }); else if (p.kind === 'challenge') nav.push('Challenge', { id: p.challenge.id }); else nav.push('Share', theatre ? { theatre } : undefined); };
-  const first = asPieces(all[0]?.works ?? []);
+  const first = asPieces(all[0]?.works ?? []), young = all.length < 2 && works.length < LEAST && !(art && !works.length), mayAdd = !works.some((w) => w.ownerId === me?.id), fits = challenge && (!art || !challenge.disciplines.length || challenge.disciplines.includes(art)) ? challenge : undefined;
   if (!all[0]?.works.some((w) => w.ownerId === me?.id)) first.splice(Math.min(3, first.length), 0, { id: 'add', kind: 'add' }); // A space that's waiting, but never has to be filled.
   if (challenge && (!art || !challenge.disciplines.length || challenge.disciplines.includes(art))) first.splice(Math.min(8, first.length), 0, { id: `c-${challenge.id}`, kind: 'challenge', challenge });
   return (
@@ -75,8 +75,8 @@ function Canvases({ works: everything, challenge, theatre, fresh }: { fresh?: st
       <FirstSteps />
       {(art || new Set(everything.map((w) => w.discipline)).size > 1) && <Arts has={everything.map((w) => w.discipline)} style={{ marginLeft: 16, marginBottom: 12 }} />}
       {art && !works.length && <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T size={17} color={C.muted}>No {art.toLowerCase()} on this canvas yet.</T><Button look="quiet" label="Show all arts" onPress={() => setArt(null)} /></View>}
-      <Quilt pieces={first} wide={width} fresh={fresh} onOpen={open} />
-      <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}{!everything.length && <T center color={C.muted} style={{ marginBottom: 18 }}>Nobody has added anything yet. Your piece can be the first.</T>}</View>
+      {young ? <Young works={works} wide={width} high={height} mayAdd={mayAdd} challenge={fits} fresh={fresh} onOpen={open} /> : <Full pieces={first} wide={width} high={height} fresh={fresh} onOpen={open} />}
+      <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}</View>
       <AskInterests />
       {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}
       <More />
@@ -126,7 +126,7 @@ function Latest() {
 }
 /** The other ways to enjoy KALA, always in the same place. */
 function More() {
-  const nav = useNav(), ways: [string, Icon, string, () => void][] = [['Watch', Play, '#d0331f', () => nav.navigate('Watch')], ['Challenges', Trophy, '#0b7f7a', () => nav.navigate('Challenges')], ['Collections', Layers, '#5b3a86', () => nav.navigate('Discover', { tab: 'collections' })], ['People', Users, '#2c4a8a', () => nav.navigate('Meet')]];
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 12 }}>{ways.map(([label, I, back, go]) => <Pressable key={label} accessibilityRole="button" onPress={go} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: 72, borderRadius: 18, backgroundColor: back, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.8 : 1 })}><I size={24} color="#fff" /><T head size={20} color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</T></Pressable>)}</View>;
+  const nav = useNav(), ways: [string, Icon, string, () => void][] = [['Watch', Play, '#ff7d66', () => nav.navigate('Watch')], ['Challenges', Trophy, '#f6b022', () => nav.navigate('Challenges')], ['Collections', Layers, '#b79bff', () => nav.navigate('Discover', { tab: 'collections' })], ['People', Users, '#4fc9c0', () => nav.navigate('Meet')]];
+  return <View style={{ flexDirection: 'row', paddingHorizontal: 8, paddingTop: 6, paddingBottom: 14 }}>{ways.map(([label, I, tint, go]) => <Pressable key={label} accessibilityRole="button" onPress={go} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface }}><I size={25} color={tint} /></View><T size={14} w={500} color={C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</T></Pressable>)}</View>;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bookmark, Brush, ChevronDown, Ellipsis, Flag, Lock, Pencil, Pin, Send, Trash2, UserMinus, Users, UsersRound } from 'lucide-react-native';
@@ -13,6 +13,7 @@ import { CollectionList, Picked, Rail, VoteButton, Wall, WorkLink, WorkTile } fr
 import { CollectSheet, ReportSheet, toFields, WordsInput, WorkInputs, type WorkDraft } from '../components/dialogs';
 import { Dial } from '../components/dial';
 import { BAR, Bar, Beam, Shown } from '../components/shown';
+import { Glow } from '../components/light';
 import { Go, Heading, T } from '../components/text';
 import { PlaceInput } from '../components/places';
 import { MakersSheet, Names } from '../components/together';
@@ -46,29 +47,32 @@ export function Work({ route: { params }, navigation }: Props<'Work'>) {
   const gate = useGate(), share = useShare(), ours = !!w && (w.ownerId === me?.id || w.isMaker), full = said || ours;
   const [open, setOpen] = useState<Sheets>(params.collect ? 'collect' : null), [was, setWas] = useState(params.id);
   if (was !== params.id) { setWas(params.id); setOpen(null); }
+  // Under the lights until the viewer has answered. Then it's at the end of the page, so that it never covers what was said.
+  const dial = w && !ours && !(asking === w.id && w.feeling && !w.myView) && !w.askedToMake && <>{moods && <Arts has={all.map((x) => x.discipline)} onChoose={choose} style={{ alignSelf: 'center', marginVertical: 8 }} />}{words.length > 1 && <Dial moods={moods} words={words} now={now} onTurn={turn} />}</>;
   return (
     <View style={{ flex: 1, backgroundColor: C.canvas }}>
-      <Page key={params.id} bare><Load q={q}>{(x) => <Detail w={x} said={said} asking={asking === x.id} onAsk={(on) => setAsking(on ? x.id : '')} open={open} setOpen={setOpen} comment={params.comment} />}</Load></Page>
+      <Page key={params.id} bare><Load q={q}>{(x) => <Detail w={x} after={said ? dial : null} said={said} asking={asking === x.id} onAsk={(on) => setAsking(on ? x.id : '')} open={open} setOpen={setOpen} comment={params.comment} />}</Load></Page>
       <Bar>{w && <>{full && w.ownerId !== me?.id && <IconButton label={w.collected ? 'Kept in a collection' : 'Keep in a collection'} icon={Bookmark} color={w.collected ? C.main : C.ink} fill={w.collected ? C.main : undefined} onPress={() => gate(() => setOpen('collect'))} />}{full && !w.hidden && <IconButton label="Share" icon={Send} onPress={() => share('work', `/w/${w.id}`, w.title)} />}<IconButton label="Share, keep and more" icon={Ellipsis} onPress={() => setOpen('menu')} /></>}</Bar>
-      {w && !ours && !(asking === w.id && w.feeling && !w.myView) && !w.askedToMake && <>{moods && <Arts has={all.map((x) => x.discipline)} onChoose={choose} style={{ alignSelf: 'center', marginVertical: 8 }} />}{words.length > 1 && <Dial moods={moods} words={words} now={now} onTurn={turn} />}</>}
+      {!said && dial}
     </View>
   );
 }
 
-function Detail({ w, said, asking, onAsk, open, setOpen, comment }: { w: WorkDetail; /** The viewer has responded, so everything else may show. */ said: boolean; asking: boolean; onAsk: (on: boolean) => void; open: Sheets; setOpen: (s: Sheets) => void; comment?: boolean }) {
+function Detail({ w, after, said, asking, onAsk, open, setOpen, comment }: { w: WorkDetail; after?: ReactNode; /** The viewer has responded, so everything else may show. */ said: boolean; asking: boolean; onAsk: (on: boolean) => void; open: Sheets; setOpen: (s: Sheets) => void; comment?: boolean }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), nav = useNav(), share = useShare(), inset = useSafeAreaInsets(), { width, height } = useWindowDimensions();
   const [more, setMore] = useState(!!comment), close = () => setOpen(null), mine = w.ownerId === me?.id, ours = mine || w.isMaker, name = firstName(w.owner);
   const { data: pins } = useScreenQuery({ queryKey: ['spotlight', me?.id], queryFn: () => api.mySpotlight(), enabled: !!me?.onboarded }), pinned = !!pins?.includes(w.id);
   const { data: challenge } = useScreenQuery({ queryKey: ['challenge', w.challenge?.id, me?.id], queryFn: () => api.challenge(w.challenge!.id), enabled: !!w.challenge && !mine });
   // The picture steps back once there are words to write or read.
-  const words = !!w.myView?.replies.length || (ours && w.viewCount > 0), tall = height * (words ? 0.24 : asking && w.feeling && !w.myView ? 0.29 : 0.4);
+  const words = !!w.myView?.replies.length || (ours && w.viewCount > 0), tall = height * (words ? 0.24 : asking && w.feeling && !w.myView ? 0.29 : said || ours ? 0.38 : 0.46);
   return (
     <>
+      {w.thumbUrl && <Glow key={w.id} uri={w.thumbUrl} style={{ position: 'absolute', left: 0, right: 0, top: inset.top + BAR + Math.min(tall, width / (w.width / w.height || 1)) - 30, height: 380 }} />}
       {w.mediaKind === 'text' && <Beam wide={width} />}
       <View style={{ paddingHorizontal: 16, paddingTop: inset.top + BAR, paddingBottom: inset.bottom + 30, gap: 16 }}>
         {w.hidden && <Notice>Moderators have hidden this work. Only its artist and KALA moderators can see it.</Notice>}
         <View style={{ marginHorizontal: -16 }}><Shown w={w} url={w.mediaUrl} wide={width} tall={tall} onPlay={() => track('video_play', { discipline: w.discipline })} /></View>
-        <View style={{ gap: 2, marginTop: w.mediaKind === 'image' ? -14 : 0 }}><Heading center size={30} style={{ lineHeight: 36 }}>{w.title}</Heading><T center size={16} color={C.muted} style={{ lineHeight: 23 }}>by <Names w={w} me={me?.id} size={16} />, {ago(w.createdAt)}</T>{w.ai && w.ai !== 'none' && <T center size={16} w={600}>{AI_LABELS[w.ai]}</T>}</View>
+        <View style={{ gap: 2, marginTop: w.mediaKind === 'image' ? -14 : 0 }}><Heading center size={30} style={{ lineHeight: 36 }}>{w.title.replace(/ (\S{1,12})$/, '\u00a0$1')}</Heading><T center size={16} color={C.muted} style={{ lineHeight: 23 }}>by <Names w={w} me={me?.id} size={16} />, {ago(w.createdAt).replaceAll(' ', '\u00a0')}</T>{w.ai && w.ai !== 'none' && <T center size={16} w={600}>{AI_LABELS[w.ai]}</T>}</View>
         {w.askedToMake && <View style={{ borderRadius: 20, backgroundColor: C.main, padding: 18, gap: 10 }}><T head size={22} color={C.night} style={{ lineHeight: 27 }}>Did you make this with {name}?</T><T color={C.night}>Say yes, and your name goes beside theirs. It shows on your page too, and you can take it off at any time.</T>
           <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="white" label="Yes, add my name" onPress={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')} style={{ flex: 1 }} /><Button big look="bare" color={C.night} label="No" onPress={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')} /></View></View>}
         {w.asked.length > 0 && <T accessibilityRole="button" color={C.muted} onPress={() => setOpen('makers')} style={{ marginTop: -8, paddingVertical: 6, textDecorationLine: 'underline' }}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</T>}
@@ -99,6 +103,7 @@ function Detail({ w, said, asking, onAsk, open, setOpen, comment }: { w: WorkDet
         </>}
       </View>
       {w.mediaKind !== 'text' && <Beam wide={width} />}
+      {after && <View style={{ paddingBottom: inset.bottom }}>{after}</View>}
       {open === 'menu' && <Menu title={w.title} onClose={close} items={[
         ...(!said && !ours ? [...(!w.hidden ? [{ label: 'Share', icon: Send, onPress: () => { share('work', `/w/${w.id}`, w.title); } }] : []), { label: 'Keep in a collection', icon: Bookmark, onPress: () => gate(() => setOpen('collect')) }, ...(!more ? [{ label: 'More about this work', icon: ChevronDown, onPress: () => setMore(true) }] : [])] : []),
         ...(!w.hidden ? [{ label: pinned ? 'Take off the top of my page' : 'Put at the top of my page', icon: Pin, onPress: () => gate(() => act(() => api.setPinned(w.id, !pinned), pinned ? 'Off the top of your page.' : 'At the top of your page.')) }] : []),
