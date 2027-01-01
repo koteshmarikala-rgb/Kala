@@ -57,7 +57,7 @@ export function sentence(n: NotificationView, me?: string): { text: ReactNode; g
     case 'maker_request': return { text: <>{b} asked you to put your name on a {t}</>, go: work };
     case 'maker_accepted': return { text: <>{b} put their name on your {t} with you</>, go: work };
     case 'showcase': return { text: <>{b} put your {t} in a showcase: <T w={700}>{n.text}</T></>, go: work };
-    case 'content_hidden': return { text: n.text, go: work };
+    case 'content_hidden': return { text: n.text, go: (nav) => nav.navigate('Decisions') };
     case 'report_outcome': return { text: n.text, go: (nav) => nav.navigate('Legal', { page: 'guidelines' }) };
   }
 }

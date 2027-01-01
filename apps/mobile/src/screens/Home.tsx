@@ -3,9 +3,9 @@ import { Linking, Platform, Pressable, View, useWindowDimensions } from 'react-n
 import { useQuery } from '@tanstack/react-query';
 import { Bell, Check, ChevronDown, ChevronRight, Download, Info, Layers, MessageCircle, Play, Search, Sparkles, Trophy, Users, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ChallengeCard, HomeSections, NotificationView, WorkCard } from '@kala/types';
+import { INTERESTS, type ChallengeCard, type HomeSections, type NotificationView, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
-import { api, onStage, plural, useAct, useScreenQuery, useSession } from '../lib/app';
+import { api, flip, onStage, plural, useAct, useScreenQuery, useSession } from '../lib/app';
 import { newerVersion } from '../lib/backend';
 import { firstStepsHidden, hideFirstSteps } from '../lib/draft';
 import { useNav } from '../lib/nav';
@@ -16,7 +16,7 @@ import { Crest } from '../components/cards';
 import { Heading, T } from '../components/text';
 import { ShowcaseTile } from '../components/together';
 import { sentence } from './Activity';
-import { Avatar, Button, IconButton, Load, Page, Sheet, type Icon } from '../components/ui';
+import { Avatar, Button, Chip, Chips, IconButton, Load, Page, Sheet, type Icon } from '../components/ui';
 
 const ALL = 'all', STEP = 2;
 /** The living canvas: what a theatre's people made, day by day, as one artwork. */
@@ -75,6 +75,7 @@ function Canvases({ works: everything, challenge, h, theatre, fresh }: { fresh?:
       {art && !works.length && <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T size={17} color={C.muted}>No {art.toLowerCase()} on this canvas yet.</T><Button look="quiet" label="Show all arts" onPress={() => setArt(null)} /></View>}
       <Quilt pieces={first} wide={width} fresh={fresh} onOpen={open} />
       <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}<NextStep h={h} />{!everything.length && <T center color={C.muted} style={{ marginBottom: 18 }}>Nobody has added anything yet. Your piece can be the first.</T>}</View>
+      <AskInterests />
       {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}
       <More />
       {all.slice(1, most).map((c) => <View key={c.works[0]!.id} style={{ marginTop: 16 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: 16, marginBottom: 12 }}><Heading size={23} style={{ flex: 1 }}>{c.name}</Heading><T color={C.muted}>{plural(c.works.length, 'piece')}</T></View><Quilt pieces={asPieces(c.works)} wide={width} onOpen={open} /></View>)}
@@ -83,6 +84,17 @@ function Canvases({ works: everything, challenge, h, theatre, fresh }: { fresh?:
   );
 }
 
+/** Joining doesn't ask for interests, so the canvas does, until they answer or put it away. */
+function AskInterests() {
+  const { data: me } = useSession(), { act } = useAct(), [picked, setPicked] = useState<string[]>([]), [open, setOpen] = useState(false), [hidden, setHidden] = useState(true), id = me?.id;
+  useEffect(() => { let on = true; if (id) firstStepsHidden(`interests-${id}`).then((x) => { if (on) setHidden(x); }); return () => { on = false; }; }, [id]);
+  if (!me || me.interests.length || hidden) return null;
+  const away = () => { hideFirstSteps(`interests-${me.id}`); setHidden(true); };
+  return <>
+    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 20, backgroundColor: C.surface, marginHorizontal: 16, marginBottom: 16, paddingRight: 6 }}><Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ flex: 1, padding: 16, gap: 2 }}><T head size={20}>What do you keep coming back to?</T><T size={15} color={C.muted}>Choose a few, and KALA can introduce you to people who love the same things.</T></Pressable><IconButton label="Not now" icon={X} onPress={away} /></View>
+    {open && <Sheet title="What do you keep coming back to?" onClose={() => setOpen(false)}><Chips>{INTERESTS.map((x) => <Chip key={x} label={x} on={picked.includes(x)} onPress={() => setPicked(flip(picked, x))} />)}</Chips><Button wide big disabled={!picked.length} label="Save" onPress={async () => { if (await act(async () => { await api.updateProfile({ interests: picked }); return true; }, 'Saved. Your suggestions will follow.')) setOpen(false); }} /></Sheet>}
+  </>;
+}
 /** Right after adding a piece. */
 function Landed() {
   return <View style={{ borderRadius: 20, backgroundColor: '#fff', padding: 18, gap: 10, marginBottom: 14 }}><T head size={23} color={C.night}>Your piece is on the canvas</T><T color="#4d4763">You’ll hear as soon as someone feels something.</T></View>;

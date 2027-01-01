@@ -1,6 +1,7 @@
 name: Phone apps
 
-# Builds the Android and iOS apps, opens each on a virtual phone, and puts the Android file on the "app-test" release.
+# Builds the Android and iOS apps, opens each on a virtual phone, and puts the Android file on a release:
+# "app-test" for main, which is the one people install from, and "app-next" for a version still being checked.
 on:
   push:
     branches: [main, claude/project-thread-8qrj7h]
@@ -15,6 +16,7 @@ permissions:
 env:
   EXPO_NO_TELEMETRY: 1
   CI: 1
+  RELEASE: ${{ github.ref == 'refs/heads/main' && 'app-test' || 'app-next' }}
   EXPO_PUBLIC_BUILD: ${{ github.run_number }}
 
 jobs:
@@ -56,11 +58,11 @@ jobs:
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view app-test >/dev/null 2>&1 || gh release create app-test --prerelease --target "$GITHUB_SHA" --title "KALA for Android, test version" --notes "For trying KALA on an Android phone before it is in the Play Store."
-          if [ "${{ job.status }}" = success ]; then gh release upload app-test kala.apk --clobber; fi
+          gh release view "$RELEASE" >/dev/null 2>&1 || gh release create "$RELEASE" --prerelease --target "$GITHUB_SHA" --title "KALA for Android, $RELEASE" --notes "For trying KALA on an Android phone before it is in the Play Store."
+          if [ "${{ job.status }}" = success ]; then gh release upload "$RELEASE" kala.apk --clobber; fi
           # The app shows a notice when this number is higher than its own. Only versions from main count.
           if [ "${{ job.status }}" = success ] && [ "$GITHUB_REF" = refs/heads/main ]; then echo "$GITHUB_RUN_NUMBER" > version.txt; gh release upload app-test version.txt --clobber; fi
-          ls shots/* >/dev/null 2>&1 && gh release upload app-test shots/* --clobber || true
+          ls shots/* >/dev/null 2>&1 && gh release upload "$RELEASE" shots/* --clobber || true
 
   ios:
     runs-on: macos-26
@@ -84,6 +86,6 @@ jobs:
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view app-test >/dev/null 2>&1 || sleep 1
-          gh release view app-test >/dev/null 2>&1 || gh release create app-test --prerelease --target "$GITHUB_SHA" --title "KALA for Android, test version" --notes "For trying KALA on an Android phone before it is in the Play Store." || true
-          ls shots/* >/dev/null 2>&1 && gh release upload app-test shots/* --clobber || true
+          gh release view "$RELEASE" >/dev/null 2>&1 || sleep 1
+          gh release view "$RELEASE" >/dev/null 2>&1 || gh release create "$RELEASE" --prerelease --target "$GITHUB_SHA" --title "KALA for Android, $RELEASE" --notes "For trying KALA on an Android phone before it is in the Play Store." || true
+          ls shots/* >/dev/null 2>&1 && gh release upload "$RELEASE" shots/* --clobber || true

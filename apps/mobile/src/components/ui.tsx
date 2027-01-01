@@ -38,8 +38,8 @@ export const IconButton = ({ label, icon: I, color = C.ink, fill, badge, disable
 );
 
 /** Pictures come from links that change every hour, so they're remembered on the phone by the part that doesn't. */
-export const Picture = ({ uri, label, fit = 'cover', top, style }: { top?: boolean; uri: string; label?: string; fit?: ImageContentFit; style?: StyleProp<ImageStyle> }) =>
-  <Image source={uri.startsWith('http') ? { uri, cacheKey: uri.split('?')[0]! } : { uri }} contentFit={fit} contentPosition={top ? 'top' : 'center'} transition={150} accessible={!!label} accessibilityLabel={label} style={style} />;
+export const Picture = ({ uri, label, fit = 'cover', top, blur, style }: { top?: boolean; /** For pictures that may upset whoever has to look. */ blur?: boolean; uri: string; label?: string; fit?: ImageContentFit; style?: StyleProp<ImageStyle> }) =>
+  <Image source={uri.startsWith('http') ? { uri, cacheKey: uri.split('?')[0]! } : { uri }} blurRadius={blur ? 40 : 0} contentFit={fit} contentPosition={top ? 'top' : 'center'} transition={150} accessible={!!label} accessibilityLabel={label} style={style} />;
 
 const TINTS = ['#315b4c', '#a4502f', '#2f5a78', '#7a4a6d', '#7d6120', '#8c3a3f'];
 export function Avatar({ person, size = 40 }: { person: Profile; size?: number }) {

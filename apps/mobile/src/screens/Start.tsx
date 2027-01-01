@@ -21,7 +21,7 @@ export function Start({ route }: Props<'Start'>) {
   useEffect(() => { if (who !== was) { setWas(who); if (was !== undefined && navigator.isReady() && navigator.canGoBack()) navigator.navigate('Start', undefined, { pop: true }); } }, [who, was]);
   if (me === undefined) return <View style={{ flex: 1, backgroundColor: C.canvas }} />;
   if (!me) return <Landing />;
-  if (!me.onboarded) return <Onboarding key={me.id} who={me.id} onDone={setMakes} />;
+  if (!me.onboarded) return <Onboarding key={me.id} who={me.id} name={me.displayName} onDone={setMakes} />;
   // Straight after joining: a theatre first, then a first piece for those who came to show one.
   if (makes !== null) return <FindPlace onDone={() => { if (makes) nav.navigate('Share', { first: true }); setMakes(null); }} />;
   return <Places key={me.id} asked={route.params} />;

@@ -1,3 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+# Safe versions of packages that the phone app's tools ask for in older, unsafe ones.
+overrides:
+  node-forge: ^1.7.0
+  domutils: ^4.2.0

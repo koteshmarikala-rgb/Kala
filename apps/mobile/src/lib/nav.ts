@@ -25,6 +25,8 @@ export type Screens = {
   Connections: undefined;
   Notifications: { tab?: 'you' | 'around' | 'news' } | undefined;
   Settings: undefined;
+  /** What KALA decided about the member. */
+  Decisions: undefined;
   Share: { challenge?: string; interpret?: string; theatre?: string; /** Where it was made. */ place?: string; /** The username of someone who made it too. */ with?: string; /** Straight after joining. */ first?: boolean } | undefined;
   Legal: { page: string };
   Moderation: undefined;
