@@ -8,8 +8,8 @@ import { Avatar } from './ui';
 /** Leaves the account on this device and shows the visitors' homepage. */
 export function useSignOut() {
   const { act } = useAct(), navigate = useNavigate();
-  // At once, or the members' page would notice first and ask them to sign in. Again at the end, for someone who was still joining.
-  return async () => { await navigate('/', { flushSync: true }); await act(() => api.signOut(), 'You’re signed out.'); navigate('/', { replace: true }); };
+  // At once, or the members' page would notice first and ask them to sign in. Someone still joining lands on the sign-in page, ready for another account.
+  return async () => { await navigate('/', { flushSync: true }); await act(() => api.signOut(), 'You’re signed out.'); };
 }
 
 /** The member's picture, at the top of every page. Everything about their own account is behind it. */
