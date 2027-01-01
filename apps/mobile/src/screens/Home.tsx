@@ -3,7 +3,7 @@ import { Linking, Platform, Pressable, View, useWindowDimensions } from 'react-n
 import { useQuery } from '@tanstack/react-query';
 import { Bell, Check, ChevronDown, ChevronRight, Download, Info, Layers, MessageCircle, Play, Search, Sparkles, Trophy, Users, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { INTERESTS, type ChallengeCard, type HomeSections, type NotificationView, type WorkCard } from '@kala/types';
+import { INTERESTS, type ChallengeCard, type NotificationView, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, flip, onStage, plural, useAct, useScreenQuery, useSession } from '../lib/app';
 import { newerVersion } from '../lib/backend';
@@ -46,7 +46,7 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
         <Pressable accessibilityRole="button" accessibilityLabel="My page" onPress={() => nav.navigate('Me')} style={{ marginLeft: 6 }}><Avatar person={me} size={46} /></Pressable>
       </View>
       <Page bare key={fresh}>
-        <Load q={home}>{(h) => id === ALL ? <Canvases key={id} works={everywhere ?? []} challenge={h.challenges[0]} h={h} fresh={fresh} /> : <Load q={theatre}>{(t) => <Canvases key={id} works={t.works} challenge={t.challenges.find((c) => c.state === 'open') ?? h.challenges[0]} h={h} theatre={t.id} fresh={fresh} />}</Load>}</Load>
+        <Load q={home}>{(h) => id === ALL ? <Canvases key={id} works={everywhere ?? []} challenge={h.challenges[0]} fresh={fresh} /> : <Load q={theatre}>{(t) => <Canvases key={id} works={t.works} challenge={t.challenges.find((c) => c.state === 'open') ?? h.challenges[0]} theatre={t.id} fresh={fresh} />}</Load>}</Load>
       </Page>
       {choosing && <Sheet title="Whose canvas?" onClose={() => setChoosing(false)}><View>
         {mine.map((t) => <Pressable key={t.id} accessibilityRole="button" accessibilityState={{ selected: t.id === id }} onPress={() => choose(t.id)} style={ROW}><Crest t={t} size={50} /><View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={1}>{t.name}</T><T size={15} color={C.muted}>{t.partOf ? `Club in ${t.partOf.name}` : plural(t.memberCount, 'member')}</T></View>{t.id === id && <Check size={24} color={C.main} />}</Pressable>)}
@@ -60,7 +60,7 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
 }
 const ROW = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70 } as const, DOT = { width: 50, height: 50, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' } as const;
 
-function Canvases({ works: everything, challenge, h, theatre, fresh }: { fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; h: HomeSections; theatre?: string }) {
+function Canvases({ works: everything, challenge, theatre, fresh }: { fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; theatre?: string }) {
   const { width } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), art = useArt(), works = art ? everything.filter((w) => w.discipline === art) : everything, all = canvases(works), inset = useSafeAreaInsets();
   // On a theatre's canvas, only its own.
   const { data: shows } = useScreenQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() }), show = shows?.find((s) => !theatre || s.theatre?.id === theatre);
