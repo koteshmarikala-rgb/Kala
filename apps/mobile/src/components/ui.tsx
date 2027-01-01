@@ -77,8 +77,8 @@ export function Menu({ title, items, onClose }: { title: string; items: { label:
 }
 /** Two to four views of one page, side by side. */
 export function Tabs<K extends string>({ tabs, now, onChange }: { tabs: readonly (readonly [K, string])[]; now: K; onChange: (k: K) => void }) {
-  return <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: C.line, marginHorizontal: -16, paddingHorizontal: 8, marginBottom: 20 }}>{tabs.map(([k, label]) => (
-    <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: now === k }} onPress={() => onChange(k)} style={{ flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', marginBottom: -1, borderBottomWidth: 3, borderColor: now === k ? C.main : 'transparent' }}><T w={now === k ? 600 : 400} color={now === k ? C.ink : C.muted} numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</T></Pressable>))}</View>;
+  return <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderRadius: 27, padding: 4, backgroundColor: '#30285c', marginBottom: 20 }}>{tabs.map(([k, label]) => (
+    <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: now === k }} onPress={() => onChange(k)} style={{ flexGrow: 1, minHeight: 46, paddingHorizontal: 8, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: now === k ? '#fff' : 'transparent' }}><T size={15} w={600} color={now === k ? C.night : '#d8d1ea'} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</T></Pressable>))}</View>;
 }
 export const Confirm = ({ title, children, action, onYes, onClose }: { title: string; children: ReactNode; action: string; onYes: () => void; onClose: () => void }) => (
   <Sheet title={title} onClose={onClose}><T color={C.muted}>{children}</T><Button look="danger" wide label={action} onPress={onYes} /><Button look="bare" wide label="Cancel" onPress={onClose} /></Sheet>
@@ -121,7 +121,7 @@ export function Select<V extends string>({ label, value, options, onChange, plac
 }
 
 export const Empty = ({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) => (
-  <View style={s.empty}><T size={20} w={600} center>{title}</T>{!!children && <T center color={C.deep}>{children}</T>}{action && <View style={{ marginTop: 8, alignItems: 'center' }}>{action}</View>}</View>
+  <View style={s.empty}><Heading size={23} center>{title}</Heading>{!!children && <T center color={C.deep}>{children}</T>}{action && <View style={{ marginTop: 8, alignItems: 'center' }}>{action}</View>}</View>
 );
 /** Loading, error and ready states for anything fetched. */
 export function Load<X>({ q, children }: { q: UseQueryResult<X>; children: (data: X) => ReactNode }) {
@@ -159,6 +159,13 @@ export const Way = ({ label, sub, icon: I, back, onPress }: { label: string; sub
   <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 16, backgroundColor: C.surface, padding: 14, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: back }}><I size={27} color="#fff" /></View><View style={{ flex: 1 }}><T size={19} w={600}>{label}</T>{!!sub && <T size={15} color={C.muted}>{sub}</T>}</View><ChevronRight size={22} color={C.muted} /></Pressable>
 );
 
+/** One of a few big choices, two beside each other. */
+export const Tile2 = ({ label, sub, icon: I, tint, full, onPress }: { label: string; sub?: string; icon: Icon; tint: string; /** Filled with its colour, for the choices a page is about. */ full?: boolean; onPress: () => void }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : label} onPress={onPress} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: full ? 150 : 112, borderRadius: 22, padding: 16, gap: 10, justifyContent: 'space-between', backgroundColor: full ? tint : C.surface, opacity: pressed ? 0.75 : 1 })}><I size={full ? 38 : 27} color={full ? '#fff' : tint} /><View><T head size={full ? 22 : 19} numberOfLines={2} maxFontSizeMultiplier={1.2}>{label}</T>{!!sub && <T size={14} color={full ? '#fff' : C.muted} numberOfLines={1} maxFontSizeMultiplier={1.2}>{sub}</T>}</View></Pressable>
+);
+/** A few `Tile2`s. */
+export const Tiles = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{children}</View>;
+
 const s = StyleSheet.create({
   centre: { alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 46, paddingHorizontal: 20, borderRadius: 28, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
@@ -173,6 +180,6 @@ const s = StyleSheet.create({
   radioRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#9f97c2' },
   chip: { minHeight: 44, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: C.edge, backgroundColor: C.surface, paddingHorizontal: 16 },
-  empty: { borderRadius: 16, backgroundColor: C.soft, paddingHorizontal: 24, paddingVertical: 40, gap: 8 },
+  empty: { borderRadius: 24, backgroundColor: C.surface, paddingHorizontal: 24, paddingVertical: 40, gap: 8 },
   notice: { borderRadius: 12, backgroundColor: C.main, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 16 },
 });

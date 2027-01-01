@@ -72,10 +72,9 @@ function Canvases({ works: everything, challenge, theatre, fresh }: { fresh?: st
     <View style={{ paddingBottom: inset.bottom + 110 }}>
       <Newer />
       <Latest />
-      <FirstSteps />
       {(art || new Set(everything.map((w) => w.discipline)).size > 1) && <Arts has={everything.map((w) => w.discipline)} style={{ marginLeft: 16, marginBottom: 12 }} />}
       {art && !works.length && <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T size={17} color={C.muted}>No {art.toLowerCase()} on this canvas yet.</T><Button look="quiet" label="Show all arts" onPress={() => setArt(null)} /></View>}
-      {young ? <Young works={works} wide={width} high={height} mayAdd={mayAdd} challenge={fits} fresh={fresh} onOpen={open} /> : <Full pieces={first} wide={width} high={height} fresh={fresh} onOpen={open} />}
+      {young ? <Young under={<FirstSteps />} works={works} wide={width} high={height} mayAdd={mayAdd} challenge={fits} fresh={fresh} onOpen={open} /> : <Full under={<FirstSteps />} pieces={first} wide={width} high={height} fresh={fresh} onOpen={open} />}
       <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}</View>
       <AskInterests />
       {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}

@@ -36,7 +36,7 @@ export function Discover({ route }: Props<'Discover'>) {
   return (
     <Page>
       <View><Input accessibilityLabel="Search" style={{ paddingLeft: 46, minHeight: 52, fontSize: 17 }} autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" placeholder="Search a name, a title or #tag" value={q} onChangeText={setQ} /><View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 15 }}><Glass size={21} color={C.muted} /></View></View>
-      <View style={{ height: 6 }} /><UiTabs tabs={TABS} now={tab} onChange={setTab} />
+      <View style={{ height: 14 }} /><UiTabs tabs={TABS} now={tab} onChange={setTab} />
       {tab === 'artists' && (cities?.length ?? 0) > 1 && <View style={{ marginBottom: 14 }}><Select label="City" value={city} options={[['', 'Every city'], ...(cities ?? []).map((c) => [c, c] as const)]} onChange={setCity} /></View>}
       {tab !== 'collections' && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 20 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>{['', ...DISCIPLINES].map((d) => <Chip key={d} label={d || 'All'} on={discipline === d} onPress={() => setDiscipline(d)} />)}</ScrollView>}
       {tab === 'artists' && <Load q={artists.q}>{(d) => d.length ? <People key={key} people={d} /> : none}</Load>}

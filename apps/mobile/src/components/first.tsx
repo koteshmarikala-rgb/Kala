@@ -43,7 +43,7 @@ export function FirstSteps() {
   const g = useFirst(), fresh = !!g && !g.kept.started && !!g.current;
   useEffect(() => { if (fresh) g.set({ started: true }); });
   if (!g || (!g.current && !g.kept.started)) return null;
-  const { steps, current, p, kept } = g, done = steps.filter((s) => s.done).length, box = { borderRadius: 20, backgroundColor: C.surface, marginHorizontal: 16, marginBottom: 16, padding: 16, gap: 12 } as const;
+  const { steps, current, p, kept } = g, done = steps.filter((s) => s.done).length, box = { borderRadius: 26, backgroundColor: C.surface, marginHorizontal: 12, padding: 16, gap: 12 } as const;
   if (!current) {
     const left = (kept.skipped ?? []).some((s) => steps.some((x) => x.step === s && !x.done));
     return <View style={box}><View><T head size={21}>{left ? 'That’s all for now' : 'You know your way around'}</T><T color={C.muted}>{left ? 'The steps you left for later are still here when you want them.' : 'Show, feel, reply. That’s all of KALA. Enjoy it.'}</T></View><View style={{ flexDirection: 'row', gap: 10 }}>{left && <Button look="quiet" label="Show them" onPress={() => g.set({ skipped: [] })} />}<Button look="soft" label="Close" onPress={() => g.set({ hidden: true })} /></View></View>;
@@ -52,7 +52,7 @@ export function FirstSteps() {
   return (
     <View style={box}>
       <View style={{ flexDirection: 'row', gap: 14 }}>
-        <View style={{ width: 52, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: back }}><I size={26} color="#fff" /></View>
+        <View style={{ width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: back }}><I size={26} color="#fff" /></View>
         <View style={{ flex: 1 }}><T size={15} color={C.main}>{steps.length > 1 ? `Step ${steps.findIndex((s) => s.step === current) + 1} of ${steps.length}` : 'Your first step'}</T><T head size={22} style={{ lineHeight: 27 }}>{GUIDE[current].title}</T></View>
         <View style={{ marginTop: -8, marginRight: -8 }}><IconButton label="Put the guide away" icon={X} color={C.muted} onPress={() => g.set({ hidden: true })} /></View>
       </View>
@@ -84,7 +84,7 @@ export function FirstNext() {
   }, [just]);
   if (!g || !just) return null;
   return (
-    <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 12, right: 12, top: inset.top + 62, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, backgroundColor: '#fff', padding: 10, paddingLeft: 14, boxShadow: '0 6px 24px rgba(0,0,0,0.45)' }}>
+    <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 12, right: 12, top: inset.top + 62, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, backgroundColor: '#fff', padding: 10, paddingLeft: 14, boxShadow: '0 6px 24px rgba(0,0,0,0.45)' }}>
       <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: C.main }}><Check size={19} color={C.night} /></View>
       <T color={C.night} style={{ flex: 1 }}>{next ? <>Done. Next: <T w={700} color={C.night}>{GUIDE[next].title.toLowerCase()}</T></> : 'Done. That was the last step.'}</T>
       {next && <Button label="Go" onPress={() => { setJust(null); go(next, g.p); }} />}

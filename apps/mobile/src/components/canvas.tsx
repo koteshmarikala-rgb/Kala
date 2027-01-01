@@ -91,29 +91,29 @@ const PAPER = '#fff6e2';
 const star = (works: WorkCard[], fresh?: string) => works.find((w) => w.id === fresh) ?? works.find((w) => w.thumbUrl) ?? works[0];
 const tallFor = (w: WorkCard, room: number, high: number) => Math.round(Math.min(high * 0.47, Math.max(room * 0.95, room / (w.thumbUrl && w.height ? w.width / w.height : 1))));
 /** A full canvas: one piece in the light, and everyone else's around it. */
-export function Full({ pieces, wide, high, fresh, onOpen }: { pieces: Piece[]; wide: number; high: number; fresh?: string; onOpen: (p: Piece) => void }) {
+export function Full({ pieces, wide, high, fresh, under, onOpen }: { /** Right under the first piece. */ under?: ReactNode; pieces: Piece[]; wide: number; high: number; fresh?: string; onOpen: (p: Piece) => void }) {
   const first = star(pieces.flatMap((p) => (p.kind === 'work' ? [p.work] : [])), fresh);
-  if (!first) return <Quilt pieces={pieces} wide={wide} onOpen={onOpen} />;
-  return <View style={{ gap: 10 }}><Lit big piece={{ id: first.id, kind: 'work', work: first }} tall={tallFor(first, wide - 24, high * 0.92)} fresh={fresh} onOpen={onOpen} style={{ marginHorizontal: 12 }} /><Quilt pieces={pieces.filter((p) => p.id !== first.id)} wide={wide} onOpen={onOpen} /></View>;
+  if (!first) return <>{under}<Quilt pieces={pieces} wide={wide} onOpen={onOpen} /></>;
+  return <View style={{ gap: 10 }}><Lit big piece={{ id: first.id, kind: 'work', work: first }} tall={tallFor(first, wide - 24, high * 0.92)} fresh={fresh} onOpen={onOpen} style={{ marginHorizontal: 12 }} />{under}<Quilt pieces={pieces.filter((p) => p.id !== first.id)} wide={wide} onOpen={onOpen} /></View>;
 }
 /** A canvas with only a few pieces: the newest in the light, the others beside each other, and room for one more. */
-export function Young({ works, wide, high, mayAdd, challenge, fresh, onOpen }: { works: WorkCard[]; wide: number; /** The height of the screen. */ high: number; mayAdd: boolean; challenge?: ChallengeCard; fresh?: string; onOpen: (p: Piece) => void }) {
+export function Young({ works, wide, high, mayAdd, challenge, fresh, under, onOpen }: { /** Right under the first piece. */ under?: ReactNode; works: WorkCard[]; wide: number; /** The height of the screen. */ high: number; mayAdd: boolean; challenge?: ChallengeCard; fresh?: string; onOpen: (p: Piece) => void }) {
   const first = star(works, fresh), rest: Piece[] = asPieces(works.filter((w) => w !== first)), room = wide - 24, half = (room - 10) / 2;
-  if (!first) return <Stage wide={wide} high={high} onAdd={() => onOpen({ id: 'add', kind: 'add' })} />;
+  if (!first) return <Stage wide={wide} high={high} onAdd={() => onOpen({ id: 'add', kind: 'add' })} under={under} />;
   if (challenge) rest.splice(1, 0, { id: `c-${challenge.id}`, kind: 'challenge', challenge });
   if (mayAdd) rest.push({ id: 'add', kind: 'add' });
   const tall = tallFor(first, room, high);
-  return <View style={{ paddingHorizontal: 12, gap: 10 }}><Lit big piece={{ id: first.id, kind: 'work', work: first }} tall={tall} fresh={fresh} onOpen={onOpen} />
+  return <View style={{ paddingHorizontal: 12, gap: 10 }}><Lit big piece={{ id: first.id, kind: 'work', work: first }} tall={tall} fresh={fresh} onOpen={onOpen} />{under && <View style={{ marginHorizontal: -12 }}>{under}</View>}
     {rest.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{rest.map((p, i) => { const alone = i === rest.length - 1 && i % 2 === 0; return <Lit key={p.id} piece={p} tall={alone ? (p.kind === 'work' ? 200 : 112) : 190} fresh={fresh} onOpen={onOpen} style={{ width: alone ? room : half }} />; })}</View>}</View>;
 }
 /** Before anyone has added anything: an empty stage with the light already on. */
-function Stage({ wide, high, onAdd }: { wide: number; high: number; onAdd: () => void }) {
+function Stage({ wide, high, under, onAdd }: { under?: ReactNode; wide: number; high: number; onAdd: () => void }) {
   return (
-    <View style={{ height: Math.max(430, high * 0.58), overflow: 'hidden', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 28, gap: 10 }}>
+    <><View style={{ height: Math.max(430, high * 0.58), overflow: 'hidden', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 28, gap: 10 }}>
       <Pool wide={wide} tall={Math.max(430, high * 0.58) - 150} />
       <Heading center size={32}>The light is on</Heading><T center size={17} color={C.muted}>Nobody has added anything yet. The first piece can be yours, or come back to see who steps in.</T>
       <Button big icon={Plus} label="Add the first piece" onPress={onAdd} style={{ marginTop: 8, paddingHorizontal: 28 }} />
-    </View>
+    </View>{under && <View style={{ marginTop: 20 }}>{under}</View>}</>
   );
 }
 
