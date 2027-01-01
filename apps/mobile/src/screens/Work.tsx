@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bookmark, Brush, ChevronDown, Ellipsis, Flag, Lock, Pencil, Pin, Send, Trash2, UserMinus, Users, UsersRound } from 'lucide-react-native';
-import { MOODS, type CommentView, type Discipline, type WorkCard, type WorkDetail } from '@kala/types';
+import { AI_LABELS, MOODS, type CommentView, type Discipline, type WorkCard, type WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { firstName } from '@kala/business-logic';
 import { ago, api, plural, useAct, useGate, useScreenQuery, useSession, useShare } from '../lib/app';
@@ -68,7 +68,7 @@ function Detail({ w, said, asking, onAsk, open, setOpen, comment }: { w: WorkDet
       <View style={{ paddingHorizontal: 16, paddingTop: inset.top + BAR, paddingBottom: inset.bottom + 30, gap: 16 }}>
         {w.hidden && <Notice>Moderators have hidden this work. Only its artist and KALA moderators can see it.</Notice>}
         <View style={{ marginHorizontal: -16 }}><Shown w={w} url={w.mediaUrl} wide={width} tall={tall} onPlay={() => track('video_play', { discipline: w.discipline })} /></View>
-        <View style={{ gap: 2, marginTop: w.mediaKind === 'image' ? -14 : 0 }}><Heading center size={30} style={{ lineHeight: 36 }}>{w.title}</Heading><T center size={16} color={C.muted} style={{ lineHeight: 23 }}>by <Names w={w} me={me?.id} size={16} />, {ago(w.createdAt)}</T></View>
+        <View style={{ gap: 2, marginTop: w.mediaKind === 'image' ? -14 : 0 }}><Heading center size={30} style={{ lineHeight: 36 }}>{w.title}</Heading><T center size={16} color={C.muted} style={{ lineHeight: 23 }}>by <Names w={w} me={me?.id} size={16} />, {ago(w.createdAt)}</T>{w.ai && w.ai !== 'none' && <T center size={16} w={600}>{AI_LABELS[w.ai]}</T>}</View>
         {w.askedToMake && <View style={{ borderRadius: 20, backgroundColor: C.main, padding: 18, gap: 10 }}><T head size={22} color={C.night} style={{ lineHeight: 27 }}>Did you make this with {name}?</T><T color={C.night}>Say yes, and your name goes beside theirs. It shows on your page too, and you can take it off at any time.</T>
           <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="white" label="Yes, add my name" onPress={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')} style={{ flex: 1 }} /><Button big look="bare" color={C.night} label="No" onPress={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')} /></View></View>}
         {w.asked.length > 0 && <T accessibilityRole="button" color={C.muted} onPress={() => setOpen('makers')} style={{ marginTop: -8, paddingVertical: 6, textDecorationLine: 'underline' }}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</T>}
@@ -87,7 +87,7 @@ function Detail({ w, said, asking, onAsk, open, setOpen, comment }: { w: WorkDet
           {w.place && <T>Made at <Go onPress={() => nav.push('Place', { id: w.place!.id })}>{w.place.name}</Go></T>}
           {w.showcases.length > 0 && <T>Shown in {w.showcases.map((x, i) => <T key={x.id}>{i > 0 && ', '}<Go onPress={() => nav.push('Showcase', { id: x.id })}>{x.title}</Go></T>)}</T>}
           {w.challenge && <T>Made for <Go onPress={() => nav.push('Challenge', { id: w.challenge!.id })}>{w.challenge.title}</Go></T>}
-          <T color={C.muted}>{w.discipline}{w.noAiTraining && '. No AI training.'}</T>
+          <T color={C.muted}>{w.discipline}{w.ai && `. ${AI_LABELS[w.ai]}`}{w.noAiTraining ? '. No AI training.' : w.ai && '.'}</T>
           {w.tags.length > 0 && <Row style={{ columnGap: 16, rowGap: 0 }}>{w.tags.map((t) => <T key={t} accessibilityRole="link" color={C.main} onPress={() => (me?.onboarded ? nav.navigate('Discover', { tab: 'works', q: `#${t}` }) : nav.navigate('SignIn'))} style={{ paddingVertical: 8 }}>#{t}</T>)}</Row>}
         </View>
         <Comments w={w} now={comment} />
@@ -119,7 +119,7 @@ const Meaning = ({ w, name, onEdit }: { w: WorkDetail; /** The owner's, for some
 
 function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
   const { act } = useAct(), [busy, setBusy] = useState(false), [membersOnly, setMembersOnly] = useState(w.membersOnly), [placeId, setPlaceId] = useState(w.place?.id ?? null);
-  const [draft, setDraft] = useState<WorkDraft>({ title: w.title, description: w.description, discipline: w.discipline, tags: w.tags.join(', '), noAiTraining: w.noAiTraining, body: w.body, meaning: w.meaning ?? '', wantsFeedback: w.wantsFeedback }), set = (p: Partial<WorkDraft>) => setDraft((d) => ({ ...d, ...p }));
+  const [draft, setDraft] = useState<WorkDraft>({ title: w.title, description: w.description, discipline: w.discipline, tags: w.tags.join(', '), noAiTraining: w.noAiTraining, body: w.body, meaning: w.meaning ?? '', wantsFeedback: w.wantsFeedback, ai: w.ai ?? '' }), set = (p: Partial<WorkDraft>) => setDraft((d) => ({ ...d, ...p }));
   const { data: theatres } = useScreenQuery({ queryKey: ['theatres', 'edit'], queryFn: () => api.theatres(), enabled: w.membersOnly || !!w.theatreId });
   // In a members-only theatre there's no choice to make.
   const canChoose = (w.membersOnly || !!w.theatreId) && theatres && theatres.find((t) => t.id === w.theatreId)?.visibility !== 'members', written = w.mediaKind === 'text';

@@ -1,7 +1,7 @@
 import { Children, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { AudioLines, Bookmark, Brush, Check, Heart, Layers, Lock, MessageCircle, Palette, Play, Star, TextQuote, Timer, Trophy, Vote } from 'lucide-react-native';
-import { THEATRE_KINDS, type ArtistCard, type ChallengeCard, type CollectionCard, type Theatre, type TheatreCard, type VideoCard, type Win, type WorkCard } from '@kala/types';
+import { AI_LABELS, THEATRE_KINDS, type ArtistCard, type ChallengeCard, type CollectionCard, type Theatre, type TheatreCard, type VideoCard, type Win, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
 import { credit } from '@kala/business-logic';
 import { api, plural, takes, timing, useAct, useGate, useSession } from '../lib/app';
@@ -36,6 +36,7 @@ export function WorkTile({ work, height, below }: { work: WorkCard; height?: num
           {work.membersOnly && <View style={[s.kind, { right: undefined, left: 8 }]}><Lock size={14} color="#fff" /></View>}</View>
         <T w={600} numberOfLines={1} style={{ marginTop: 7 }}>{work.title}</T>
         <T size={15} color={C.muted} numberOfLines={work.makers.length ? 2 : 1}>{credit(work)}</T>
+        {work.ai && work.ai !== 'none' && <T size={15} color={C.muted}>{AI_LABELS[work.ai]}</T>}
       </Pressable>
       {work.picked && <View style={{ marginTop: 5 }}><Picked work={work} /></View>}
       {below?.(work)}
@@ -93,15 +94,15 @@ function useSteady<X extends { id: string }>(items: X[]): X[] {
 
 const STEP = 20;
 /** Two columns of works. Each one goes under whichever column is shorter. */
-export function Wall({ works, below }: { works: WorkCard[]; below?: (w: WorkCard) => ReactNode }) {
+export function Wall({ works, all, below }: { works: WorkCard[]; /** Shows them all, for a list that loads more by itself. */ all?: boolean; below?: (w: WorkCard) => ReactNode }) {
   const list = useSteady(works), { width } = useWindowDimensions(), column = (width - 46) / 2;
   const [most, setMost] = useState(STEP);
   const sides: [WorkCard[], WorkCard[]] = [[], []], tall: [number, number] = [0, 0];
-  for (const w of list.slice(0, most)) { const i = tall[0] <= tall[1] ? 0 : 1; sides[i].push(w); tall[i] += column / ratio(w) + 120; }
+  for (const w of (all ? list : list.slice(0, most))) { const i = tall[0] <= tall[1] ? 0 : 1; sides[i].push(w); tall[i] += column / ratio(w) + 120; }
   return (
     <>
       <View style={{ flexDirection: 'row', gap: 14 }}>{sides.map((side, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>{side.map((w) => <WorkTile key={w.id} work={w} below={below} />)}</View>)}</View>
-      {list.length > most && <Button look="quiet" label="Show more" onPress={() => setMost(most + STEP)} />}
+      {!all && list.length > most && <Button look="quiet" label="Show more" onPress={() => setMost(most + STEP)} />}
     </>
   );
 }

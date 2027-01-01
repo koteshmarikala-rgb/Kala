@@ -7,3 +7,4 @@ export * from './star';
 export * from './suggest';
 export * from './names';
 export * from './choices';
+export * from './mp4';
