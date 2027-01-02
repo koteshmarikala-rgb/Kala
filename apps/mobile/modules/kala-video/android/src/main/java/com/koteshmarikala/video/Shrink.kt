@@ -29,12 +29,15 @@ import kotlin.math.roundToInt
 
 private const val SOUND = 128_000L
 
-/** Phones may go over the size that's asked for, to keep a busy picture clear. Each try is stricter than the one before. */
+/** How large the picture is at each try, and how the phone should keep to the size. */
 private val TRIES = listOf(1.0 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR, 0.75 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR, 0.5 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR, 0.5 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
 
-/** Makes an MP4 of at most `targetBytes`, no side longer than `longest`. Call it away from the main thread. One of `done` and `failed` is called, on the main thread. */
+/**
+ * Phones often go over the rate that's asked for, so each try asks for less, by as much as the one before was over: that's `share`.
+ * Makes an MP4 of at most `targetBytes`, no side longer than `longest`. Call it away from the main thread. One of `done` and `failed` is called, on the main thread.
+ */
 @OptIn(UnstableApi::class)
-fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress: (Double) -> Unit, done: (File) -> Unit, failed: (Exception) -> Unit, turn: Int = 0) {
+fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress: (Double) -> Unit, done: (File) -> Unit, failed: (Exception) -> Unit, turn: Int = 0, share: Double = 1.0) {
   val (size, mode) = TRIES[turn]
   val main = Handler(Looper.getMainLooper())
   val about = MediaMetadataRetriever()
@@ -53,7 +56,7 @@ fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress
     width = even(if (turned) h else w)
     height = even(if (turned) w else h)
     val seconds = max(1.0, number(MediaMetadataRetriever.METADATA_KEY_DURATION) / 1000.0)
-    bitrate = min(2_500_000.0, targetBytes * 8 * 0.85 / seconds - SOUND).roundToInt().coerceAtLeast(150_000)
+    bitrate = (min(2_500_000.0, targetBytes * 8 * 0.85 / seconds - SOUND) * share).roundToInt().coerceAtLeast(150_000)
   } catch (e: Exception) {
     main.post { failed(e) }
     return
@@ -62,10 +65,10 @@ fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress
   }
 
   // False when this was the last try.
-  fun again(why: String): Boolean {
+  fun again(why: String, less: Double = 1.0): Boolean {
     Log.i("KalaVideo", "Try ${turn + 1}, $width x $height at $bitrate: $why")
     if (turn == TRIES.lastIndex) return false
-    Thread { shrink(context, uri, targetBytes, longest, progress, done, failed, turn + 1) }.start()
+    Thread { shrink(context, uri, targetBytes, longest, progress, done, failed, turn + 1, share * less) }.start()
     return true
   }
 
@@ -79,7 +82,7 @@ fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress
       .addListener(object : Transformer.Listener {
         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
           going = false
-          if (out.length() > targetBytes && again("${out.length()} bytes, more than $targetBytes")) out.delete() else done(out)
+          if (out.length() > targetBytes && again("${out.length()} bytes, more than $targetBytes", 0.85 * targetBytes / out.length())) out.delete() else done(out)
         }
         override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
           going = false
