@@ -9,7 +9,7 @@ import { api, plural, useAct, useGate, useScreenQuery, useSession } from '../lib
 import { useNav, type Props } from '../lib/nav';
 import { C, tintOf } from '../theme';
 import { asPieces, canvases, Quilt } from '../components/canvas';
-import { ChallengePanel, ChallengeRows, CollectionList, Cover, place, Rail, TheatreRow, Wall, WorkTile } from '../components/cards';
+import { ChallengePanel, ChallengeRows, CollectionList, Cover, place, Rail, TheatreRow, Apart, WorkTile } from '../components/cards';
 import { ChallengeForm, CollectionForm, ReportSheet, TheatreForm } from '../components/dialogs';
 import { Invite } from '../components/Invite';
 import { PostUpdate, Updates } from '../components/news';
@@ -134,7 +134,7 @@ function Inside({ t, room }: { t: TheatreDetail; room: RoomName }) {
       {room === 'works' && <>
         <Section title="Audience’s choice" show={t.works.length > 3 ? t.loved.length : 0}><Rail width={210}>{t.loved.map((w) => <WorkTile key={w.id} work={w} height={210} />)}</Rail></Section>
         {stages.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 18 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>{['', ...stages].map((d) => <Chip key={d} label={d || 'All'} on={stage === d} onPress={() => setStage(d)} />)}</ScrollView>}
-        {shown.length ? <Wall key={stage} works={shown} below={pick} /> : <Empty title="The canvas is waiting" action={t.role ? <Button label="Share here" onPress={() => nav.push('Share', { theatre: t.id })} /> : undefined} />}
+        {shown.length ? <Apart key={stage} works={shown} below={pick} /> : <Empty title="The canvas is waiting" action={t.role ? <Button label="Share here" onPress={() => nav.push('Share', { theatre: t.id })} /> : undefined} />}
       </>}
       {room === 'showcases' && <>
         {t.canManage && t.works.length > 0 && <Button wide big icon={Plus} label="New showcase" onPress={() => setOpen('showcase')} style={{ marginBottom: 24 }} />}

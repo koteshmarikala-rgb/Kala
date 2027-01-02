@@ -95,6 +95,12 @@ function useSteady<X extends { id: string }>(items: X[]): X[] {
 }
 
 const STEP = 20;
+/** A list of works with the viewer's own in a place of their own, and everybody else's together. */
+export function Apart({ works, ...p }: { works: WorkCard[]; all?: boolean; below?: (w: WorkCard) => ReactNode }) {
+  const { data: me } = useSession(), mine = works.filter((w) => w.ownerId === me?.id), others = works.filter((w) => w.ownerId !== me?.id);
+  if (!mine.length) return <Wall works={others} {...p} />;
+  return <View style={{ gap: 28 }}><View style={{ gap: 12 }}><Heading size={21}>My uploads</Heading><Wall works={mine} {...p} /></View>{others.length > 0 && <View style={{ gap: 12 }}><Heading size={21}>From everyone else</Heading><Wall works={others} {...p} /></View>}</View>;
+}
 /** Two columns of works. Each one goes under whichever column is shorter. */
 export function Wall({ works, all, below }: { works: WorkCard[]; /** Shows them all, for a list that loads more by itself. */ all?: boolean; below?: (w: WorkCard) => ReactNode }) {
   const list = useSteady(works), { width } = useWindowDimensions(), column = (width - 42) / 2;
