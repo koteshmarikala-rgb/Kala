@@ -25,14 +25,15 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
   const { data: me } = useSession(), nav = useNav(), inset = useSafeAreaInsets(), [choosing, setChoosing] = useState(false);
   const { data: b } = useQuery({ queryKey: ['badges'], queryFn: () => api.badges(), refetchInterval: 30_000 });
   const home = useScreenQuery({ queryKey: ['home', me?.id], queryFn: () => api.home() });
-  const mine = home.data?.theatres ?? [], id = chosen ?? mine.find((t) => !t.partOf)?.id ?? mine[0]?.id ?? ALL, card = mine.find((t) => t.id === id);
+  const mine = home.data?.theatres ?? [], id = chosen ?? ALL, card = mine.find((t) => t.id === id);
   const theatre = useScreenQuery({ queryKey: ['theatre', id, me?.id], queryFn: () => api.theatre(id), enabled: !!home.data && id !== ALL });
   const mineToo = useScreenQuery({ queryKey: ['profile', me?.username, me?.id], queryFn: () => api.profile(me!.username), enabled: !!me });
+  const { data: found } = useScreenQuery({ queryKey: ['d-works', me?.id, {}], queryFn: () => api.discoverWorks({}), enabled: !!me });
   const art = useArt();
   if (!me) return null;
   // Your own pieces have a row of their own, and the canvas is everybody else's.
   const own = (mineToo.data?.works ?? []).filter((w) => w.ownerId === me.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), others = (ws: WorkCard[]) => ws.filter((w) => w.ownerId !== me.id);
-  const everywhere = home.data && others(onStage(home.data)), works = id === ALL ? everywhere : theatre.data && others(theatre.data.works), today = works && canvases(art ? works.filter((w) => w.discipline === art) : works)[0];
+  const everywhere = home.data && [...new Map(others([...onStage(home.data), ...(found ?? [])]).map((w) => [w.id, w])).values()], works = id === ALL ? everywhere : theatre.data && others(theatre.data.works), today = works && canvases(art ? works.filter((w) => w.discipline === art) : works)[0];
   const waiting = (b?.notifications ?? 0) + (me.isAdmin ? b?.reports ?? 0 : 0), letters = (b?.messages ?? 0) + (b?.requests ?? 0), choose = (to: string) => { setChoosing(false); onChoose(to); };
   return (
     <View style={{ flex: 1 }}>
@@ -46,7 +47,7 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
         <Pressable accessibilityRole="button" accessibilityLabel="My page" onPress={() => nav.navigate('Me')} style={{ marginLeft: 6 }}><Avatar person={me} size={46} /></Pressable>
       </View>
       <Page bare key={fresh}>
-        <Load q={home}>{(h) => id === ALL ? <Canvases key={id} own={own} works={everywhere ?? []} challenge={h.challenges[0]} fresh={fresh} /> : <Load q={theatre}>{(t) => <Canvases key={id} own={own} works={others(t.works)} challenge={t.challenges.find((c) => c.state === 'open') ?? h.challenges[0]} theatre={t.id} fresh={fresh} />}</Load>}</Load>
+        <Load q={home}>{(h) => id === ALL ? <Canvases key={id} own={own} works={everywhere ?? []} challenge={h.challenges[0]} fresh={fresh} /> : <Load q={theatre}>{(t) => <Canvases key={id} own={own} works={others(t.works)} name={t.name} onAll={() => choose(ALL)} challenge={t.challenges.find((c) => c.state === 'open') ?? h.challenges[0]} theatre={t.id} fresh={fresh} />}</Load>}</Load>
       </Page>
       {choosing && <Sheet title="Whose canvas?" onClose={() => setChoosing(false)}><View>
         {mine.map((t) => <Pressable key={t.id} accessibilityRole="button" accessibilityState={{ selected: t.id === id }} onPress={() => choose(t.id)} style={ROW}><Crest t={t} size={50} /><View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={1}>{t.name}</T><T size={13} color={C.muted}>{t.partOf ? `Club in ${t.partOf.name}` : plural(t.memberCount, 'member')}</T></View>{t.id === id && <Check size={24} color={C.main} />}</Pressable>)}
@@ -60,7 +61,7 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
 }
 const ROW = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70 } as const, DOT = { width: 50, height: 50, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' } as const;
 
-function Canvases({ works: everything, own, challenge, theatre, fresh }: { /** The member's own, from everywhere. */ own: WorkCard[]; fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; theatre?: string }) {
+function Canvases({ works: everything, own, challenge, theatre, name, onAll, fresh }: { name?: string; /** Leaves a theatre's canvas for everybody's. */ onAll?: () => void; /** The member's own, from everywhere. */ own: WorkCard[]; fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; theatre?: string }) {
   const { width, height } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), art = useArt(), works = art ? everything.filter((w) => w.discipline === art) : everything, all = canvases(works), inset = useSafeAreaInsets();
   // On a theatre's canvas, only its own.
   const { data: shows } = useScreenQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() }), show = shows?.find((s) => !theatre || s.theatre?.id === theatre);
@@ -75,7 +76,7 @@ function Canvases({ works: everything, own, challenge, theatre, fresh }: { /** T
       {own.length > 0 && <Mine works={own} fresh={fresh} />}
       {(art || new Set(everything.map((w) => w.discipline)).size > 1) && <Arts has={everything.map((w) => w.discipline)} style={{ marginLeft: 16, marginBottom: 12 }} />}
       {art && !works.length && <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T size={15} color={C.muted}>No {art.toLowerCase()} on this canvas yet.</T><Button look="quiet" label="Show all arts" onPress={() => setArt(null)} /></View>}
-      {young ? <Young under={<FirstSteps />} works={works} wide={width} high={height} mayAdd={mayAdd} challenge={fits} fresh={fresh} onOpen={open} /> : <Full under={<FirstSteps />} pieces={first} wide={width} high={height} fresh={fresh} onOpen={open} />}
+      {onAll && !everything.length ? <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T color={C.muted}>Nobody else has shared in {name} yet.</T><Button wide big label="See everyone on KALA" onPress={onAll} /></View> : young ? <Young under={<FirstSteps />} works={works} wide={width} high={height} mayAdd={mayAdd} challenge={fits} fresh={fresh} onOpen={open} /> : <Full under={<FirstSteps />} pieces={first} wide={width} high={height} fresh={fresh} onOpen={open} />}
       <View style={{ height: 18 }} />
       <AskInterests />
       {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}

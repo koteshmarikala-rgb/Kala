@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import type { Feeling, ConnectionView, NotificationView } from '@kala/types';
+import type { Feeling, Happening, ConnectionView, NotificationView } from '@kala/types';
 import { track } from '@kala/analytics';
 import { ago, api, plural, useAct, useScreenQuery, useSession } from '../lib/app';
 import { useNav, type Props } from '../lib/nav';
@@ -61,7 +61,7 @@ export function sentence(n: NotificationView, me?: string): { text: ReactNode; g
     case 'report_outcome': return { text: n.text, go: (nav) => nav.navigate('Legal', { page: 'guidelines' }) };
   }
 }
-const VIEWS = [['you', 'For you'], ['around', 'Around you'], ['news', 'News']] as const;
+const VIEWS = [['you', 'For you'], ['around', 'Others'], ['news', 'News']] as const;
 /** Everything that happened: to you, in your theatres and city, and what KALA and your theatres announced. */
 export function Notifications({ route }: Partial<Props<'Notifications'>>) {
   const [view, setView] = useState(route?.params?.tab ?? 'you');
@@ -93,12 +93,15 @@ function ForYou() {
 
 const useHappenings = () => { const { data: me } = useSession(); return useScreenQuery({ queryKey: ['happenings', me?.id], queryFn: () => api.happenings() }); };
 function Around() {
-  const q = useHappenings(), nav = useNav();
+  const { data: me } = useSession(), q = useHappenings(), nav = useNav(), { data: works } = useScreenQuery({ queryKey: ['d-works', me?.id, {}], queryFn: () => api.discoverWorks({}) });
   return <Load q={q}>{(h) => {
-    const all = [...h.activity, ...h.around].filter((x, i, xs) => xs.findIndex((y) => y.id === x.id) === i).sort((a, b) => b.at.localeCompare(a.at));
+    // Work by people anywhere counts too, so that someone alone in their theatre or city still sees what others do.
+    const near = [...h.activity, ...h.around], known = new Set(near.map((x) => x.work?.id)), far = (works ?? []).filter((w) => w.ownerId !== me?.id && !known.has(w.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30)
+      .map((w): Happening => ({ id: `far-${w.id}`, kind: w.interpretsId ? 'interpretation' : 'work', at: w.createdAt, person: w.owner, theatre: null, work: w, challenge: null }));
+    const all = [...near, ...far].filter((x, i, xs) => xs.findIndex((y) => y.id === x.id) === i).sort((a, b) => b.at.localeCompare(a.at));
     return <>
       {!h.city && <Row style={{ marginBottom: 20 }}><Button look="quiet" label="Add your city" onPress={() => nav.navigate('Settings')} /><Tip title="Your city">It shows you what’s happening nearby. You choose whether others see it.</Tip></Row>}
-      {all.length ? <Dated items={all} at={(x) => x.at}>{(x) => <Happened items={[x]} />}</Dated> : <Empty title="Quiet for now" tip={`New work, challenges and people from your theatres${h.city ? ` and ${h.city}` : ''} show up here.`} />}
+      {all.length ? <Dated items={all} at={(x) => x.at}>{(x) => <Happened items={[x]} />}</Dated> : <Empty title="Quiet for now" tip={`What other people share and do shows up here.`} />}
     </>;
   }}</Load>;
 }
