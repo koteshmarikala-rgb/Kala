@@ -7,6 +7,7 @@ import { indiaDay } from '@kala/business-logic';
 import { track } from '@kala/analytics';
 import { api, demo, SITE } from './backend';
 import { useNav } from './nav';
+import { reportError } from './usage';
 import { T } from '../components/text';
 import { C } from '../theme';
 
@@ -35,7 +36,7 @@ export function ActProvider({ children }: { children: ReactNode }) {
       if (done) say(done);
       return r;
     } catch (e) {
-      if (!(e instanceof KalaError)) console.warn(e);
+      if (!(e instanceof KalaError)) { console.warn(e); reportError(e); }
       say(messageOf(e));
       return undefined;
     }

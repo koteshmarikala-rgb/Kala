@@ -16,6 +16,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KalaError } from '@kala/types';
 import { ActProvider, useAct, useSession } from './lib/app';
 import { finishSignIn, Guide } from './lib/backend';
+import { allowCounting, startCounting } from './lib/usage';
 import { navigator, type Screens } from './lib/nav';
 import { C, F } from './theme';
 import { Start } from './screens/Start';
@@ -34,8 +35,11 @@ import { Conversation, Messages } from './screens/Messages';
 import { Connections, Notifications } from './screens/Activity';
 import { Legal, Moderation, Settings } from './screens/Settings';
 import { Share } from './screens/Share';
+import { FirstNext } from './components/first';
+import { Decisions, Suspended } from './screens/Standing';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+startCounting();
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: (n, e) => !(e instanceof KalaError) && n < 2 } } });
 const Stack = createNativeStackNavigator<Screens>();
 
@@ -50,7 +54,8 @@ const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, primary: C.main, ba
 const ROOM: Record<Screens['Room']['room'], string> = { works: 'All works', showcases: 'Showcases', collections: 'Collections', clubs: 'Clubs', notices: 'Notice board', challenges: 'Challenges', people: 'People' };
 
 function Main() {
-  const { isPending } = useSession(), { say } = useAct();
+  const { data: me, isPending } = useSession(), { say } = useAct();
+  useEffect(() => { allowCounting(!!me?.countUse); }, [me?.countUse]);
   useEffect(() => { if (!isPending) SplashScreen.hideAsync().catch(() => {}); }, [isPending]);
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -71,13 +76,16 @@ function Main() {
         title: '', headerShadowVisible: false, headerTintColor: C.ink, headerTitleAlign: 'left', headerTitleStyle: { fontFamily: F.head, fontSize: 24 }, headerStyle: { backgroundColor: C.canvas }, animation: 'fade_from_bottom', contentStyle: { backgroundColor: C.canvas }, headerBackButtonDisplayMode: 'minimal',
         ...(Platform.OS === 'web' ? { headerLeft: ({ tintColor }) => <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={{ padding: 14 }}><ArrowLeft size={22} color={tintColor} /></Pressable> } : null),
       })}>
+        {/* A suspended person has this one page, and the legal ones. */}
+        {me?.suspended ? <Stack.Screen name="Start" component={Suspended} options={{ title: 'KALA', headerLeft: () => null }} /> : <>
         <Stack.Screen name="Start" component={Start} options={{ headerShown: false }} />
-        <Stack.Screen name="SignIn" component={SignIn} /><Stack.Screen name="Work" component={Work} options={{ headerShown: false }} /><Stack.Screen name="Meet" component={Meet} /><Stack.Screen name="Collection" component={Collection} /><Stack.Screen name="Showcase" component={Showcase} options={{ headerShown: false }} />
+        <Stack.Screen name="SignIn" component={SignIn} options={{ headerShown: false }} /><Stack.Screen name="Work" component={Work} options={{ headerShown: false }} /><Stack.Screen name="Meet" component={Meet} /><Stack.Screen name="Collection" component={Collection} /><Stack.Screen name="Showcase" component={Showcase} options={{ headerShown: false }} />
         <Stack.Screen name="Discover" component={Discover} options={{ title: 'Search' }} /><Stack.Screen name="Me" component={Me} /><Stack.Screen name="Challenges" component={Challenges} options={{ title: 'Challenges' }} /><Stack.Screen name="Challenge" component={Challenge} />
         <Stack.Screen name="AllTheatres" component={Theatres} options={{ title: 'Theatres' }} /><Stack.Screen name="Theatre" component={Theatre} /><Stack.Screen name="Place" component={Place} /><Stack.Screen name="Room" component={Room} options={({ route }) => ({ title: ROOM[route.params.room] })} />
         <Stack.Screen name="Profile" component={Profile} /><Stack.Screen name="Watch" component={Watch} options={{ headerShown: false }} /><Stack.Screen name="Messages" component={Messages} /><Stack.Screen name="Conversation" component={Conversation} />
         <Stack.Screen name="Connections" component={Connections} /><Stack.Screen name="Notifications" component={Notifications} /><Stack.Screen name="Settings" component={Settings} /><Stack.Screen name="Share" component={Share} />
-        <Stack.Screen name="Legal" component={Legal} /><Stack.Screen name="Moderation" component={Moderation} />
+        <Stack.Screen name="Decisions" component={Decisions} /><Stack.Screen name="Moderation" component={Moderation} /></>}
+        <Stack.Screen name="Legal" component={Legal} />
       </Stack.Navigator>
     </NavigationContainer>
   );
@@ -88,7 +96,7 @@ export function App() {
   if (!ready && !failed) return null;
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={client}><ActProvider><StatusBar style="light" /><View style={{ flex: 1 }}>{Guide && <Guide />}<Main /></View></ActProvider></QueryClientProvider>
+      <QueryClientProvider client={client}><ActProvider><StatusBar style="light" /><View style={{ flex: 1 }}>{Guide && <Guide />}<View style={{ flex: 1 }}><Main /><FirstNext /></View></View></ActProvider></QueryClientProvider>
     </SafeAreaProvider>
   );
 }

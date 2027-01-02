@@ -44,6 +44,8 @@ function PlaceMap({ places, on, setOn, onAdd }: { places?: PlaceCard[]; /** The 
   return (
     <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
       {room > 0 && <ScrollView scrollEnabled={tall > room} showsVerticalScrollIndicator={false}><View style={{ height: tall }}><Ground dots={dots} wide={width} tall={tall} />{ps.map((p, i) => <Pin key={p.id} p={p} at={dots[i]!} on={p.id === at?.id} onPress={() => setOn(p.id)} />)}</View></ScrollView>}
+      {/* Spaces that are waiting, until there's a first place. */}
+      {places && !ps.length && room > 0 && ([[0.24, 0.26, 76], [0.72, 0.17, 62], [0.68, 0.42, 88]] as const).map(([x, y, size]) => <Pressable key={x} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={onAdd} style={{ position: 'absolute', left: x * width - size / 2, top: y * (room - foot) + 30, width: size, height: size, borderRadius: 22, borderWidth: 2, borderStyle: 'dashed', borderColor: C.main, backgroundColor: 'rgba(246,176,34,0.14)', alignItems: 'center', justifyContent: 'center' }}><MapPinPlus size={size * 0.36} color={C.main} /></Pressable>)}
       <Arts style={{ position: 'absolute', left: 16, top: 6 }} />
       {places && (at ? <Pressable accessibilityRole="button" onPress={() => nav.push('Place', { id: at.id })} style={{ position: 'absolute', left: 14, right: 14, bottom: foot, borderRadius: 24, padding: 13, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View style={{ width: 78, height: 78, borderRadius: 14, overflow: 'hidden', backgroundColor: C.edge }}>{still && <Picture uri={still} style={{ width: '100%', height: '100%' }} />}</View>
@@ -54,9 +56,9 @@ function PlaceMap({ places, on, setOn, onAdd }: { places?: PlaceCard[]; /** The 
 }
 
 const Item = ({ picture, title, text, when, onPress }: { picture: ReactNode; title: string; text: string; when?: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11, borderBottomWidth: 1, borderColor: C.line, opacity: pressed ? 0.6 : 1 })}>{picture}<View style={{ flex: 1 }}><T head size={20} numberOfLines={2}>{title}</T><T size={15} color={C.muted} numberOfLines={2}>{text}</T>{!!when && <T size={15} color={C.main}>{when}</T>}</View></Pressable>
+  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, backgroundColor: C.surface, padding: 12, marginBottom: 10, opacity: pressed ? 0.6 : 1 })}>{picture}<View style={{ flex: 1 }}><T head size={20} numberOfLines={2}>{title}</T><T size={15} color={C.muted} numberOfLines={2}>{text}</T>{!!when && <T size={15} color={C.main}>{when}</T>}</View></Pressable>
 );
-const SQUARE = { width: 72, height: 72, borderRadius: 14 } as const;
+const SQUARE = { width: 82, height: 82, borderRadius: 16 } as const;
 function Nearby({ places = [] }: { places?: PlaceCard[] }) {
   const { data: me } = useSession(), nav = useNav(), inset = useSafeAreaInsets(), art = useArt();
   const home = useScreenQuery({ queryKey: ['home', me?.id], queryFn: () => api.home() }), { data: now } = useScreenQuery({ queryKey: ['happenings', me?.id], queryFn: () => api.happenings() });

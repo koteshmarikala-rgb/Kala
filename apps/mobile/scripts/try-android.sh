@@ -15,7 +15,7 @@ tap() {
   read -r x y < <(python3 - "$1" <<'P'
 import re, sys
 s = open('/tmp/ui.xml', encoding='utf8').read()
-for n in re.findall(r'<node [^>]*>', s):
+for n in sorted(re.findall(r'<node [^>]*>', s), key=lambda n: 'EditText' not in n): # A field rather than the words above it.
     if f'text="{sys.argv[1]}"' in n or f'content-desc="{sys.argv[1]}"' in n:
         a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()); print((a + c) // 2, (b + d) // 2); break
 P
@@ -24,8 +24,12 @@ P
 }
 missing=0
 adb shell am start -W -n $id/.MainActivity; sleep 15; shot 1-welcome
-tap "Join or sign in"; sleep 4; tap "Email"; sleep 3; adb shell input text "someone@example"; sleep 2; shot 2-signin
+tap "Join or sign in"; sleep 8; shot 2-signin
+# The button only shows when Google sign-in works for real, and it opens Google in the phone's browser.
+tap "Continue with Google"; sleep 12; shot 2b-google; adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity"
+adb shell am start -W -n $id/.MainActivity; sleep 4; tap "Use my email"; sleep 2; tap "Email"; sleep 3; adb shell input text "someone@example"; sleep 2; shot 2c-email
 adb shell am start -W -a android.intent.action.VIEW -d "kala://theatres" $id; sleep 6; shot 3-theatres
+adb shell input swipe 500 1500 500 1100; sleep 1; shot 3b-scrolled
 adb shell am start -W -a android.intent.action.VIEW -d "kala://watch" $id; sleep 6; shot 4-watch
 adb shell am start -W -a android.intent.action.VIEW -d "kala://signin?error_code=otp_expired" $id; sleep 2; shot 5-expired-link
 adb logcat -d > /tmp/log.txt; grep -E "ReactNativeJS|FATAL|AndroidRuntime" /tmp/log.txt | tail -60 | tee "$out/android-log.txt"
