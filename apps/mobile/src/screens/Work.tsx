@@ -29,16 +29,20 @@ interface Beside { hand: GestureResponderHandlers; go: (by: number) => void; bef
 /** One work, alone in the light. A slide shows the one before or after it, and the dial underneath finds another. */
 export function Work({ route: { params }, navigation }: Props<'Work'>) {
   const { data: me } = useSession(), q = useScreenQuery({ queryKey: ['work', params.id, me?.id], queryFn: () => api.work(params.id) }), w = q.data;
-  const { data: others } = useScreenQuery({ queryKey: ['d-works', me?.id, {}], queryFn: () => api.discoverWorks({}) });
-  const art = useArt(), all = w ? [...new Map([w as WorkCard, ...(others ?? [])].map((x) => [x.id, x])).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : [];
+  const { data: everyone } = useScreenQuery({ queryKey: ['d-works', me?.id, {}], queryFn: () => api.discoverWorks({}) });
+  // Your own uploads and other people's are two places: from yours you find only yours, and from anyone else's, everybody else's. Kept while the next work loads.
+  const [own, setOwn] = useState(false), { data: my } = useScreenQuery({ queryKey: ['profile', me?.username, me?.id], queryFn: () => api.profile(me!.username), enabled: !!me?.onboarded });
+  if (w && own !== (w.ownerId === me?.id)) setOwn(!own);
+  const others = (own ? my?.works : everyone)?.filter((x) => (x.ownerId === me?.id) === own);
+  const art = useArt(), all = w || others ? [...new Map([...(w ? [w as WorkCard] : []), ...(others ?? [])].map((x) => [x.id, x])).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : [];
   // By mood once people have felt something, and by art form until then.
   const moods = all.some((x) => x.mood), kind = (x: WorkCard) => (moods ? (x.mood ? MOODS[x.mood] : UNFELT) : x.discipline as string);
   // The dial turns through one art form when one is chosen. The work on show always counts, wherever it was opened from.
   const within = moods && art ? all.filter((x) => x.discipline === art || x.id === w!.id) : all;
   const words = [...new Set(within.map(kind))].sort((a, b) => Number(a === UNFELT) - Number(b === UNFELT) || a.localeCompare(b)), now = w ? kind(w) : '';
   const show = (x?: WorkCard) => { if (x && x.id !== w!.id) navigation.setParams({ id: x.id, collect: undefined, comment: undefined }); };
-  // Sliding goes through the list this was opened from. Without one, through everything, newest first, so that older work comes next.
-  const line = params.among?.includes(params.id) ? params.among : all.map((x) => x.id), spot = line.indexOf(params.id), before = spot > 0 ? line[spot - 1] : undefined, after = spot < 0 ? undefined : line[spot + 1];
+  // Newest first, so that older work comes next.
+  const line = all.map((x) => x.id), spot = line.indexOf(params.id), before = spot > 0 ? line[spot - 1] : undefined, after = spot < 0 ? undefined : line[spot + 1];
   const { x, hand, go } = useSlide(params.id, before, after, (id) => navigation.setParams({ id, collect: undefined, comment: undefined }));
   const store = useQueryClient(), shown = !!w;
   // The ones beside it are fetched once this one is up, so that a slide doesn't wait.

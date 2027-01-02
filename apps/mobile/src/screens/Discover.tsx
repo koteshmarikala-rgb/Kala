@@ -8,7 +8,8 @@ import { PAGE_SIZE, type Search } from '@kala/api-client/contract';
 import { api, useScreenQuery, useSession } from '../lib/app';
 import type { Props } from '../lib/nav';
 import { C } from '../theme';
-import { CollectionList, People, VideoTile, Wall } from '../components/cards';
+import { CollectionList, People, VideoTile, Apart } from '../components/cards';
+import { Heading } from '../components/text';
 import { Button, Chip, Empty, Input, Load, Page, Select, Tabs as UiTabs } from '../components/ui';
 
 const TABS = [['works', 'Works'], ['videos', 'Videos'], ['artists', 'People'], ['collections', 'Collections']] as const;
@@ -40,8 +41,9 @@ export function Discover({ route }: Props<'Discover'>) {
       {tab === 'artists' && (cities?.length ?? 0) > 1 && <View style={{ marginBottom: 14 }}><Select label="City" value={city} options={[['', 'Every city'], ...(cities ?? []).map((c) => [c, c] as const)]} onChange={setCity} /></View>}
       {tab !== 'collections' && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 20 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>{['', ...DISCIPLINES].map((d) => <Chip key={d} label={d || 'All'} on={discipline === d} onPress={() => setDiscipline(d)} />)}</ScrollView>}
       {tab === 'artists' && <Load q={artists.q}>{(d) => d.length ? <People key={key} people={d} /> : none}</Load>}
-      {tab === 'works' && <Load q={works.q}>{(d) => d.length ? <Wall key={key} works={d} all /> : none}</Load>}
-      {tab === 'videos' && <Load q={videos}>{(all) => { const d = all.filter((v) => (!discipline || v.discipline === discipline) && `${v.title} ${v.owner.displayName} ${v.tags.join(' ')}`.toLowerCase().includes(word)); return d.length ? <View style={{ gap: 24 }}>{d.map((v) => <VideoTile key={v.id} v={v} />)}</View> : none; }}</Load>}
+      {tab === 'works' && <Load q={works.q}>{(d) => d.length ? <Apart key={key} works={d} all /> : none}</Load>}
+      {tab === 'videos' && <Load q={videos}>{(all) => { const d = all.filter((v) => (!discipline || v.discipline === discipline) && `${v.title} ${v.owner.displayName} ${v.tags.join(' ')}`.toLowerCase().includes(word)); const mine = d.filter((v) => v.ownerId === me?.id), others = d.filter((v) => v.ownerId !== me?.id);
+        return d.length ? <View style={{ gap: 24 }}>{mine.length > 0 && <Heading size={21}>My uploads</Heading>}{mine.map((v) => <VideoTile key={v.id} v={v} />)}{mine.length > 0 && others.length > 0 && <Heading size={21}>From everyone else</Heading>}{others.map((v) => <VideoTile key={v.id} v={v} />)}</View> : none; }}</Load>}
       {tab === 'collections' && <Load q={collections.q}>{(d) => d.length ? <CollectionList cs={d} /> : none}</Load>}
       {shown?.more && <Button look="quiet" wide busy={shown.loading} label="Show more" onPress={shown.next} style={{ marginTop: 24 }} />}
     </Page>

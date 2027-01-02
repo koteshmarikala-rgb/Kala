@@ -27,8 +27,8 @@ export function Cover({ work, mini }: { work: WorkCard; mini?: boolean }) {
 export const Picked = ({ work }: { work: WorkCard }) => <Pill icon={Star}>{`Picked by ${work.theatre?.name ?? 'KALA'}`}</Pill>;
 
 /** A picture on a wall, with only its name. Tapping it opens everything else. `height` is for works in a row. */
-export function WorkTile({ work, height, below, among }: { /** The works beside it, to slide through once it's open. */ among?: WorkCard[]; work: WorkCard; height?: number; below?: (w: WorkCard) => ReactNode }) {
-  const nav = useNav(), open = () => nav.push('Work', { id: work.id, among: among?.map((w) => w.id) }), dark = work.mediaKind === 'text' && !work.thumbUrl, ai = work.ai && work.ai !== 'none' ? `. ${AI_LABELS[work.ai]}` : '';
+export function WorkTile({ work, height, below }: { work: WorkCard; height?: number; below?: (w: WorkCard) => ReactNode }) {
+  const nav = useNav(), open = () => nav.push('Work', { id: work.id }), dark = work.mediaKind === 'text' && !work.thumbUrl, ai = work.ai && work.ai !== 'none' ? `. ${AI_LABELS[work.ai]}` : '';
   return (
     <View style={{ marginBottom: height ? 0 : 12 }}>
       <Pressable accessibilityRole="link" accessibilityLabel={`${work.title} by ${credit(work)}${ai}`} onPress={open} style={({ pressed }) => [s.frame, height ? { height } : { aspectRatio: ratio(work) }, { opacity: pressed ? 0.8 : 1 }]}><Cover work={work} />
@@ -95,6 +95,12 @@ function useSteady<X extends { id: string }>(items: X[]): X[] {
 }
 
 const STEP = 20;
+/** A list of works with the viewer's own in a place of their own, and everybody else's together. */
+export function Apart({ works, ...p }: { works: WorkCard[]; all?: boolean; below?: (w: WorkCard) => ReactNode }) {
+  const { data: me } = useSession(), mine = works.filter((w) => w.ownerId === me?.id), others = works.filter((w) => w.ownerId !== me?.id);
+  if (!mine.length) return <Wall works={others} {...p} />;
+  return <View style={{ gap: 28 }}><View style={{ gap: 12 }}><Heading size={21}>My uploads</Heading><Wall works={mine} {...p} /></View>{others.length > 0 && <View style={{ gap: 12 }}><Heading size={21}>From everyone else</Heading><Wall works={others} {...p} /></View>}</View>;
+}
 /** Two columns of works. Each one goes under whichever column is shorter. */
 export function Wall({ works, all, below }: { works: WorkCard[]; /** Shows them all, for a list that loads more by itself. */ all?: boolean; below?: (w: WorkCard) => ReactNode }) {
   const list = useSteady(works), { width } = useWindowDimensions(), column = (width - 42) / 2;
@@ -103,7 +109,7 @@ export function Wall({ works, all, below }: { works: WorkCard[]; /** Shows them 
   for (const w of (all ? list : list.slice(0, most))) { const i = tall[0] <= tall[1] ? 0 : 1; sides[i].push(w); tall[i] += column / ratio(w) + 12; }
   return (
     <>
-      <View style={{ flexDirection: 'row', gap: 10 }}>{sides.map((side, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>{side.map((w) => <WorkTile key={w.id} work={w} below={below} among={list} />)}</View>)}</View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>{sides.map((side, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>{side.map((w) => <WorkTile key={w.id} work={w} below={below} />)}</View>)}</View>
       {!all && list.length > most && <Button look="quiet" label="Show more" onPress={() => setMost(most + STEP)} />}
     </>
   );

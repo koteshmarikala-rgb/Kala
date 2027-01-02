@@ -9,7 +9,7 @@ import { api, plural, useAct, useGate, useScreenQuery, useSession } from '../lib
 import { useNav, type Props } from '../lib/nav';
 import { C, tintOf } from '../theme';
 import { asPieces, canvases, Quilt } from '../components/canvas';
-import { ChallengePanel, ChallengeRows, CollectionList, Cover, place, Rail, TheatreRow, Wall, WorkTile } from '../components/cards';
+import { ChallengePanel, ChallengeRows, CollectionList, Cover, place, Rail, TheatreRow, Apart, WorkTile } from '../components/cards';
 import { ChallengeForm, CollectionForm, ReportSheet, TheatreForm } from '../components/dialogs';
 import { Invite } from '../components/Invite';
 import { PostUpdate, Updates } from '../components/news';
@@ -72,7 +72,7 @@ function Building({ t, code }: { t: TheatreDetail; code?: string }) {
   return (
     <Page bare>
       {t.hidden && <View style={{ padding: 16 }}><Notice>KALA has hidden this theatre. Only its directors and KALA moderators can see it.</Notice></View>}
-      {lead.length > 0 && <View><Quilt pieces={asPieces(lead)} wide={width} max={360} onOpen={(p) => nav.push('Work', { id: p.id, among: lead.map((w) => w.id) })} /><Scrim from={0.4} /></View>}
+      {lead.length > 0 && <View><Quilt pieces={asPieces(lead)} wide={width} max={360} onOpen={(p) => nav.push('Work', { id: p.id })} /><Scrim from={0.4} /></View>}
       <View pointerEvents="box-none" style={{ padding: 16, paddingBottom: inset.bottom + 40, gap: 12, marginTop: lead.length ? -74 : 0 }}>
         <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end' }}><Heading size={34} style={{ flex: 1, lineHeight: 38 }}>{t.name}</Heading>{!!t.role && !!t.about && <Tip title={t.name}>{t.about}</Tip>}<IconButton label={`More about this ${what}`} icon={Ellipsis} onPress={() => setOpen('menu')} /></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -8 }}>{t.visibility === 'members' && <Lock size={15} color={C.muted} />}<T color={C.muted}>{[t.partOf ? t.city : place(t), plural(t.memberCount, 'member')].filter(Boolean).join(', ')}</T></View>
@@ -132,9 +132,9 @@ function Inside({ t, room }: { t: TheatreDetail; room: RoomName }) {
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 36, marginTop: -12, marginBottom: 8 }}><T color={C.muted}>In {t.name}</T>{ROOMS[room] && <Tip title={ROOMS[room][0]}>{ROOMS[room][1]}</Tip>}</View>
       {room === 'works' && <>
-        <Section title="Audience’s choice" show={t.works.length > 3 ? t.loved.length : 0}><Rail width={210}>{t.loved.map((w) => <WorkTile key={w.id} work={w} height={210} among={t.loved} />)}</Rail></Section>
+        <Section title="Audience’s choice" show={t.works.length > 3 ? t.loved.length : 0}><Rail width={210}>{t.loved.map((w) => <WorkTile key={w.id} work={w} height={210} />)}</Rail></Section>
         {stages.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 18 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>{['', ...stages].map((d) => <Chip key={d} label={d || 'All'} on={stage === d} onPress={() => setStage(d)} />)}</ScrollView>}
-        {shown.length ? <Wall key={stage} works={shown} below={pick} /> : <Empty title="The canvas is waiting" action={t.role ? <Button label="Share here" onPress={() => nav.push('Share', { theatre: t.id })} /> : undefined} />}
+        {shown.length ? <Apart key={stage} works={shown} below={pick} /> : <Empty title="The canvas is waiting" action={t.role ? <Button label="Share here" onPress={() => nav.push('Share', { theatre: t.id })} /> : undefined} />}
       </>}
       {room === 'showcases' && <>
         {t.canManage && t.works.length > 0 && <Button wide big icon={Plus} label="New showcase" onPress={() => setOpen('showcase')} style={{ marginBottom: 24 }} />}
