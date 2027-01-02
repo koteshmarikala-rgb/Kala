@@ -8,6 +8,8 @@ if curl -sfL -o /tmp/before.apk https://github.com/koteshmarikala-rgb/kala/relea
 adb install -r "$apk" || exit 1
 adb shell dumpsys package $id | grep -m1 versionCode
 adb logcat -c
+# Keeps the virtual phone's own "isn't responding" messages off the screen. What KALA does wrong is still found in the log below.
+adb shell settings put global hide_error_dialogs 1
 shot() { adb exec-out screencap -p > "$out/android-$1.png"; }
 # Taps the middle of whatever carries these words.
 tap() {
@@ -36,13 +38,16 @@ adb shell input keyevent 4; sleep 2; tap "Find a theatre"; sleep 1; adb shell in
 adb shell input swipe 500 1500 500 1100; sleep 1; shot 3b-scrolled
 adb shell am start -W -a android.intent.action.VIEW -d "kala://watch" $id; sleep 6; shot 4-watch
 adb shell am start -W -a android.intent.action.VIEW -d "kala://signin?error_code=otp_expired" $id; sleep 2; shot 5-expired-link
+# So far so good: enough for someone to try this version, even if a video below fails.
+[ $missing = 0 ] && [ -n "$(adb shell pidof $id)" ] && ! adb logcat -d | grep -q "FATAL EXCEPTION" && touch app-opened
 # Shares a video the way a member does: from the phone's gallery, through the app. The app itself is squeezed when it's built, so a test of the video part alone isn't enough.
 say() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null; grep -qF "$1" /tmp/ui.xml; }
 video() { # $1: the file, $2: a name for the pictures
   adb shell am force-stop $id; adb shell "rm -f /sdcard/Movies/*.mp4"; adb push "$1" "/sdcard/Movies/$2.mp4" >/dev/null
   adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null; sleep 3
   adb shell am start -W -a android.intent.action.VIEW -d "kala://share" $id >/dev/null; sleep 10
-  tap "Photo or video"; sleep 6; shot "6-$2-gallery"
+  local before=$missing; missing=0; tap "Photo or video"; if [ $missing = 1 ]; then shot "6-$2"; echo "$2: NOT tried"; return; fi; missing=$before
+  sleep 6; shot "6-$2-gallery"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null
   read -r x y < <(python3 -c "
 import re
@@ -62,4 +67,4 @@ video "$here/modules/kala-video/android/src/androidTest/assets/unusual.mp4" unus
 [ -f /tmp/trailer.mp4 ] && video /tmp/trailer.mp4 trailer
 adb logcat -d | grep "KALA media\|KalaVideo" | cut -c1-300 | tail -40
 adb logcat -d > /tmp/log.txt; grep -E "ReactNativeJS|FATAL|AndroidRuntime" /tmp/log.txt | tail -60 | tee "$out/android-log.txt"
-if grep -q "FATAL EXCEPTION" /tmp/log.txt || [ -z "$(adb shell pidof $id)" ] || [ $missing = 1 ]; then echo "The app didn't hold up."; exit 1; fi
+if grep -q "FATAL EXCEPTION\|ANR in $id" /tmp/log.txt || [ -z "$(adb shell pidof $id)" ] || [ $missing = 1 ]; then echo "The app didn't hold up."; exit 1; fi
