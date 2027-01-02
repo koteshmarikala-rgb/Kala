@@ -15,7 +15,6 @@ import { CollectSheet, ReportSheet, toFields, WordsInput, WorkInputs, type WorkD
 import { Dial } from '../components/dial';
 import { useSlide } from '../components/slide';
 import { BAR, Bar, Beam, Shown } from '../components/shown';
-import { Glow } from '../components/light';
 import { Go, Heading, T } from '../components/text';
 import { PlaceInput } from '../components/places';
 import { MakersSheet, Names } from '../components/together';
@@ -79,15 +78,14 @@ function Detail({ w, beside, after, said, asking, onAsk, open, setOpen, comment 
   const { data: pins } = useScreenQuery({ queryKey: ['spotlight', me?.id], queryFn: () => api.mySpotlight(), enabled: !!me?.onboarded }), pinned = !!pins?.includes(w.id);
   const { data: challenge } = useScreenQuery({ queryKey: ['challenge', w.challenge?.id, me?.id], queryFn: () => api.challenge(w.challenge!.id), enabled: !!w.challenge && !mine });
   // The picture steps back once there are words to write or read.
-  const words = !!w.myView?.replies.length || (ours && w.viewCount > 0), tall = height * (words ? 0.24 : asking && w.feeling && !w.myView ? 0.29 : said || ours ? 0.38 : 0.46);
+  const words = !!w.myView?.replies.length || (ours && w.viewCount > 0), tall = height * (words ? 0.24 : asking && w.feeling && !w.myView ? 0.29 : said || ours ? 0.38 : 0.41);
   return (
     <>
-      {w.thumbUrl && <Glow key={w.id} uri={w.thumbUrl} style={{ position: 'absolute', left: 0, right: 0, top: inset.top + BAR + Math.min(tall, width / (w.width / w.height || 1)) - 30, height: 380 }} />}
       {w.mediaKind === 'text' && <Beam wide={width} />}
       <View style={{ paddingHorizontal: 16, paddingTop: inset.top + BAR, paddingBottom: inset.bottom + 30, gap: 16 }}>
         {w.hidden && <Notice>Moderators have hidden this work. Only its artist and KALA moderators can see it.</Notice>}
         <View {...beside.hand} style={{ marginHorizontal: -16 }}><Shown w={w} url={w.mediaUrl} wide={width} tall={tall} onPlay={() => track('video_play', { discipline: w.discipline })} /></View>
-        <View {...beside.hand} style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -8, marginTop: w.mediaKind === 'image' ? -14 : 0 }}>{(beside.before || beside.after) && <Step label="Previous work" icon={ChevronLeft} on={beside.before} onPress={() => beside.go(-1)} />}<View style={{ flex: 1, gap: 2 }}><Heading center size={27} style={{ lineHeight: 33 }}>{w.title.replace(/ (\S{1,12})$/, '\u00a0$1')}</Heading><T center size={15} color={C.muted} style={{ lineHeight: 22 }}>by <Names w={w} me={me?.id} size={15} />, {ago(w.createdAt).replaceAll(' ', '\u00a0')}</T>{w.ai && w.ai !== 'none' && <T center size={15} w={600}>{AI_LABELS[w.ai]}</T>}</View>{(beside.before || beside.after) && <Step label="Next work" icon={ChevronRight} on={beside.after} onPress={() => beside.go(1)} />}</View>
+        <View {...beside.hand} style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -8, marginTop: 0 }}>{(beside.before || beside.after) && <Step label="Previous work" icon={ChevronLeft} on={beside.before} onPress={() => beside.go(-1)} />}<View style={{ flex: 1, gap: 2 }}><Heading center size={27} style={{ lineHeight: 33 }}>{w.title.replace(/ (\S{1,12})$/, '\u00a0$1')}</Heading><T center size={15} color={C.muted} style={{ lineHeight: 22 }}>by <Names w={w} me={me?.id} size={15} />, {ago(w.createdAt).replaceAll(' ', '\u00a0')}</T>{w.ai && w.ai !== 'none' && <T center size={15} w={600}>{AI_LABELS[w.ai]}</T>}</View>{(beside.before || beside.after) && <Step label="Next work" icon={ChevronRight} on={beside.after} onPress={() => beside.go(1)} />}</View>
         {w.askedToMake && <View style={{ borderRadius: 20, backgroundColor: C.main, padding: 18, gap: 10 }}><T head size={18} color={C.night} style={{ lineHeight: 23 }}>Did you make this with {name}?</T><T color={C.night}>Your name goes beside theirs, and it shows on your page too.</T>
           <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="white" label="Yes, add my name" onPress={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')} style={{ flex: 1 }} /><Button big look="bare" color={C.night} label="No" onPress={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')} /></View></View>}
         {w.asked.length > 0 && <T accessibilityRole="button" color={C.muted} onPress={() => setOpen('makers')} style={{ marginTop: -8, paddingVertical: 6, textDecorationLine: 'underline' }}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</T>}

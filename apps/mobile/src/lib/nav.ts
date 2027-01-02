@@ -8,14 +8,14 @@ export type Screens = {
   Discover: { tab?: 'artists' | 'works' | 'videos' | 'collections'; q?: string } | undefined;
   Me: { tab?: 'works' | 'collections' } | undefined;
   /** One room of a theatre. */
-  Room: { id: string; room: 'works' | 'showcases' | 'collections' | 'clubs' | 'notices' | 'challenges' | 'people' };
+  Room: { id: string; room: 'works' | 'showcases' | 'collections' | 'clubs' | 'notices' | 'challenges' | 'events' | 'people'; /** Opens the form for a new one. */ start?: boolean };
   SignIn: undefined;
   Work: { id: string; collect?: boolean; comment?: boolean };
   Collection: { id: string };
   Showcase: { id: string };
   Challenges: undefined;
   Challenge: { id: string };
-  AllTheatres: undefined;
+  AllTheatres: { show?: 'theatres' | 'clubs' | 'events' } | undefined;
   Theatre: { id: string; code?: string };
   Place: { id: string };
   Profile: { username: string };

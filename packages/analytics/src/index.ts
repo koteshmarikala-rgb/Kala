@@ -15,6 +15,8 @@ export interface Events {
   collection_add: Record<string, never>;
   maker_ask: { from: 'work' | 'upload' };
   place_add: Record<string, never>;
+  event_create: Record<string, never>;
+  event_going: Record<string, never>;
   showcase_create: { works: number };
   guide_step: { step: string };
   guide_skip: { step: string };

@@ -50,11 +50,11 @@ export function Ground({ dots, wide, tall }: { /** In points from the top left. 
   }, [key, wide, tall]);
   return (
     <Svg width={wide} height={tall}>
-      <Rect width={wide} height={tall} fill="#1a1538" />
-      <Path d={`M-10 78C${wide * 0.2} 66 ${wide * 0.32} 112 ${wide * 0.5} 100S${wide * 0.84} 30 ${wide + 10} 48V-10H-10Z`} fill="#23477a" />
-      {blocks.map((b, i) => <Rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} fill="#2a2350" transform={`rotate(${b.turn} ${b.x + b.w / 2} ${b.y + b.h / 2})`} />)}
-      {roads.map(([d, w]) => <Path key={d} d={d} stroke="#3a3268" strokeWidth={w} strokeLinecap="round" fill="none" />)}
-      {trees.map((t, i) => <Circle key={i} cx={t.x} cy={t.y} r={t.r} fill="#1f5a50" />)}
+      <Rect width={wide} height={tall} fill="#433189" />
+      <Path d={`M-10 78C${wide * 0.2} 66 ${wide * 0.32} 112 ${wide * 0.5} 100S${wide * 0.84} 30 ${wide + 10} 48V-10H-10Z`} fill="#2b62c4" />
+      {blocks.map((b, i) => <Rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} fill="#553fa8" transform={`rotate(${b.turn} ${b.x + b.w / 2} ${b.y + b.h / 2})`} />)}
+      {roads.map(([d, w]) => <Path key={d} d={d} stroke="#7a63cf" strokeWidth={w} strokeLinecap="round" fill="none" />)}
+      {trees.map((t, i) => <Circle key={i} cx={t.x} cy={t.y} r={t.r} fill="#14a292" />)}
     </Svg>
   );
 }

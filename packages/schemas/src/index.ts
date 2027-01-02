@@ -119,6 +119,14 @@ export const updateFields = z.object({
 }).refine((u) => u.kind === 'update' || u.link !== '', 'Add the link to the story.').refine((u) => u.kind === 'update' || u.body.length <= 200, 'Keep the headline under 200 characters.');
 export type UpdateFields = z.input<typeof updateFields>;
 
+export const eventFields = z.object({
+  title: z.string().trim().min(1, 'Name the event.').max(80, 'Keep the name under 80 characters.'),
+  about: z.string().trim().max(500, 'Keep it under 500 characters.'),
+  place: z.string().trim().min(1, 'Say where it is.').max(80, 'Keep the place under 80 characters.'),
+  startsAt: z.iso.datetime({ offset: true, error: 'Choose a day and a time.' }).refine((t) => Date.parse(t) > Date.now(), 'Choose a time that’s still to come.').refine((t) => Date.parse(t) < Date.now() + 365 * 86_400_000, 'Choose a time in the next year.'),
+});
+export type EventFields = z.input<typeof eventFields>;
+
 export const messageBody = z.string().trim().min(1, 'Write something first.').max(2000, 'Keep messages under 2,000 characters.');
 
 export const connectionRequest = z.object({

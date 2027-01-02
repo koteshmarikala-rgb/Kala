@@ -422,3 +422,13 @@ it('knows a new member’s first steps from what they did', async () => {
   expect(after.done).toContain('feel');
   expect(after.at.feel).not.toBe(id);
 });
+
+it('takes events from directors, and people who are going', async () => {
+  const api = createDemoApi(memoryStore());
+  await api.actAs('ananya');
+  const [first] = (await api.events()).filter((e) => e.id === 'e1');
+  expect(first).toMatchObject({ going: true, canManage: false, goingCount: 3, theatre: { id: 'musi-dance' } });
+  await api.setGoing('e1', false);
+  expect((await api.events('musi')).find((e) => e.id === 'e1')).toMatchObject({ going: false, goingCount: 2 });
+  await expect(api.callOffEvent('e1', true)).rejects.toThrow('director');
+});

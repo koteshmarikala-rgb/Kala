@@ -49,7 +49,7 @@ function guess(kind: MediaKind, me: Profile | null | undefined, only?: Disciplin
 /** A title for a piece without one: a poem's first line, or nothing more than that it has none. */
 const named = (d: WorkDraft, written: boolean) => d.title.trim() || (written ? d.body.trim().split('\n')[0]!.slice(0, 60) : '') || 'Untitled';
 
-const SOURCES = [['library', 'Photo or video', Images, '#bf3420'], ['camera', 'Take a photo', Camera, '#5b3a86'], ['audio', 'Audio file', Music, '#2c4a8a']] as const;
+const SOURCES = [['library', 'Photo or video', Images, 'red', 'quarter'], ['camera', 'Take a photo', Camera, 'plum', 'ring'], ['audio', 'Audio file', Music, 'blue', 'corner']] as const;
 /** How long someone waits on this page before the rest goes on without them, in milliseconds. */
 const PATIENCE = 900;
 /** An answer to a members-only work starts out in the same theatre. */
@@ -111,7 +111,7 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
   return (
     <View style={{ gap: 16 }}>
       {!written && !media ? <View style={{ gap: 12 }}>
-        {busy === 'file' ? <Button busy look="soft" wide label={part ? `Making your video smaller, ${Math.round(part * 100)}%` : 'Getting it ready'} /> : <><Tiles>{SOURCES.map(([from, label, icon, back]) => <Tile2 key={from} full label={label} icon={icon} tint={back} onPress={() => pick(from)} />)}<Tile2 full label="Write something" icon={PenLine} tint="#08716c" onPress={() => write(true)} /></Tiles>{samplePiece && <Way label="Use a sample photo" sub="Only in this preview" icon={ImageIcon} back={C.edge} onPress={() => take(samplePiece!())} />}</>}
+        {busy === 'file' ? <Button busy look="soft" wide label={part ? `Making your video smaller, ${Math.round(part * 100)}%` : 'Getting it ready'} /> : <><Tiles>{SOURCES.map(([from, label, icon, hue, cut]) => <Tile2 key={from} full label={label} icon={icon} hue={hue} cut={cut} onPress={() => pick(from)} />)}<Tile2 full label="Write something" icon={PenLine} hue="teal" cut="eye" onPress={() => write(true)} /></Tiles>{samplePiece && <Way label="Use a sample photo" sub="Only in this preview" icon={ImageIcon} back={C.edge} onPress={() => take(samplePiece!())} />}</>}
         {first && <Button look="bare" wide label="Look around first" onPress={() => nav.popTo('Start')} />}
         {!!error && <T accessibilityRole="alert" color={C.danger}>{error}</T>}
       </View> : <>

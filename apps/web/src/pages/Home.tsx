@@ -10,6 +10,8 @@ import { sentence } from './Activity';
 import { GuideCard } from '../components/Guide';
 import { Tile } from '../components/Logo';
 import { ShowcaseTile } from '../components/together';
+import { EventRows, useEvents } from '../components/events';
+import { TheatreTile } from './Theatres';
 import { Perception } from '../components/Perception';
 import { Suggestions } from '../components/Suggestions';
 import { Avatar, Button, ButtonLink, Chip, Load, Page, Tip } from '../components/ui';
@@ -29,6 +31,9 @@ export function Home() {
   const q = useQuery({ queryKey: ['home', me?.id], queryFn: () => api.home() });
   const { data: now } = useQuery({ queryKey: ['happenings', me?.id], queryFn: () => api.happenings() });
   const { data: videos } = useQuery({ queryKey: ['videos', me?.id], queryFn: () => api.videos() });
+  const { data: events } = useEvents();
+  const { data: theatres } = useQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
+  const clubs = theatres?.filter((t) => t.partOf && !t.role) ?? [];
   const { data: shows } = useQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() });
   return (
     <Page>
@@ -44,6 +49,8 @@ export function Home() {
           <News now={now} admin={!!me?.isAdmin} />
           <ForYou />
         </div>
+        <Section title="Coming up" show={events?.length ?? 0} more="/theatres?show=events"><EventRows es={events?.slice(0, 2) ?? []} /></Section>
+        <Section title="Clubs to join" show={clubs.length} more="/theatres?show=clubs"><div className="rail grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">{clubs.slice(0, 3).map((c) => <TheatreTile key={c.id} t={c} />)}</div></Section>
         <Suggestions title="Three to say hello to" />
         <Section title={shows?.length === 1 ? 'A showcase is open' : 'Showcases open now'} show={shows?.length ?? 0}><div className={`rail grid gap-6 ${shows?.length === 1 ? '' : 'sm:grid-cols-2'}`}>{shows?.slice(0, 2).map((s) => <ShowcaseTile key={s.id} s={s} />)}</div></Section>
         {!h.challenges.length && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-5 sm:p-6"><p className="max-w-xl text-base">{me?.isAdmin ? 'No challenge is running' : 'The next challenge is on its way'}</p><ButtonLink to="/challenges" look={me?.isAdmin ? 'primary' : 'quiet'}>{me?.isAdmin ? 'Start one' : 'Past challenges'}</ButtonLink></div>}

@@ -21,7 +21,7 @@ import { Button, Check, Field, Input, Load, Title, type Icon } from '../componen
 const WAYS: { roles: StageRole[]; label: string; tiles: (0 | 1 | 2 | 3)[]; back: string }[] = [
   { roles: ['audience'], label: 'To look and listen', tiles: [3], back: '#07615d' },
   { roles: ['performer'], label: 'To show what I make', tiles: [0], back: '#a82a19' },
-  { roles: ['performer', 'audience'], label: 'Both', tiles: [0, 3], back: '#4a3585' },
+  { roles: ['performer', 'audience'], label: 'Both', tiles: [0, 3], back: '#1f3f94' },
 ];
 /** Each art form has a picture and a colour that lights up when it's chosen. */
 const ARTS: Record<Discipline, [Icon, string]> = { 'Painting and drawing': [Palette, '#ff7d66'], Photography: [Camera, '#f6b022'], Music: [Music, '#4fc9c0'], Dance: [Footprints, '#ff9ec4'], Sculpture: [Shapes, '#e0a878'], 'Digital art': [MonitorSmartphone, '#7fb2ff'], Illustration: [PenTool, '#b79bff'], 'Film and animation': [Clapperboard, '#ff7d66'], 'Literature and poetry': [Feather, '#ffd27a'], 'Craft and design': [Scissors, '#8fd6a0'] };

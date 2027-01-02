@@ -60,6 +60,9 @@ export interface Data {
   visits: Record<string, string[]>;
   arrivals: Record<string, Arrival>;
   updates: { id: string; theatreId: string | null; authorId: string; kind: Update['kind']; body: string; link: string; createdAt: string }[];
+  events: { id: string; theatreId: string; by: string; title: string; about: string; place: string; startsAt: string; calledOff: boolean }[];
+  /** a is the person, b the event. */
+  goers: Pair[];
   files: Record<string, Blob>;
 }
 
@@ -71,7 +74,7 @@ export const memoryStore = (): Store => {
 };
 
 /** Keeps demo data in this browser. If storage is refused, the demo still works until reload. */
-export function browserStore(name = 'kala-demo-v12'): Store {
+export function browserStore(name = 'kala-demo-v13'): Store {
   const open = () => new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('data');

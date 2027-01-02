@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Brush, Ellipsis, Flag, Heart, Lightbulb, PenLine, Smile, Trash2, Waves, X } from 'lucide-react-native';
 import { FEELINGS, type ArtistCard, type CommentView, type ConnectionReason, type Feeling, type Profile, type WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
@@ -19,12 +19,12 @@ const ALL = Object.keys(FEELINGS) as Feeling[];
 
 /** One tap says how it felt. A second tap takes it back. */
 function Feelings({ w }: { w: WorkDetail }) {
-  const { act } = useAct(), gate = useGate();
+  const { act } = useAct(), gate = useGate(), { width } = useWindowDimensions(), size = Math.min(60, (width - 40) / 5 - 6);
   return (
     <View accessibilityLabel="How did it make you feel?" style={{ flexDirection: 'row', paddingHorizontal: 8 }}>{ALL.map((f) => { const I = FEELING_ICONS[f], on = w.feeling === f, light = FEELING_LIGHT[f]; return (
       <Pressable key={f} accessibilityRole="button" accessibilityLabel={FEELINGS[f]} accessibilityState={{ selected: on }} onPress={() => gate(() => { if (!on) track('feeling', { feeling: f }); act(() => api.setFeeling(w.id, on ? null : f)); })} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}>
-        <View style={[s.round, { backgroundColor: on ? light : `${light}2e` }]}><I size={28} color={on ? C.night : light} /></View>
-        <T center size={13} w={on ? 700 : 500} color={on ? light : C.deep} numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ lineHeight: 16 }}>{SHORT[f]}</T>
+        <View style={[s.round, { width: size, height: size, backgroundColor: light, borderWidth: on ? 4 : 0, borderColor: '#fff' }]}><I size={28} color={C.night} /></View>
+        <T center size={13} w={on ? 700 : 500} color={on ? '#fff' : C.deep} numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ lineHeight: 16 }}>{SHORT[f]}</T>
       </Pressable>); })}</View>
   );
 }

@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PlaceCard } from '@kala/types';
 import { api, ago, plural, timing, useScreenQuery, useSession } from '../lib/app';
 import { useNav } from '../lib/nav';
-import { C } from '../theme';
+import { C, HUES } from '../theme';
+import { Shape } from '../components/blocks';
 import { Arts, useArt } from '../components/arts';
 import { Crest } from '../components/cards';
 import { Ground, onMap, Pin, PlaceForm, settle, usePlaces } from '../components/places';
@@ -20,9 +21,10 @@ export function Around() {
   const [asList, setAsList] = useState(false), [lit, setLit] = useState(''), [open, setOpen] = useState<'add' | 'theatres' | null>(null), map = !!at && !q.isError && !asList;
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingTop: inset.top + (Platform.OS === 'web' ? 10 : 6), paddingBottom: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ overflow: 'hidden', backgroundColor: HUES.teal.back, paddingTop: inset.top + (Platform.OS === 'web' ? 10 : 6), paddingBottom: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Shape cut="quarter" size={130} color={HUES.teal.b} style={{ right: -20, top: -30 }} /><Shape cut="ring" size={64} color={HUES.teal.a} middle={HUES.teal.back} style={{ left: 176, top: -24 }} />
         <View style={{ flex: 1 }}><Heading size={27} style={{ lineHeight: 31 }} maxFontSizeMultiplier={1.15}>Around you</Heading>
-          {map && (mine.length > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={`${at.name}. Choose another theatre`} hitSlop={10} onPress={() => setOpen('theatres')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><T size={13} color={C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{at.name}</T><ChevronDown size={16} color={C.muted} /></Pressable> : <T size={13} color={C.muted} numberOfLines={1}>{at.name}</T>)}</View>
+          {map && (mine.length > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={`${at.name}. Choose another theatre`} hitSlop={10} onPress={() => setOpen('theatres')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><T size={13} color={HUES.teal.soft} numberOfLines={1} style={{ flexShrink: 1 }}>{at.name}</T><ChevronDown size={16} color={C.muted} /></Pressable> : <T size={13} color={HUES.teal.soft} numberOfLines={1}>{at.name}</T>)}</View>
         <IconButton label="Search works, people and collections" icon={Search} onPress={() => nav.navigate('Discover')} />
         {map && q.data && <IconButton label="Add a place" icon={MapPinPlus} onPress={() => setOpen('add')} />}
         {at && !q.isError && (width < 350 ? <IconButton icon={map ? List : MapIcon} label={map ? 'List' : 'Map'} onPress={() => setAsList(map)} /> : <Button look="quiet" icon={map ? List : MapIcon} label={map ? 'List' : 'Map'} onPress={() => setAsList(map)} />)}
@@ -63,7 +65,7 @@ function Nearby({ places = [] }: { places?: PlaceCard[] }) {
   const { data: me } = useSession(), nav = useNav(), inset = useSafeAreaInsets(), art = useArt();
   const home = useScreenQuery({ queryKey: ['home', me?.id], queryFn: () => api.home() }), { data: now } = useScreenQuery({ queryKey: ['happenings', me?.id], queryFn: () => api.happenings() });
   return (
-    <Page><View style={{ marginTop: -14, paddingBottom: inset.bottom + 70 }}><Load q={home}>{(h) => {
+    <Page><View style={{ paddingBottom: inset.bottom + 70 }}><Load q={home}>{(h) => {
       const others = (now?.busyTheatres ?? []).filter((t) => !h.theatres.some((x) => x.id === t.id)), news = (id: string) => now?.updates.find((u) => u.theatre?.id === id);
       return <>
         <Section title="Places" show={places.length}><View>{places.map((p) => { const w = p.latest.find((x) => x.thumbUrl); return <Item key={p.id} title={p.name} text={!p.count && art ? `No ${art.toLowerCase()} from here yet` : words(p)} when={p.latest[0] && `New ${ago(p.latest[0].createdAt)}`} onPress={() => nav.push('Place', { id: p.id })} picture={w ? <Picture uri={w.thumbUrl!} style={SQUARE} /> : <View style={[SQUARE, { backgroundColor: C.soft }]} />} />; })}</View></Section>
