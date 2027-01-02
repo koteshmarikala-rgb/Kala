@@ -20,13 +20,18 @@ export function Watch({ navigation, route: { params } }: Props<'Watch'>) {
   return (
     <View style={{ flex: 1, backgroundColor: '#0f0f10' }}>
       {focused && <StatusBar style="light" />}
-      <Load q={q}>{(vs) => vs.length ? <Reel videos={vs} first={params?.v} /> : (
+      <Load q={q}>{(vs) => vs.length ? <Reel videos={apart(vs, me?.id, params?.v)} first={params?.v} /> : (
         <View style={{ flex: 1, justifyContent: 'center', padding: 32, gap: 16, alignItems: 'center' }}><T center size={21} w={600} color="#fff">The screen is free</T><T center color="rgba(255,255,255,0.75)">Nobody has shared a video yet. Yours can be the first, up to 60 seconds long.</T><Button look="primary" label="Share a video" onPress={() => gate(() => nav.push('Share'))} /></View>)}</Load>
       <View style={{ position: 'absolute', left: 4, top: inset.top + 6 }}><IconButton label="Go back" icon={ArrowLeft} color="#fff" onPress={() => (navigation.canGoBack() ? navigation.goBack() : nav.popTo('Start'))} /></View>
     </View>
   );
 }
 
+/** Your own videos and other people's never follow each other: yours play when one of them was opened, and theirs otherwise. */
+function apart(all: VideoCard[], me?: string, first?: string) {
+  const mine = all.filter((v) => v.ownerId === me), others = all.filter((v) => v.ownerId !== me);
+  return mine.some((v) => v.id === first) || !others.length ? mine : others;
+}
 function Reel({ videos, first }: { videos: VideoCard[]; first?: string }) {
   // The order stays as it was when the screen opened, with the chosen one first.
   const [order] = useState(() => { const ids = videos.map((v) => v.id); return first && ids.includes(first) ? [first, ...ids.filter((x) => x !== first)] : ids; });

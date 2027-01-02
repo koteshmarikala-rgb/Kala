@@ -64,7 +64,7 @@ function Canvases({ works: everything, challenge, theatre, fresh }: { fresh?: st
   const { width, height } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), art = useArt(), works = art ? everything.filter((w) => w.discipline === art) : everything, all = canvases(works), inset = useSafeAreaInsets();
   // On a theatre's canvas, only its own.
   const { data: shows } = useScreenQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() }), show = shows?.find((s) => !theatre || s.theatre?.id === theatre);
-  const open = (p: Piece) => { if (p.kind === 'work') nav.push('Work', { id: p.work.id, among: all.flatMap((c) => c.works.map((w) => w.id)) }); else if (p.kind === 'challenge') nav.push('Challenge', { id: p.challenge.id }); else nav.push('Share', theatre ? { theatre } : undefined); };
+  const open = (p: Piece) => { if (p.kind === 'work') nav.push('Work', { id: p.work.id }); else if (p.kind === 'challenge') nav.push('Challenge', { id: p.challenge.id }); else nav.push('Share', theatre ? { theatre } : undefined); };
   const first = asPieces(all[0]?.works ?? []), young = all.length < 2 && works.length < LEAST && !(art && !works.length), mayAdd = !works.some((w) => w.ownerId === me?.id), fits = challenge && (!art || !challenge.disciplines.length || challenge.disciplines.includes(art)) ? challenge : undefined;
   if (!all[0]?.works.some((w) => w.ownerId === me?.id)) first.splice(Math.min(3, first.length), 0, { id: 'add', kind: 'add' }); // A space that's waiting, but never has to be filled.
   if (challenge && (!art || !challenge.disciplines.length || challenge.disciplines.includes(art))) first.splice(Math.min(8, first.length), 0, { id: `c-${challenge.id}`, kind: 'challenge', challenge });

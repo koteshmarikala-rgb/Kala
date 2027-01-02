@@ -37,8 +37,11 @@ export function Work({ route: { params }, navigation }: Props<'Work'>) {
   const within = moods && art ? all.filter((x) => x.discipline === art || x.id === w!.id) : all;
   const words = [...new Set(within.map(kind))].sort((a, b) => Number(a === UNFELT) - Number(b === UNFELT) || a.localeCompare(b)), now = w ? kind(w) : '';
   const show = (x?: WorkCard) => { if (x && x.id !== w!.id) navigation.setParams({ id: x.id, collect: undefined, comment: undefined }); };
-  // Sliding goes through the list this was opened from. Without one, through everything, newest first, so that older work comes next.
-  const line = params.among?.includes(params.id) ? params.among : all.map((x) => x.id), spot = line.indexOf(params.id), before = spot > 0 ? line[spot - 1] : undefined, after = spot < 0 ? undefined : line[spot + 1];
+  // Sliding stays with one artist, newest first: from your own work only to yours, and from someone else's only to theirs. The artist is kept while the next work loads.
+  const [by, setBy] = useState<{ id: string; username: string } | null>(null);
+  if (w && by?.id !== w.ownerId) setBy({ id: w.ownerId, username: w.owner.username });
+  const { data: theirs } = useScreenQuery({ queryKey: ['profile', by?.username, me?.id], queryFn: () => api.profile(by!.username), enabled: !!by });
+  const line = (theirs?.works ?? []).filter((x) => x.ownerId === by?.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((x) => x.id), spot = line.indexOf(params.id), before = spot > 0 ? line[spot - 1] : undefined, after = spot < 0 ? undefined : line[spot + 1];
   const { x, hand, go } = useSlide(params.id, before, after, (id) => navigation.setParams({ id, collect: undefined, comment: undefined }));
   const store = useQueryClient(), shown = !!w;
   // The ones beside it are fetched once this one is up, so that a slide doesn't wait.

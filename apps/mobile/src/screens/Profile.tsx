@@ -56,7 +56,7 @@ function Detail({ p, asked }: { p: ProfileDetail; asked?: 'works' | 'collections
       </View>
       <Tabs tabs={[['works', 'Works'], ['collections', 'Collections'], ['about', 'About']]} now={tab} onChange={setTab} />
       {tab === 'works' && <>
-        {p.spotlight.length > 0 && <View style={{ marginBottom: 28 }}><Heading size={21} style={{ marginBottom: 12 }}>Spotlight</Heading><Rail width={270}>{p.spotlight.map((w) => <WorkTile key={w.id} work={w} height={270} among={[...p.spotlight, ...p.works.filter((x) => !p.spotlight.some((y) => y.id === x.id))]} />)}</Rail></View>}
+        {p.spotlight.length > 0 && <View style={{ marginBottom: 28 }}><Heading size={21} style={{ marginBottom: 12 }}>Spotlight</Heading><Rail width={270}>{p.spotlight.map((w) => <WorkTile key={w.id} work={w} height={270} />)}</Rail></View>}
         {p.works.length ? <Wall works={p.works} /> : <Empty title={p.isMe ? 'Share your first work' : 'Nothing shared yet'} action={p.isMe ? <Button label="Share something" onPress={() => nav.navigate('Share')} /> : undefined} />}
       </>}
       {tab === 'collections' && (p.isMe ? <MyCollections /> : p.collections.length ? <CollectionList cs={p.collections} owner={false} /> : <Empty title="No collections yet" />)}
