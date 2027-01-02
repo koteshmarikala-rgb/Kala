@@ -32,7 +32,7 @@ export function Discover({ route }: Props<'Discover'>) {
   const videos = useScreenQuery({ queryKey: ['videos', me?.id], queryFn: () => api.videos(), enabled: tab === 'videos' });
   const collections = usePages('d-collections', me?.id, s, (x) => api.discoverCollections(x), tab === 'collections'), shown = { works, artists, collections, videos: null }[tab];
   const filtered = !!(s.q || discipline || s.city), key = JSON.stringify(s), word = (s.q ?? '').trim().toLowerCase().replace(/^#/, '');
-  const none = <Empty title={filtered ? 'Nothing matches that yet' : 'Nothing here yet'} action={filtered ? <Button look="quiet" label="Clear the search" onPress={() => { setQ(''); setDiscipline(''); setCity(''); }} /> : undefined}>{filtered ? undefined : 'New people and works will appear here as they join.'}</Empty>;
+  const none = <Empty title={filtered ? 'Nothing matches that yet' : 'Nothing here yet'} action={filtered ? <Button look="quiet" label="Clear the search" onPress={() => { setQ(''); setDiscipline(''); setCity(''); }} /> : undefined} />;
   return (
     <Page>
       <View><Input accessibilityLabel="Search" style={{ paddingLeft: 46, minHeight: 52, fontSize: 17 }} autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" placeholder="Search a name, a title or #tag" value={q} onChangeText={setQ} /><View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 15 }}><Glass size={21} color={C.muted} /></View></View>

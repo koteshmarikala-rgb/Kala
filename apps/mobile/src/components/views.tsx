@@ -66,7 +66,7 @@ export function Feel({ w, asking, onAsk }: { w: WorkDetail; /** The question is 
       {v ? <Exchange v={v} w={w} feeling={w.feeling} /> : felt}
       {w.meaning ? <Words bright who={`What it means to ${name}`}>{w.meaning}</Words> : w.hasMeaning ? <Words who={`What it means to ${name}`}>It opens when you say what you saw.</Words> : null}
       {!v && <Button look="quiet" wide label="Say what you saw" onPress={() => onAsk(true)} />}
-      {!last && <T center color={C.muted}>{v ? `${name} is told. You’ll hear when they answer.` : `${name} will see how it made you feel.`}</T>}
+      {!last && <T center color={C.muted}>{v ? `${name} is told.` : `${name} will see this.`}</T>}
       {w.feeling === 'create' && !w.hidden && <Button big wide icon={Brush} label="Answer with a piece of your own" onPress={() => gate(() => nav.push('Share', { interpret: w.id }))} />}
     </View>
   );
@@ -80,7 +80,7 @@ export function Answers({ w }: { w: WorkDetail }) {
   // Cards stay where they were on opening, so that answering one doesn't move it away.
   const [first] = useState(() => [...w.views].sort((a, b) => Number(done(a)) - Number(done(b))).map((v) => v.id)), at = (v: CommentView) => first.indexOf(v.id);
   const views = [...w.views].sort((a, b) => at(a) - at(b)), most = all ? views.length : MOST, quiet = w.felt ?? []; // Missing until the database has them.
-  if (!w.viewCount && !w.feelings.length) return <Quiet><T size={18} w={600}>It’s on the canvas</T><T color={C.muted}>When someone feels something, you’ll see it here.</T></Quiet>;
+  if (!w.viewCount && !w.feelings.length) return <Quiet><T size={18} w={600}>It’s on the canvas</T></Quiet>;
   return (
     <View style={{ gap: 12 }}>
       <Heading size={22}>{waiting ? `${plural(waiting, 'person is', 'people are')} waiting to hear from you` : 'What people saw'}</Heading>
@@ -141,9 +141,8 @@ export function HelloSheet({ person: p, reason, hello, source, onClose }: { pers
     if (ok) { track('connection_request_sent', { source, has_intro: !!note.trim() }); onClose(); }
   };
   return (
-    <Sheet title={`Say hello to ${name}`} onClose={onClose}>
+    <Sheet title={`Say hello to ${name}`} tip={`Change anything you like. When ${name} accepts, you can message each other.`} onClose={onClose}>
       <Input accessibilityLabel="Your hello" rows={5} maxLength={300} value={note} onChangeText={setNote} />
-      <T size={15} color={C.muted}>Change anything you like. When {name} accepts, you can message each other.</T>
       <Button big wide busy={busy} label="Send hello" onPress={send} />
     </Sheet>
   );

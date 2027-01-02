@@ -32,14 +32,14 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
   if (!me) return null;
   // Your own pieces are always on the canvas you see.
   const everywhere = home.data && [...new Map([...(mineToo.data?.works ?? []), ...onStage(home.data)].map((w) => [w.id, w])).values()];
-  const works = id === ALL ? everywhere : theatre.data?.works, today = works && canvases(art ? works.filter((w) => w.discipline === art) : works)[0], makers = new Set(today?.works.map((w) => w.ownerId)).size;
+  const works = id === ALL ? everywhere : theatre.data?.works, today = works && canvases(art ? works.filter((w) => w.discipline === art) : works)[0];
   const waiting = (b?.notifications ?? 0) + (me.isAdmin ? b?.reports ?? 0 : 0), letters = (b?.messages ?? 0) + (b?.requests ?? 0), choose = (to: string) => { setChoosing(false); onChoose(to); };
   return (
     <View style={{ flex: 1 }}>
       <View style={{ paddingTop: inset.top + (Platform.OS === 'web' ? 10 : 6), paddingBottom: 12, paddingLeft: 16, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${card?.name ?? 'All of KALA'}. Choose another canvas`} onPress={() => setChoosing(true)} style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Heading size={26} numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ flexShrink: 1 }}>{card?.name ?? 'All of KALA'}</Heading><ChevronDown size={22} color={C.ink} /></View>
-          <T size={15} color={C.muted} numberOfLines={1} maxFontSizeMultiplier={1.15}>{today ? `${today.name}, ${plural(today.works.length, 'piece')} by ${plural(makers, 'person', 'people')}` : 'A canvas for everyone here'}</T>
+          <T size={15} color={C.muted} numberOfLines={1} maxFontSizeMultiplier={1.15}>{today ? `${today.name}, ${plural(today.works.length, 'piece')}` : 'Today'}</T>
         </Pressable>
         <IconButton label={`Messages, ${letters} new`} icon={MessageCircle} badge={letters} onPress={() => nav.navigate('Messages')} />
         <IconButton label={`Activity, ${waiting} new`} icon={Bell} badge={waiting} onPress={() => nav.navigate('Notifications', { tab: 'you' })} />
@@ -50,7 +50,7 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
       </Page>
       {choosing && <Sheet title="Whose canvas?" onClose={() => setChoosing(false)}><View>
         {mine.map((t) => <Pressable key={t.id} accessibilityRole="button" accessibilityState={{ selected: t.id === id }} onPress={() => choose(t.id)} style={ROW}><Crest t={t} size={50} /><View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={1}>{t.name}</T><T size={15} color={C.muted}>{t.partOf ? `Club in ${t.partOf.name}` : plural(t.memberCount, 'member')}</T></View>{t.id === id && <Check size={24} color={C.main} />}</Pressable>)}
-        <Pressable accessibilityRole="button" accessibilityState={{ selected: id === ALL }} onPress={() => choose(ALL)} style={ROW}><View style={DOT}><Sparkles size={24} color={C.main} /></View><View style={{ flex: 1 }}><T size={18} w={600}>All of KALA</T><T size={15} color={C.muted}>From everywhere, chosen for you</T></View>{id === ALL && <Check size={24} color={C.main} />}</Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: id === ALL }} onPress={() => choose(ALL)} style={ROW}><View style={DOT}><Sparkles size={24} color={C.main} /></View><View style={{ flex: 1 }}><T size={18} w={600}>All of KALA</T></View>{id === ALL && <Check size={24} color={C.main} />}</Pressable>
         </View>
         {card && <Button wide big look="quiet" icon={Info} label={`About ${card.name}`} onPress={() => { setChoosing(false); nav.push('Theatre', { id: card.id }); }} />}
         <Button wide big icon={Search} label="Find a theatre" onPress={() => { setChoosing(false); nav.navigate('AllTheatres'); }} />
@@ -92,13 +92,13 @@ function AskInterests() {
   if (!me || me.interests.length || hidden) return null;
   const away = () => { hideFirstSteps(`interests-${me.id}`); setHidden(true); };
   return <>
-    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 20, backgroundColor: C.surface, marginHorizontal: 16, marginBottom: 16, paddingRight: 6 }}><Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ flex: 1, padding: 16, gap: 2 }}><T head size={20}>What do you keep coming back to?</T><T size={15} color={C.muted}>Choose a few, and KALA can introduce you to people who love the same things.</T></Pressable><IconButton label="Not now" icon={X} onPress={away} /></View>
-    {open && <Sheet title="What do you keep coming back to?" onClose={() => setOpen(false)}><Chips>{INTERESTS.map((x) => <Chip key={x} label={x} on={picked.includes(x)} onPress={() => setPicked(flip(picked, x))} />)}</Chips><Button wide big disabled={!picked.length} label="Save" onPress={async () => { if (await act(async () => { await api.updateProfile({ interests: picked }); return true; }, 'Saved. Your suggestions will follow.')) setOpen(false); }} /></Sheet>}
+    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 20, backgroundColor: C.surface, marginHorizontal: 16, marginBottom: 16, paddingRight: 6 }}><Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ flex: 1, padding: 16, gap: 2 }}><T head size={20}>What do you keep coming back to?</T></Pressable><IconButton label="Not now" icon={X} onPress={away} /></View>
+    {open && <Sheet title="What do you keep coming back to?" tip="Choose a few, and KALA can introduce you to people who love the same things." onClose={() => setOpen(false)}><Chips>{INTERESTS.map((x) => <Chip key={x} label={x} on={picked.includes(x)} onPress={() => setPicked(flip(picked, x))} />)}</Chips><Button wide big disabled={!picked.length} label="Save" onPress={async () => { if (await act(async () => { await api.updateProfile({ interests: picked }); return true; }, 'Saved. Your suggestions will follow.')) setOpen(false); }} /></Sheet>}
   </>;
 }
 /** Right after adding a piece. */
 function Landed() {
-  return <View style={{ borderRadius: 20, backgroundColor: '#fff', padding: 18, gap: 10, marginBottom: 14 }}><T head size={23} color={C.night}>Your piece is on the canvas</T><T color="#4d4763">You’ll hear as soon as someone feels something.</T></View>;
+  return <View style={{ borderRadius: 20, backgroundColor: '#fff', padding: 18, gap: 10, marginBottom: 14 }}><T head size={23} color={C.night}>Your piece is on the canvas</T></View>;
 }
 /** One line for each of your works, however many people responded to it. */
 function gather(ns: NotificationView[], me?: string): NotificationView[] {
@@ -113,7 +113,7 @@ function gather(ns: NotificationView[], me?: string): NotificationView[] {
 function Newer() {
   const { data: file } = useQuery({ queryKey: ['newer'], queryFn: newerVersion, staleTime: 3_600_000 });
   if (!file) return null;
-  return <Pressable accessibilityRole="link" onPress={() => { Linking.openURL(file).catch(() => {}); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, backgroundColor: C.main, padding: 14, marginHorizontal: 12, marginBottom: 12 }}><Download size={24} color={C.night} /><View style={{ flex: 1 }}><T size={17} w={700} color={C.night}>A newer KALA is ready</T><T size={15} color={C.night}>Install it over this one. You stay signed in.</T></View><ChevronRight size={22} color={C.night} /></Pressable>;
+  return <Pressable accessibilityRole="link" onPress={() => { Linking.openURL(file).catch(() => {}); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, backgroundColor: C.main, padding: 14, marginHorizontal: 12, marginBottom: 12 }}><Download size={24} color={C.night} /><View style={{ flex: 1 }}><T size={17} w={700} color={C.night}>A newer KALA is ready</T><T size={15} color={C.night}>You stay signed in.</T></View><ChevronRight size={22} color={C.night} /></Pressable>;
 }
 /** What came back since the last visit, first thing on the way in. */
 function Latest() {

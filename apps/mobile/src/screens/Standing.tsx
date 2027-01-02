@@ -34,7 +34,7 @@ const Why = ({ title, note }: { title: string; note: string }) => <View style={{
 
 /** What KALA hid or removed of the member's, and why. */
 export function Decisions() {
-  return <Page><Title sub="What KALA hid or removed of yours in the past 180 days, and why.">Decisions</Title><Load q={useStanding()}>{(s) => <View style={{ gap: 14 }}>
+  return <Page><Title tip="What KALA hid or removed of yours in the past 180 days, and why.">Decisions</Title><Load q={useStanding()}>{(s) => <View style={{ gap: 14 }}>
     {s.suspension?.scope === 'posting' && <Why title={s.suspension.until ? `You can’t post until ${date(s.suspension.until)}` : 'You can’t post'} note={s.suspension.note} />}
     {s.decisions.length ? s.decisions.map((d) => <Card key={d.id} d={d} />) : <Empty title="Nothing here">KALA hasn’t hidden anything of yours.</Empty>}
   </View>}</Load></Page>;

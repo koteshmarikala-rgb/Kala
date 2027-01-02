@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { DISCIPLINES, INTERESTS, NOTIFICATION_KINDS, REPORT_REASONS, STAGE_ROLES, type NotificationKind, type Profile, type Severity, type StageRole } from '@kala/types';
 import { LEGAL_TEXT, USAGE_WORDING } from '@kala/business-logic';
 import { ago, api, flip, plural, useAct, useScreenQuery, useSession } from '../lib/app';
@@ -11,9 +12,18 @@ import { restartGuide } from '../components/first';
 import { YourData } from '../components/account';
 import { Complaint, FollowComplaint } from '../components/complaint';
 import { Go, Heading, T } from '../components/text';
-import { Avatar, Button, Check, Chip, Chips, Empty, Field, Input, Load, Notice, Page, Picture, Pill, Row, Title } from '../components/ui';
+import { Avatar, Button, Check, Chip, Chips, Empty, Field, Input, Load, Notice, Page, Picture, Pill, Row, Sheet, Tip, Title } from '../components/ui';
 
-const Part = ({ title, children }: { title: string; children: ReactNode }) => <View style={{ marginTop: 44 }}><Heading size={23} style={{ marginBottom: 12 }}>{title}</Heading>{children}</View>;
+const Part = ({ title, tip, children }: { title: string; tip?: string; children: ReactNode }) => <View style={{ marginTop: 36 }}><View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}><Heading size={23}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View>{children}</View>;
+
+/** A long list of choices, behind one line that says what's chosen. */
+function Fold({ label, chosen, children }: { label: string; chosen: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${chosen}`} onPress={() => setOpen(true)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 70, borderRadius: 20, backgroundColor: C.surface, paddingHorizontal: 16, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}><View style={{ flex: 1 }}><T w={600}>{label}</T><T size={15} color={C.muted} numberOfLines={1}>{chosen}</T></View><ChevronRight size={22} color={C.muted} /></Pressable>
+    {open && <Sheet title={label} onClose={() => setOpen(false)}>{children}<Button big wide label="Done" onPress={() => setOpen(false)} /></Sheet>}
+  </>;
+}
 
 export function Settings() {
   const { data: me } = useSession();
@@ -34,18 +44,18 @@ function Form({ me }: { me: Profile }) {
         <Field label="One line about you"><Input accessibilityLabel="One line about you" rows={2} maxLength={300} value={f.bio} onChangeText={(bio) => set({ bio })} /></Field>
         <Field label="Website or social link"><Input accessibilityLabel="Website or social link" keyboardType="url" autoCapitalize="none" autoCorrect={false} placeholder="https://" value={f.link} onChangeText={(link) => set({ link })} /></Field>
         <Field label="City"><Input accessibilityLabel="City" maxLength={60} value={f.city} onChangeText={(city) => set({ city })} /></Field>
-        <Check on={f.showCity} onChange={(showCity) => set({ showCity })}>Show my city on my profile and use it to suggest people nearby</Check>
-        <Check on={f.showTheatres} onChange={(showTheatres) => set({ showTheatres })}>Show my theatres and clubs on my profile. Members-only ones are shown only to their members.</Check>
-        <Field label="I’m here as an artist, a viewer or both"><Chips>{(Object.keys(STAGE_ROLES) as StageRole[]).map((r) => <Chip key={r} label={STAGE_ROLES[r]} on={f.stageRoles.includes(r)} onPress={() => set({ stageRoles: flip(f.stageRoles, r) })} />)}</Chips></Field>
-        <Field label="Art forms"><Chips>{DISCIPLINES.map((d) => <Chip key={d} label={d} on={f.disciplines.includes(d)} onPress={() => set({ disciplines: flip(f.disciplines, d) })} />)}</Chips></Field>
-        <Field label="What I love"><Chips>{INTERESTS.map((d) => <Chip key={d} label={d} on={f.interests.includes(d)} onPress={() => set({ interests: flip(f.interests, d) })} />)}</Chips></Field>
+        <Check on={f.showCity} onChange={(showCity) => set({ showCity })}>Show my city, and suggest people nearby</Check>
+        <Check on={f.showTheatres} onChange={(showTheatres) => set({ showTheatres })}>Show my theatres and clubs</Check>
+        <Field label="I’m here as"><Chips>{(Object.keys(STAGE_ROLES) as StageRole[]).map((r) => <Chip key={r} label={STAGE_ROLES[r]} on={f.stageRoles.includes(r)} onPress={() => set({ stageRoles: flip(f.stageRoles, r) })} />)}</Chips></Field>
+        <Fold label="Art forms" chosen={f.disciplines.join(', ') || 'None yet'}><Chips>{DISCIPLINES.map((d) => <Chip key={d} label={d} on={f.disciplines.includes(d)} onPress={() => set({ disciplines: flip(f.disciplines, d) })} />)}</Chips></Fold>
+        <Fold label="What I love" chosen={f.interests.join(', ') || 'None yet'}><Chips>{INTERESTS.map((d) => <Chip key={d} label={d} on={f.interests.includes(d)} onPress={() => set({ interests: flip(f.interests, d) })} />)}</Chips></Fold>
         <Button wide busy={busy} label="Save profile" onPress={async () => { setBusy(true); await act(() => api.updateProfile(f), 'Profile saved.'); setBusy(false); }} />
       </View>
-      <Part title="Tell me about">{(Object.keys(NOTIFICATION_KINDS) as NotificationKind[]).filter((k) => k !== 'content_hidden').map((k) => <Check key={k} on={!me.mutedNotifications.includes(k)} onChange={(on) => act(() => api.setNotificationMuted(k, !on))}>{NOTIFICATION_KINDS[k]}</Check>)}</Part>
-      <Part title="Blocked people">{blocked?.length ? blocked.map((p) => <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}><Avatar person={p} /><T w={500} style={{ flex: 1 }}>{p.displayName}</T><Button look="quiet" label="Unblock" onPress={() => act(() => api.setBlocked(p.id, false), `${p.displayName} is unblocked.`)} /></View>) : <T color={C.muted}>You haven’t blocked anyone.</T>}</Part>
+      <View style={{ marginTop: 36 }}><Fold label="Tell me about" chosen={me.mutedNotifications.length ? 'Some things' : 'Everything'}><View>{(Object.keys(NOTIFICATION_KINDS) as NotificationKind[]).filter((k) => k !== 'content_hidden').map((k) => <Check key={k} on={!me.mutedNotifications.includes(k)} onChange={(on) => act(() => api.setNotificationMuted(k, !on))}>{NOTIFICATION_KINDS[k]}</Check>)}</View></Fold></View>
+      {!!blocked?.length && <Part title="Blocked people">{blocked.map((p) => <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}><Avatar person={p} /><T w={500} style={{ flex: 1 }}>{p.displayName}</T><Button look="quiet" label="Unblock" onPress={() => act(() => api.setBlocked(p.id, false), `${p.displayName} is unblocked.`)} /></View>)}</Part>}
       {me.isAdmin && <Part title="Moderation"><Button look="quiet" label="See reports" onPress={() => nav.navigate('Moderation')} /></Part>}
-      <Part title="First steps"><T color={C.muted}>Want the guide from your first day again?</T><Button look="quiet" label="Show me the first steps" onPress={() => { restartGuide(me.id); nav.popTo('Start'); }} style={{ marginTop: 10 }} /></Part>
-      <Part title="Decisions"><T color={C.muted}>When KALA hides something of yours, the reason is here, and you can ask for another look.</T><Button look="quiet" label="See decisions about my work" onPress={() => nav.navigate('Decisions')} style={{ marginTop: 10 }} /></Part>
+      <Part title="First steps"><Button look="quiet" label="Show me the first steps" onPress={() => { restartGuide(me.id); nav.popTo('Start'); }} /></Part>
+      <Part title="Decisions" tip="When KALA hides something of yours, the reason is here, and you can ask for another look."><Button look="quiet" label="See decisions about my work" onPress={() => nav.navigate('Decisions')} /></Part>
       <Part title="Your choices about data"><Check on={!!me.countUse} onChange={(on) => act(() => api.setChoice('usage', on, USAGE_WORDING), on ? 'Saved. Thank you.' : 'Saved. KALA has stopped counting.')}>{USAGE_WORDING}</Check></Part>
       <View style={{ marginTop: 32 }}><YourData /></View>
       <View style={{ marginTop: 32 }}><LegalLinks /></View>
@@ -59,7 +69,7 @@ export function Moderation() {
   const q = useScreenQuery({ queryKey: ['reports', me?.id], queryFn: () => api.reports(), enabled: !!me?.isAdmin });
   return (
     <Page>
-      <Title sub="The most serious reports come first. Anything past its target time is marked overdue. Appeals, complaints, suspensions and the launch numbers are on the website.">Moderation</Title>
+      <Title tip="The most serious reports come first. Anything past its target time is marked overdue. Appeals, complaints, suspensions and the launch numbers are on the website.">Moderation</Title>
       <Load q={q}>{(rs) => rs.length ? <View style={{ gap: 16 }}>{rs.map((r) => (
         <View key={r.id} style={{ borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, padding: 18, gap: 10 }}>
           <Row><Pill bg={SHADE[r.severity][0]} color={SHADE[r.severity][1]}>{r.severity[0]!.toUpperCase() + r.severity.slice(1)}</Pill>{r.overdue && <T w={700} color={C.danger}>Overdue</T>}<T color={C.muted}>{ago(r.createdAt)}</T></Row>

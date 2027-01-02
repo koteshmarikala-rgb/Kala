@@ -111,7 +111,7 @@ function Stage({ wide, high, under, onAdd }: { under?: ReactNode; wide: number; 
   return (
     <><View style={{ height: Math.max(430, high * 0.58), overflow: 'hidden', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 28, gap: 10 }}>
       <Pool wide={wide} tall={Math.max(430, high * 0.58) - 150} />
-      <Heading center size={32}>The light is on</Heading><T center size={17} color={C.muted}>Nobody has added anything yet. The first piece can be yours, or come back to see who steps in.</T>
+      <Heading center size={32}>The light is on</Heading>
       <Button big icon={Plus} label="Add the first piece" onPress={onAdd} style={{ marginTop: 8, paddingHorizontal: 28 }} />
     </View>{under && <View style={{ marginTop: 20 }}>{under}</View>}</>
   );

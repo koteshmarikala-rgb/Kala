@@ -29,6 +29,10 @@ tap "Join or sign in"; sleep 8; shot 2-signin
 tap "Continue with Google"; sleep 12; shot 2b-google; adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity"
 adb shell am start -W -n $id/.MainActivity; sleep 4; tap "Use my email"; sleep 2; tap "Email"; sleep 3; adb shell input text "someone@example"; sleep 2; shot 2c-email
 adb shell am start -W -a android.intent.action.VIEW -d "kala://theatres" $id; sleep 6; shot 3-theatres
+# A small pop-up opens over the page, and the back button closes only that.
+tap "What’s this? Theatres"; sleep 2; shot 3c-popup
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null; grep -qF 'Got it' /tmp/ui.xml || { echo "The pop-up didn't open"; missing=1; }
+adb shell input keyevent 4; sleep 2; tap "Find a theatre"; sleep 1; adb shell input keyevent 4; sleep 1
 adb shell input swipe 500 1500 500 1100; sleep 1; shot 3b-scrolled
 adb shell am start -W -a android.intent.action.VIEW -d "kala://watch" $id; sleep 6; shot 4-watch
 adb shell am start -W -a android.intent.action.VIEW -d "kala://signin?error_code=otp_expired" $id; sleep 2; shot 5-expired-link
@@ -46,7 +50,7 @@ for n in re.findall(r'<node [^>]*>', open('/tmp/ui.xml', encoding='utf8').read()
     if re.search(r'content-desc=\"(Video|Media|Photo) (taken|item)?', n) :
         a, b, c, d = map(int, re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n).groups()); print((a + c) // 2, (b + d) // 2); break")
   [ -n "${x:-}" ] && adb shell input tap "$x" "$y" || { echo "No video in the gallery:"; grep -o 'content-desc="[^"]*"' /tmp/ui.xml | sort -u | head -40; }
-  for _ in $(seq 90); do sleep 3; if say "Choose something else"; then shot "6-$2"; echo "$2: ready to share"; return; fi; if say "be opened. It may" || say "still too large"; then break; fi; done
+  local end=$((SECONDS + 300)); while [ $SECONDS -lt $end ]; do sleep 3; if say "Choose something else"; then shot "6-$2"; echo "$2: ready to share"; return; fi; if say "be opened. It may" || say "still too large"; then break; fi; done
   shot "6-$2"; echo "$2: NOT ready to share"; missing=1
 }
 here=$(cd "$(dirname "$0")/.." && pwd)

@@ -9,7 +9,7 @@ import { C } from '../theme';
 import { Cover } from '../components/cards';
 import { ArtsNews, Happened, PostUpdate, Updates } from '../components/news';
 import { Go, Heading, T } from '../components/text';
-import { Avatar, Button, Empty, Load, Page, Row, Section, Tabs, Title } from '../components/ui';
+import { Avatar, Button, Empty, Load, Page, Row, Section, Tabs, Tip, Title } from '../components/ui';
 
 function Person({ c, note = true, children }: { c: ConnectionView; note?: boolean; children: ReactNode }) {
   const nav = useNav();
@@ -33,7 +33,7 @@ export function Connections() {
         <Section title="Requests for you" show={d.incoming.length}><List>{d.incoming.map((c) => <Person key={c.id} c={c}><Button label="Accept" onPress={() => answer(c, true)} /><Button look="quiet" label="Decline" onPress={() => answer(c, false)} /></Person>)}</List></Section>
         <Section title="Waiting for an answer" show={d.outgoing.length}><List>{d.outgoing.map((c) => <Person key={c.id} c={c}><Button look="quiet" label="Withdraw" onPress={() => act(() => api.removeConnection(c.id), 'Request withdrawn.')} /></Person>)}</List></Section>
         <Section title={plural(d.connected.length, 'connection')} show={d.connected.length}><List>{d.connected.map((c) => <Person key={c.id} c={c} note={false}><Button look="soft" label="Message" onPress={() => nav.push('Conversation', { username: c.person.username })} /><Button look="bare" label="End connection" onPress={() => act(() => api.removeConnection(c.id), 'Connection ended.')} /></Person>)}</List></Section>
-        {!d.incoming.length && !d.outgoing.length && !d.connected.length && <Empty title="No connections yet" action={<Button label="Discover people" onPress={() => nav.navigate('Discover', { tab: 'artists' })} />}>Connect with people you meet on Discover.</Empty>}
+        {!d.incoming.length && !d.outgoing.length && !d.connected.length && <Empty title="No connections yet" action={<Button label="Discover people" onPress={() => nav.navigate('Discover', { tab: 'artists' })} />} />}
       </>}</Load>
     </Page>
   );
@@ -85,7 +85,7 @@ function ForYou() {
         <Pressable accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 12, marginBottom: 8, backgroundColor: n.read ? C.surface : C.soft }}>
           {n.actors[0] && <Avatar person={n.actors[0]} size={52} />}<View style={{ flex: 1 }}><T size={17} numberOfLines={3}>{s.text}</T><T size={14} color={C.muted}>{ago(n.createdAt)}</T></View>
           {n.work && <View style={{ width: 62, height: 62, borderRadius: 16, overflow: 'hidden' }}><Cover work={n.work} mini /></View>}
-        </Pressable>); }}</Dated> : <Empty title="Nothing new">When someone responds to you or your work, you’ll see it here.</Empty>}</Load>
+        </Pressable>); }}</Dated> : <Empty title="Nothing new" />}</Load>
       <T center style={{ marginTop: 24 }}><Go onPress={() => nav.navigate('Settings')}>Choose what you’re told about</Go></T>
     </>
   );
@@ -97,8 +97,8 @@ function Around() {
   return <Load q={q}>{(h) => {
     const all = [...h.activity, ...h.around].filter((x, i, xs) => xs.findIndex((y) => y.id === x.id) === i).sort((a, b) => b.at.localeCompare(a.at));
     return <>
-      {!h.city && <Row style={{ marginBottom: 20 }}><T color={C.muted}>Add your city to see what’s happening nearby. You choose whether others see it.</T><Button look="quiet" label="Add your city" onPress={() => nav.navigate('Settings')} /></Row>}
-      {all.length ? <Dated items={all} at={(x) => x.at}>{(x) => <Happened items={[x]} />}</Dated> : <Empty title="Quiet for now">New work, challenges and people from your theatres{h.city ? ` and ${h.city}` : ''} show up here.</Empty>}
+      {!h.city && <Row style={{ marginBottom: 20 }}><Button look="quiet" label="Add your city" onPress={() => nav.navigate('Settings')} /><Tip title="Your city">It shows you what’s happening nearby. You choose whether others see it.</Tip></Row>}
+      {all.length ? <Dated items={all} at={(x) => x.at}>{(x) => <Happened items={[x]} />}</Dated> : <Empty title="Quiet for now" tip={`New work, challenges and people from your theatres${h.city ? ` and ${h.city}` : ''} show up here.`} />}
     </>;
   }}</Load>;
 }
@@ -109,7 +109,7 @@ function News() {
     <Load q={q}>{(h) => h.updates.length || h.news.length ? <>
       {h.updates.length > 0 && <View style={{ marginBottom: 36 }}><Updates updates={h.updates} /></View>}
       <Section title="From the arts world" show={h.news.length}><ArtsNews news={h.news} /></Section>
-    </> : <Empty title="No news yet">When your theatres or KALA announce something, it’s here.</Empty>}</Load>
+    </> : <Empty title="No news yet" />}</Load>
     {open && <PostUpdate kind={open} onClose={() => setOpen(null)} />}
   </>;
 }

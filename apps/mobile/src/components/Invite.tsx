@@ -17,14 +17,14 @@ export function Invite({ theatre: t, onClose }: { theatre: TheatreCard; onClose:
   const code = useMemo(() => encode(demo ? SITE : `${SITE}${path}?from=theatre`, { border: 4, ecc: 'M' }), [path]);
   const dots = code.data.map((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
   return (
-    <Sheet title="Invite people" onClose={onClose}>
+    <Sheet title="Invite people" tip={demo ? 'Let people scan the code from your screen. In this preview it opens the live KALA site.' : 'Let people scan the code from your screen, or send them the link. The KALA website also has a poster to print.'} onClose={onClose}>
       <View style={{ borderRadius: 16, overflow: 'hidden', backgroundColor: '#231b52', alignItems: 'center', paddingBottom: 22 }}>
         <Logo height={44} />
         <Heading center size={24} color="#fff3df" style={{ marginTop: 18, paddingHorizontal: 18 }}>{t.name}</Heading>
         <View accessible accessibilityRole="image" accessibilityLabel={`Code to scan to join ${t.name}`} style={{ backgroundColor: '#fff', borderRadius: 14, marginVertical: 16, padding: 4 }}><Svg width={220} height={220} viewBox={`0 0 ${code.size} ${code.size}`}><Path d={dots} fill="#231b52" /></Svg></View>
-        <T w={500} color="#fff3df">Scan with a phone’s camera to join</T>
+        <T w={500} color="#fff3df">Scan to join</T>
       </View>
-      <T center color={C.muted}>{demo ? 'In this preview the code opens the live KALA site.' : t.needsInvite ? 'Anyone with this code or link can join, so share it only with people you want here.' : 'Let people scan it from your screen. The KALA website also has a poster to print.'}</T>
+      {t.needsInvite && <T center color={C.muted}>Anyone with this code or link can join.</T>}
       <Button wide icon={Share2} label="Send the link" onPress={() => share('theatre', path, t.name)} />
     </Sheet>
   );

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DISCIPLINES, type Profile, type TheatreCard, type TheatreDetail, type TheatreRole, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
 import { starOf } from '@kala/business-logic';
-import { api, plural, timing, useAct, useGate, useScreenQuery, useSession } from '../lib/app';
+import { api, plural, useAct, useGate, useScreenQuery, useSession } from '../lib/app';
 import { useNav, type Props } from '../lib/nav';
 import { C, tintOf } from '../theme';
 import { asPieces, canvases, Quilt } from '../components/canvas';
@@ -16,7 +16,7 @@ import { PostUpdate, Updates } from '../components/news';
 import { Scrim } from '../components/light';
 import { Go, Heading, T } from '../components/text';
 import { ShowcaseForm, ShowcaseTile } from '../components/together';
-import { Avatar, Button, Chip, Confirm, Empty, IconButton, Input, Load, Menu, Notice, Page, Picture, Section, Sheet, Tile2, Tiles } from '../components/ui';
+import { Avatar, Button, Chip, Confirm, Empty, IconButton, Input, Load, Menu, Notice, Page, Picture, Section, Sheet, Tile2, Tiles, Tip } from '../components/ui';
 
 export function Theatres() {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), nav = useNav();
@@ -33,7 +33,7 @@ export function Theatres() {
           {!found.length && <T center color={C.muted} style={{ marginBottom: 24 }}>{all.length ? 'No theatre matches that yet.' : 'No theatres yet.'}</T>}
         </>;
       }}</Load>
-      <View style={{ borderRadius: 16, backgroundColor: C.soft, padding: 18, gap: 12 }}><T size={17}>Can’t find yours? Open one for your university, workplace or friends.</T><Button icon={Plus} label="Open a theatre" onPress={() => gate(() => setCreating(true))} /></View>
+      <View style={{ borderRadius: 16, backgroundColor: C.soft, padding: 18, gap: 12 }}><View style={{ flexDirection: 'row', alignItems: 'center' }}><T head size={21}>Can’t find yours?</T><Tip title="Open a theatre">Open one for your university, workplace or friends. You run it, and you choose who can join.</Tip></View><Button icon={Plus} label="Open a theatre" onPress={() => gate(() => setCreating(true))} /></View>
       {creating && <Sheet title="Open a theatre" onClose={() => setCreating(false)}><TheatreForm submit="Open theatre" onSubmit={async (f) => { const id = await act(() => api.createTheatre(f), 'Your theatre is open. You’re its director.'); if (id) { track('theatre_create', { kind: f.kind }); setCreating(false); nav.push('Theatre', { id }); } }} /></Sheet>}
     </Page>
   );
@@ -64,7 +64,7 @@ function Building({ t, code }: { t: TheatreDetail; code?: string }) {
   const { act } = useAct(), gate = useGate(), nav = useNav(), inset = useSafeAreaInsets(), { width } = useWindowDimensions();
   const [open, setOpen] = useState<'edit' | 'delete' | 'leave' | 'report' | 'invite' | 'star' | 'menu' | null>(null), close = () => setOpen(null);
   const { data: notices } = useNotices(t), star = starOf(t), what = t.partOf ? 'club' : 'theatre', go = (room: RoomName) => () => nav.push('Room', { id: t.id, room });
-  const invited = !t.needsInvite || !!code, canJoin = !t.role && invited && (!t.partOf || t.partOf.joined || !t.partOf.needsInvite), running = t.challenges.filter((c) => c.state === 'open'), showing = t.showcases.find((s) => s.state === 'open');
+  const invited = !t.needsInvite || !!code, canJoin = !t.role && invited && (!t.partOf || t.partOf.joined || !t.partOf.needsInvite), showing = t.showcases.find((s) => s.state === 'open');
   const join = () => gate(async () => { if (await act(async () => { await api.joinTheatre(t.id, code); return true; }, `Welcome to ${t.name}.`)) track('theatre_join', { kind: t.kind, invited: !!code }); });
   const made = canvases(t.works), top = made[0]?.works ?? [];
   // Whoever the directors put on stage leads the canvas.
@@ -74,25 +74,25 @@ function Building({ t, code }: { t: TheatreDetail; code?: string }) {
       {t.hidden && <View style={{ padding: 16 }}><Notice>KALA has hidden this theatre. Only its directors and KALA moderators can see it.</Notice></View>}
       {lead.length > 0 && <View><Quilt pieces={asPieces(lead)} wide={width} max={360} onOpen={(p) => nav.push('Work', { id: p.id, among: lead.map((w) => w.id) })} /><Scrim from={0.4} /></View>}
       <View pointerEvents="box-none" style={{ padding: 16, paddingBottom: inset.bottom + 40, gap: 12, marginTop: lead.length ? -74 : 0 }}>
-        <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end' }}><Heading size={38} style={{ flex: 1, lineHeight: 42 }}>{t.name}</Heading><IconButton label={`More about this ${what}`} icon={Ellipsis} onPress={() => setOpen('menu')} /></View>
+        <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end' }}><Heading size={38} style={{ flex: 1, lineHeight: 42 }}>{t.name}</Heading>{!!t.role && !!t.about && <Tip title={t.name}>{t.about}</Tip>}<IconButton label={`More about this ${what}`} icon={Ellipsis} onPress={() => setOpen('menu')} /></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -8 }}>{t.visibility === 'members' && <Lock size={15} color={C.muted} />}<T color={C.muted}>{[t.partOf ? t.city : place(t), plural(t.memberCount, 'member')].filter(Boolean).join(', ')}</T></View>
         {t.partOf && <T>A club in <Go onPress={() => nav.push('Theatre', { id: t.partOf!.id })}>{t.partOf.name}</Go></T>}
-        {!!t.about && <T size={17}>{t.about}</T>}
-        {canJoin && <><Button big wide label={`Join this ${what}`} onPress={join} /><T center size={14} color={C.muted}>{t.partOf && !t.partOf.joined && `You’ll join ${t.partOf.name} too. `}Members can see who else belongs{t.visibility === 'public' && ', and so can anyone signed in to KALA'}.</T></>}
+        {!t.role && !!t.about && <T size={17}>{t.about}</T>}
+        {canJoin && <><Button big wide label={`Join this ${what}`} onPress={join} /><T center size={14} color={C.muted}>{t.partOf && !t.partOf.joined && `You’ll join ${t.partOf.name} too. `}{t.visibility === 'public' ? 'Anyone signed in' : 'Other members'} can see you belong.</T></>}
         {t.role && <View style={{ flexDirection: 'row', gap: 10 }}><Button big icon={Plus} label="Add here" onPress={() => nav.push('Share', { theatre: t.id })} style={{ flex: 1 }} /><Button big look="quiet" icon={QrCode} label="Invite" onPress={() => setOpen('invite')} style={{ flex: 1 }} /></View>}
         {!t.role && !canJoin && <T center color={C.muted} style={{ paddingVertical: 8 }}>{invited ? `To join this club, join ${t.partOf?.name} first.` : 'To join, ask a member for the invite link.'}</T>}
-        {!t.canWatch ? <Empty title={`This ${what} is for its members`}>Join to see their canvas.</Empty> : <>
+        {!t.canWatch ? <Empty title={`Only members see this ${what}’s canvas`} /> : <>
           {star?.kind === 'challenge' && <ChallengePanel c={star.challenge} inside />}
           {showing && <ShowcaseTile s={showing} inside />}
           {made.length > 1 && <View style={{ marginTop: 10 }}><Heading size={23} style={{ marginBottom: 12 }}>Canvases made here</Heading><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>{made.map((c) => <Pressable key={c.works[0]!.id} accessibilityRole="button" accessibilityLabel={`${c.name}, ${plural(c.works.length, 'piece')}`} onPress={go('works')}><View style={{ height: 150, borderRadius: 14, overflow: 'hidden', backgroundColor: C.surface }}><Quilt pieces={asPieces(c.works)} wide={150} gap={2} small max={150} /></View><T w={600} numberOfLines={1} style={{ marginTop: 8, width: 150 }}>{c.name}</T><T size={14} color={C.muted}>{plural(c.works.length, 'piece')}</T></Pressable>)}</ScrollView></View>}
           <View style={{ marginTop: 8 }}><Tiles>
-            <Tile2 icon={LayoutDashboard} tint="#f6b022" label="All works" sub={t.works.length ? plural(t.works.length, 'piece') : 'The first piece goes here'} onPress={go('works')} />
-            {(t.showcases.length > 0 || t.canManage) && <Tile2 icon={GalleryHorizontal} tint="#ff9ec4" label="Showcases" sub={t.showcases.length ? t.showcases.map((s) => s.title).join(', ') : 'Turn the best of this place into an exhibition'} onPress={go('showcases')} />}
-            {(t.collections.length > 0 || !!t.role) && <Tile2 icon={Layers} tint="#b79bff" label="Collections" sub={t.collections.length ? t.collections.map((c) => c.title).join(', ') : 'Gather works around one idea, together'} onPress={go('collections')} />}
-            <Tile2 icon={Megaphone} tint="#ff7d66" label="Notice board" sub={notices?.[0]?.body ?? 'Nothing pinned up yet'} onPress={go('notices')} />
-            <Tile2 icon={Trophy} tint="#ffd27a" label="Challenges" sub={running[0] ? `${running[0].title}, ${timing(running[0])}` : t.challenges.length ? 'See the past ones' : 'None yet'} onPress={go('challenges')} />
-            {!t.partOf && <Tile2 icon={Shapes} tint="#4fc9c0" label="Clubs" sub={t.clubs.length ? t.clubs.map((c) => c.name).join(', ') : 'Dance, film, poetry. Any member can start one.'} onPress={go('clubs')} />}
-            <Tile2 icon={Users} tint="#7fb2ff" label="People" sub={t.people.slice(0, 3).map(({ person: p }) => p.displayName).join(', ')} onPress={go('people')} />
+            <Tile2 icon={LayoutDashboard} tint="#f6b022" label="All works" count={t.works.length} onPress={go('works')} />
+            {(t.showcases.length > 0 || t.canManage) && <Tile2 icon={GalleryHorizontal} tint="#ff9ec4" label="Showcases" count={t.showcases.length} onPress={go('showcases')} />}
+            {(t.collections.length > 0 || !!t.role) && <Tile2 icon={Layers} tint="#b79bff" label="Collections" count={t.collections.length} onPress={go('collections')} />}
+            <Tile2 icon={Megaphone} tint="#ff7d66" label="Notice board" count={notices?.length} onPress={go('notices')} />
+            <Tile2 icon={Trophy} tint="#ffd27a" label="Challenges" count={t.challenges.length} onPress={go('challenges')} />
+            {!t.partOf && <Tile2 icon={Shapes} tint="#4fc9c0" label="Clubs" count={t.clubs.length} onPress={go('clubs')} />}
+            <Tile2 icon={Users} tint="#7fb2ff" label="People" count={t.memberCount} onPress={go('people')} />
           </Tiles></View>
         </>}
       </View>
@@ -114,6 +114,10 @@ function Building({ t, code }: { t: TheatreDetail; code?: string }) {
 }
 
 type RoomName = Props<'Room'>['route']['params']['room'];
+const ROOMS: Partial<Record<RoomName, [string, string]>> = {
+  showcases: ['Showcases', 'An exhibition of works from here. People walk through them one at a time. The directors open them.'], collections: ['Collections', 'Works gathered around one idea. Any member can start one, and everyone here can add to it.'],
+  challenges: ['Challenges', 'One idea, and everyone’s own answer to it. The directors start them.'], notices: ['Notice board', 'Meetings, shows and other news from the directors.'], clubs: ['Clubs', 'Dance, film, poetry: smaller groups with a stage of their own. Any member can start one.'],
+};
 export function Room({ route: { params } }: Props<'Room'>) {
   return <Page><Load q={useTheatre(params.id)}>{(t) => <Inside t={t} room={params.room} />}</Load></Page>;
 }
@@ -126,33 +130,33 @@ function Inside({ t, room }: { t: TheatreDetail; room: RoomName }) {
   const pick = t.canManage ? (w: WorkCard) => <Button look={w.picked ? 'quiet' : 'soft'} icon={Star} label={w.picked ? 'Unpick' : 'Pick'} accessibilityLabel={`${w.picked ? 'Unpick' : 'Pick'} ${w.title}`} onPress={() => act(() => api.setPicked(w.id, !w.picked), w.picked ? 'No longer picked.' : `Picked. ${w.owner.displayName} is told.`)} style={{ marginTop: 6 }} /> : undefined;
   return (
     <>
-      <T color={C.muted} style={{ marginTop: -6, marginBottom: 14 }}>In {t.name}</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 36, marginTop: -12, marginBottom: 8 }}><T color={C.muted}>In {t.name}</T>{ROOMS[room] && <Tip title={ROOMS[room][0]}>{ROOMS[room][1]}</Tip>}</View>
       {room === 'works' && <>
         <Section title="Audience’s choice" show={t.works.length > 3 ? t.loved.length : 0}><Rail width={210}>{t.loved.map((w) => <WorkTile key={w.id} work={w} height={210} among={t.loved} />)}</Rail></Section>
         {stages.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 18 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>{['', ...stages].map((d) => <Chip key={d} label={d || 'All'} on={stage === d} onPress={() => setStage(d)} />)}</ScrollView>}
-        {shown.length ? <Wall key={stage} works={shown} below={pick} /> : <Empty title="The canvas is waiting" action={t.role ? <Button label="Share here" onPress={() => nav.push('Share', { theatre: t.id })} /> : undefined}>{t.role ? 'Share something, or invite the people whose work you’d like to see here.' : 'Come back soon.'}</Empty>}
+        {shown.length ? <Wall key={stage} works={shown} below={pick} /> : <Empty title="The canvas is waiting" action={t.role ? <Button label="Share here" onPress={() => nav.push('Share', { theatre: t.id })} /> : undefined} />}
       </>}
       {room === 'showcases' && <>
         {t.canManage && t.works.length > 0 && <Button wide big icon={Plus} label="New showcase" onPress={() => setOpen('showcase')} style={{ marginBottom: 24 }} />}
-        {t.showcases.length ? <View style={{ gap: 20 }}>{t.showcases.map((s) => <ShowcaseTile key={s.id} s={s} inside />)}</View> : <Empty title="No showcases yet">{t.canManage ? 'Choose works, put them in order, and people walk through them one at a time.' : 'The directors can open one.'}</Empty>}
+        {t.showcases.length ? <View style={{ gap: 20 }}>{t.showcases.map((s) => <ShowcaseTile key={s.id} s={s} inside />)}</View> : <Empty title="No showcases yet" />}
       </>}
       {room === 'collections' && <>
         {t.role && <Button wide big icon={Plus} label="New collection" onPress={() => setOpen('collection')} style={{ marginBottom: 24 }} />}
-        {t.collections.length ? <CollectionList cs={t.collections} owner={false} /> : <Empty title="No collections yet">Gather works around one idea. Any member can start one, and everyone can add to it.</Empty>}
+        {t.collections.length ? <CollectionList cs={t.collections} owner={false} /> : <Empty title="No collections yet" />}
       </>}
       {room === 'challenges' && <>
         {t.canManage && <Button wide big icon={Plus} label="New challenge" onPress={() => setOpen('challenge')} style={{ marginBottom: 24 }} />}
         {running.length > 0 && <View style={{ gap: 16, marginBottom: 32 }}>{running.map((c) => <ChallengePanel key={c.id} c={c} inside />)}</View>}
         <Section title="Other challenges" show={others.length}><ChallengeRows cs={others} inside /></Section>
-        {!t.challenges.length && <Empty title="No challenges yet">One idea, and everyone’s own answer to it. {t.canManage ? 'Start the first.' : 'The directors can start one.'}</Empty>}
+        {!t.challenges.length && <Empty title="No challenges yet" />}
       </>}
       {room === 'notices' && <>
         {t.canManage && <Button wide big icon={Plus} label="Post a notice" onPress={() => setOpen('news')} style={{ marginBottom: 24 }} />}
-        {updates?.length ? <Updates updates={updates} inside /> : <Empty title="No notices yet">{t.canManage ? 'Tell your members about the next meeting, show or idea.' : 'Meetings, shows and other news will be here.'}</Empty>}
+        {updates?.length ? <Updates updates={updates} inside /> : <Empty title="No notices yet" />}
       </>}
       {room === 'clubs' && <>
         {t.role && <Button wide big icon={Plus} label="Start a club" onPress={() => setOpen('club')} style={{ marginBottom: 12 }} />}
-        {t.clubs.length ? t.clubs.map((c) => <TheatreRow key={c.id} t={c} more={t.canManage ? <IconButton label={`Take ${c.name} off this page`} icon={X} color={C.muted} onPress={() => setReleasing(c)} /> : undefined} />) : <Empty title="No clubs yet">Dance, film, poetry: smaller groups with a stage of their own. Any member can start one.</Empty>}
+        {t.clubs.length ? t.clubs.map((c) => <TheatreRow key={c.id} t={c} more={t.canManage ? <IconButton label={`Take ${c.name} off this page`} icon={X} color={C.muted} onPress={() => setReleasing(c)} /> : undefined} />) : <Empty title="No clubs yet" />}
       </>}
       {room === 'people' && t.people.map(({ person: p, role }) => (
         <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
@@ -178,8 +182,7 @@ function ChooseStar({ t, onClose }: { t: TheatreDetail; onClose: () => void }) {
   const choose = async (star: TheatreDetail['star']) => { if (await act(async () => { await api.setStar(t.id, star); return true; }, star ? 'Now on stage.' : 'KALA chooses from now on.')) onClose(); };
   const edge = (kind: 'work' | 'challenge', id: string) => ({ borderWidth: 3, borderColor: t.star?.kind === kind && t.star.id === id ? C.main : 'transparent' });
   return (
-    <Sheet title="Who’s on stage now?" onClose={onClose}>
-      <T color={C.muted}>One work or one running challenge stands at the top of the page. When you choose a work, its maker is told.</T>
+    <Sheet title="Who’s on stage now?" tip="One work or one running challenge stands at the top of the page. When you choose a work, its maker is told." onClose={onClose}>
       {open.map((c) => <Pressable key={c.id} accessibilityRole="button" accessibilityState={{ selected: t.star?.id === c.id }} onPress={() => choose({ kind: 'challenge', id: c.id })} style={[{ borderRadius: 12, backgroundColor: C.soft, paddingHorizontal: 14, paddingVertical: 11 }, edge('challenge', c.id)]}><T w={600}>{c.title}</T></Pressable>)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>{t.works.map((w) => <View key={w.id} style={{ width: '33.33%', padding: 4 }}><Pressable accessibilityRole="button" accessibilityState={{ selected: t.star?.id === w.id }} accessibilityLabel={`${w.title} by ${w.owner.displayName}`} onPress={() => choose({ kind: 'work', id: w.id })} style={[{ aspectRatio: 1, borderRadius: 6, overflow: 'hidden' }, edge('work', w.id)]}><Cover work={w} mini /></Pressable></View>)}</View>
       {t.star && <Button look="quiet" wide label="Let KALA choose" onPress={() => choose(null)} />}

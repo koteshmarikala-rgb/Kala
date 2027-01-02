@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { MoveHorizontal } from 'lucide-react-native';
 import { AccessibilityInfo, Animated, PanResponder, Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { C } from '../theme';
 import { T } from './text';
@@ -27,7 +28,7 @@ export function Dial({ words, now, onTurn, moods }: { /** The words are moods, n
           <Pressable accessibilityRole="button" accessibilityState={{ selected: i === at }} accessibilityLabel={`Show ${word.toLowerCase()} works`} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => change(e.nativeEvent.actionName === 'increment' ? 1 : -1)} onPress={() => onTurn(word)} style={{ minHeight: 48, maxWidth: i === at ? 160 : 106, justifyContent: 'center' }}><T head size={i === at ? 25 : 18} color={i === at ? C.main : C.muted} numberOfLines={1} maxFontSizeMultiplier={1.1}>{SHORT[word] ?? word}</T></Pressable></View>)}
       </Animated.View>
       <View pointerEvents="none" style={{ position: 'absolute', left: width / 2 - 2, top: 72, width: 4, height: 20, borderRadius: 2, backgroundColor: C.main }} />
-      <T center size={15} color={C.muted} maxFontSizeMultiplier={1.15} style={{ position: 'absolute', left: 60, right: 60, bottom: 14 }}>{moods ? 'Turn for another mood' : 'Turn for another art form'}</T>
+      <View pointerEvents="none" accessible accessibilityLabel={moods ? 'Turn for another mood' : 'Turn for another art form'} style={{ position: 'absolute', left: 0, right: 0, bottom: 16, alignItems: 'center' }}><MoveHorizontal size={24} color={C.muted} /></View>
     </View>
   );
 }

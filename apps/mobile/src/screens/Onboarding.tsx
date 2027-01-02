@@ -18,10 +18,10 @@ import { Go, T } from '../components/text';
 import { Button, Check, Field, Input, Load, Title, type Icon } from '../components/ui';
 
 /** The one choice people make, and can change in Settings. */
-const WAYS: { roles: StageRole[]; label: string; about: string; tiles: (0 | 1 | 2 | 3)[]; back: string }[] = [
-  { roles: ['audience'], label: 'To look and listen', about: 'I’m a viewer. I enjoy what other people make.', tiles: [3], back: '#07615d' },
-  { roles: ['performer'], label: 'To show what I make', about: 'I’m an artist, just begun or after many years.', tiles: [0], back: '#a82a19' },
-  { roles: ['performer', 'audience'], label: 'Both', about: 'I make things, and I love what others make.', tiles: [0, 3], back: '#4a3585' },
+const WAYS: { roles: StageRole[]; label: string; tiles: (0 | 1 | 2 | 3)[]; back: string }[] = [
+  { roles: ['audience'], label: 'To look and listen', tiles: [3], back: '#07615d' },
+  { roles: ['performer'], label: 'To show what I make', tiles: [0], back: '#a82a19' },
+  { roles: ['performer', 'audience'], label: 'Both', tiles: [0, 3], back: '#4a3585' },
 ];
 /** Each art form has a picture and a colour that lights up when it's chosen. */
 const ARTS: Record<Discipline, [Icon, string]> = { 'Painting and drawing': [Palette, '#ff7d66'], Photography: [Camera, '#f6b022'], Music: [Music, '#4fc9c0'], Dance: [Footprints, '#ff9ec4'], Sculpture: [Shapes, '#e0a878'], 'Digital art': [MonitorSmartphone, '#7fb2ff'], Illustration: [PenTool, '#b79bff'], 'Film and animation': [Clapperboard, '#ff7d66'], 'Literature and poetry': [Feather, '#ffd27a'], 'Craft and design': [Scissors, '#8fd6a0'] };
@@ -67,12 +67,12 @@ function Steps({ who, saved, onDone }: { who: string; saved: Draft; onDone: (mak
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.canvas }}>
       <View accessibilityLabel={`Step ${f.step + 1} of 3`} accessible style={{ flexDirection: 'row', gap: 6, paddingTop: inset.top + 16, paddingHorizontal: 16, paddingBottom: 12 }}>{[0, 1, 2].map((i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= f.step ? C.main : C.line }} />)}</View>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-        {f.step === 0 && <><Title sub="You can change this whenever you like.">What brings you here?</Title><View accessibilityRole="radiogroup" style={{ gap: 12 }}>{WAYS.map(({ roles, label, about, tiles, back }) => { const on = f.roles?.join() === roles.join(); return (
+        {f.step === 0 && <><Title tip="This decides what you see first. You can change it in Settings whenever you like.">What brings you here?</Title><View accessibilityRole="radiogroup" style={{ gap: 12 }}>{WAYS.map(({ roles, label, tiles, back }) => { const on = f.roles?.join() === roles.join(); return (
           <Pressable key={label} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on }} onPress={() => set({ roles, step: 1 })} style={({ pressed }) => ({ minHeight: 158, borderRadius: 28, borderWidth: 3, borderColor: on ? C.main : 'transparent', overflow: 'hidden', backgroundColor: back, flexDirection: 'row', alignItems: 'stretch', opacity: pressed ? 0.85 : 1 })}>
-            <View style={{ flex: 1, padding: 20, justifyContent: 'flex-end', gap: 2 }}><T head size={25} color="#fff">{label}</T><T size={16} color="#fff">{about}</T></View>
+            <View style={{ flex: 1, padding: 20, justifyContent: 'flex-end', gap: 2 }}><T head size={25} color="#fff">{label}</T></View>
             <View style={{ width: 132, alignItems: 'center', justifyContent: 'center' }}>{tiles.length > 1 ? <View style={{ flexDirection: 'row', borderRadius: 14, overflow: 'hidden', marginRight: 14 }}>{tiles.map((x) => <Tile key={x} letter={x} size={57} />)}</View> : <View style={{ borderRadius: 20, overflow: 'hidden', marginRight: 14 }}><Tile letter={tiles[0]!} size={100} /></View>}</View>
           </Pressable>); })}</View></>}
-        {f.step === 1 && <><Title sub="One is enough. It decides what you see first.">{makes ? 'What do you make?' : 'What do you love?'}</Title><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{DISCIPLINES.map((d) => { const on = f.disciplines.includes(d), [I, tint] = ARTS[d]; return (
+        {f.step === 1 && <><Title sub="One is enough.">{makes ? 'What do you make?' : 'What do you love?'}</Title><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{DISCIPLINES.map((d) => { const on = f.disciplines.includes(d), [I, tint] = ARTS[d]; return (
           <Pressable key={d} accessibilityRole="checkbox" accessibilityLabel={d} accessibilityState={{ checked: on }} onPress={() => set({ disciplines: flip(f.disciplines, d) })} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, height: 100, borderRadius: 20, padding: 14, justifyContent: 'space-between', backgroundColor: on ? tint : C.surface, opacity: pressed ? 0.8 : 1 })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><I size={26} color={on ? C.night : tint} />{on && <Tick size={22} color={C.night} />}</View><T size={16} w={600} color={on ? C.night : C.ink} numberOfLines={2} maxFontSizeMultiplier={1.1} style={{ lineHeight: 20 }}>{d}</T></Pressable>); })}</View></>}
         {f.step === LAST && <><Title>What’s your name?</Title><View style={{ gap: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 24, backgroundColor: C.soft, padding: 16 }}><View style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.main }}><T head size={30} color={C.night} maxFontSizeMultiplier={1}>{[...(f.displayName.trim() || '?')][0]!.toUpperCase()}</T></View><View style={{ flex: 1 }}><T head size={23} numberOfLines={1}>{f.displayName.trim() || 'Your name'}</T><T size={15} color={C.muted} numberOfLines={1}>{makes ? 'Artist' : 'Viewer'}{f.disciplines.length > 0 && `, ${f.disciplines.slice(0, 2).join(', ').toLowerCase()}`}</T></View></View>
@@ -99,9 +99,9 @@ export function FindPlace({ onDone }: { onDone: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: C.canvas }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingTop: inset.top + 24, gap: 14 }}>
-        <Title sub="A theatre is your university, city or group on KALA. Its people make a canvas together. Join as many as you like.">Find your theatre</Title>
+        <Title tip="A theatre is your university, city or group on KALA. Its people make a canvas together. Join as many as you like.">Find your theatre</Title>
         <Input accessibilityLabel="Find a theatre" placeholder="University, city or group" value={find} onChangeText={setFind} />
-        <Load q={q}>{() => found.length ? found.map((t) => <House key={t.id} t={t} action={t.role ? <T w={600} color={C.main}>Joined</T> : <Button label="Join" accessibilityLabel={`Join ${t.name}`} onPress={() => join(t)} />} />) : <T center color={C.muted} style={{ padding: 20 }}>None by that name yet. You can open one later.</T>}</Load>
+        <Load q={q}>{() => found.length ? found.map((t) => <House key={t.id} t={t} action={t.role ? <T w={600} color={C.main}>Joined</T> : <Button label="Join" accessibilityLabel={`Join ${t.name}`} onPress={() => join(t)} />} />) : <T center color={C.muted} style={{ padding: 20 }}>None by that name yet.</T>}</Load>
       </ScrollView>
       <View style={{ padding: 16, paddingBottom: inset.bottom + 16, borderTopWidth: 1, borderColor: C.line }}><Button big wide look={joined ? 'primary' : 'quiet'} label={joined ? 'Continue' : 'Not now'} onPress={onDone} /></View>
     </View>

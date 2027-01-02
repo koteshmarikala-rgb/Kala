@@ -37,7 +37,7 @@ export function Landing() {
         {(works.length >= 6 || one) && <View style={{ position: 'absolute', left: 22, top: inset.top + 14 }}><Logo height={30} /></View>}
         <View style={{ paddingHorizontal: 22, paddingBottom: inset.bottom + 14, gap: 12 }}>
           <Heading size={42} style={{ lineHeight: 46 }}>{'Make it. Feel it.\nSay what you saw.'}</Heading>
-          <T size={18} color={C.deep}>Art by the people around you, and a place for yours.</T>
+          <T size={18} color={C.deep}>Art by the people around you.</T>
           <Button big wide label="Join or sign in" onPress={() => nav.navigate('SignIn')} style={{ marginTop: 10 }} />
           <Button look="bare" big wide label="Look around first" onPress={() => nav.navigate('AllTheatres')} />
           {works.length < 6 && one && <T center size={14} color={C.muted}>Above: “{one.title}” by {credit(one)}</T>}
@@ -77,7 +77,7 @@ export function SignIn({ navigation: nav }: Props<'SignIn'>) {
       <View style={{ height: inset.top + 50 }} />
       <Title>Check your email</Title>
       <T size={17}>We sent a sign-in link to <T size={17} w={600}>{sent}</T>. Open it on this phone, then tap “Open KALA”. It works once and expires after an hour.</T>
-      <T color={C.muted} style={{ marginTop: 12, marginBottom: 24 }}>Nothing after a few minutes? Look in your spam folder.</T>
+      <T color={C.muted} style={{ marginTop: 12, marginBottom: 24 }}>Not there? Look in spam.</T>
       <Row><Button look="quiet" busy={busy} label="Send it again" onPress={send} /><Button look="bare" label="Use another address" onPress={() => setSent('')} /></Row>
     </Page><Bar label="Back" /></View>
   );
@@ -85,13 +85,13 @@ export function SignIn({ navigation: nav }: Props<'SignIn'>) {
     <View style={{ flex: 1, backgroundColor: C.canvas }}><Page bare>
       <View style={{ height: top, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' }}>{still ? <Picture uri={still} style={[StyleSheet.absoluteFill, { opacity: 0.75 }]} /> : <Beam wide={width} />}<Scrim from={0.3} top /><View style={{ borderRadius: 18, overflow: 'hidden' }}><Logo square height={88} /></View></View>
       <View style={{ paddingHorizontal: 22, paddingTop: 18, paddingBottom: inset.bottom + 24, gap: 16 }}>
-        <View style={{ gap: 4 }}><Heading center size={34}>Join or sign in</Heading><T center size={17} color={C.muted}>{!asking && !google ? 'No password. We’ll email you a link.' : 'No password to remember.'}</T></View>
+        <View style={{ gap: 4 }}><Heading center size={34}>Join or sign in</Heading>{!asking && !google && <T center size={17} color={C.muted}>We’ll email you a link.</T>}</View>
         {problem && <Notice>{problem}</Notice>}
         {/* Keeps its place while KALA finds out, so that nothing moves under a finger. */}
         {asking && <View style={{ height: 58, justifyContent: 'center' }}><ActivityIndicator accessibilityLabel="Loading" color={C.main} /></View>}
         {google && <>
           <Pressable accessibilityRole="button" disabled={busy} onPress={withGoogle} style={({ pressed }) => ({ minHeight: 58, borderRadius: 29, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, opacity: pressed || busy ? 0.7 : 1 })}><GoogleMark /><T size={18} w={600} color="#1f1f1f">Continue with Google</T></Pressable>
-          {!demo && <T center size={15} color={C.muted}>Google opens in your browser. Afterwards, tap “Open KALA” to come back here.</T>}
+          {!demo && <T center size={15} color={C.muted}>Afterwards, tap “Open KALA” to come back.</T>}
           {!byEmail && <Button look="quiet" big wide icon={Mail} label="Use my email" onPress={() => setByEmail(true)} />}
         </>}
         {/* Also when KALA can't find out about Google. */}

@@ -19,7 +19,7 @@ import { Button, Check, Chip, Chips, Empty, Field, Load, Page, Picture, Select, 
 /** Adding a piece, also in answer to a challenge or a work. */
 export const Share = ({ route }: Partial<Props<'Share'>>) => {
   const p = route?.params ?? {};
-  return <Page>{p.challenge ? <Enter id={p.challenge} /> : p.interpret ? <Interpret id={p.interpret} /> : <><Title sub={p.first ? 'It takes a minute, and it joins today’s canvas.' : undefined}>{p.first ? 'Add your first piece' : 'Add your piece'}</Title><Form theatreId={p.theatre} placeId={p.place} first={p.first} friend={p.with} /></>}</Page>;
+  return <Page>{p.challenge ? <Enter id={p.challenge} /> : p.interpret ? <Interpret id={p.interpret} /> : <><Title tip="A picture, a sound, a video or a few lines. Images can be up to 15 MB, audio up to 20 MB, and video up to 60 seconds.">{p.first ? 'Add your first piece' : 'Add your piece'}</Title><Form theatreId={p.theatre} placeId={p.place} first={p.first} friend={p.with} /></>}</Page>;
 };
 function Enter({ id }: { id: string }) {
   const { data: me } = useSession(), nav = useNav(), q = useScreenQuery({ queryKey: ['challenge', id, me?.id], queryFn: () => api.challenge(id) });
@@ -29,9 +29,9 @@ function Enter({ id }: { id: string }) {
 }
 function Interpret({ id }: { id: string }) {
   const { data: me } = useSession(), q = useScreenQuery({ queryKey: ['work', id, me?.id], queryFn: () => api.work(id) });
-  return <Load q={q}>{(w) => w.ownerId === me?.id ? <Empty title="This one is yours">Answers are for other people’s work.</Empty> : <>
-    <Title sub="Make something of your own that answers it, in any form you like. Even a few lines count.">{`Answer “${w.title}”`}</Title>
-    <View style={{ marginBottom: 24 }}><WorkLink work={w} under={`${w.owner.displayName} is credited on your work, and told about it.`} /></View>
+  return <Load q={q}>{(w) => w.ownerId === me?.id ? <Empty title="This one is yours" tip="Answers are for other people’s work." /> : <>
+    <Title tip="Make something of your own that answers it, in any form you like. Even a few lines count.">{`Answer “${w.title}”`}</Title>
+    <View style={{ marginBottom: 24 }}><WorkLink work={w} under={`${w.owner.displayName} is credited and told`} /></View>
     <Form original={w} theatreId={w.membersOnly ? w.theatreId ?? undefined : undefined} />
   </>}</Load>;
 }
@@ -60,6 +60,8 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
   const mine = all?.filter((t) => t.role) ?? [], where = place ?? (original ? '' : (mine.find((t) => !t.partOf && t.visibility === 'public')?.id ?? '')), theatre = mine.find((t) => t.id === where); // Your own theatre first, so that posting once is enough.
   // A challenge's entries belong to the challenge's theatre.
   const [madeAt, setMadeAt] = useState<string | null>(placeId ?? null), stage = challenge ? challenge.theatreId ?? undefined : theatre?.id, { data: places } = usePlaces(stage), spot = places?.find((x) => x.id === madeAt);
+  // Always in sight, because it can't be taken back once people have looked.
+  const shut = challenge ? all?.find((t) => t.id === challenge.theatreId)?.visibility === 'members' : theatre && (membersOnly || theatre.visibility === 'members'), seen = shut ? `Only members of ${challenge?.theatre?.name ?? theatre?.name} will see it` : 'Everyone can see it';
   const [withIds, setWithIds] = useState<string[] | null>(null), { data: known } = useScreenQuery({ queryKey: ['connections', me?.id], queryFn: () => api.connections() });
   const friends = known?.connected.map((c) => c.person) ?? [], chosen = withIds ?? friends.filter((p) => p.username === friend).map((p) => p.id);
   const take = (p: Prepared) => { setMedia(p); set({ discipline: guess(p.kind, me, only) }); };
@@ -69,8 +71,6 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
     setBusy(null); setPart(0);
   };
   const write = (on: boolean) => { setWritten(on); setError(''); if (on) set({ discipline: guess('text', me, only) }); };
-  // Said before sharing, because a theatre for members only keeps a work from everyone else.
-  const inside = challenge?.theatre ? all?.find((t) => t.id === challenge.theatreId)?.visibility === 'members' && challenge.theatre.name : theatre && (theatre.visibility === 'members' || membersOnly) && theatre.name, seen = inside ? `Only members of ${inside} will see it` : 'Everyone on KALA can see it';
   const publish = async () => {
     if (!written && !media) return setError('Choose a file first.');
     if (written && !draft.body.trim()) return setError('Write something first.');
@@ -94,7 +94,6 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
     <View style={{ gap: 16 }}>
       {!written && !media ? <View style={{ gap: 12 }}>
         {busy === 'file' ? <Button busy look="soft" wide label={part ? `Making your video smaller, ${Math.round(part * 100)}%` : 'Getting it ready'} /> : <><Tiles>{SOURCES.map(([from, label, icon, back]) => <Tile2 key={from} full label={label} icon={icon} tint={back} onPress={() => pick(from)} />)}<Tile2 full label="Write something" icon={PenLine} tint="#08716c" onPress={() => write(true)} /></Tiles>{samplePiece && <Way label="Use a sample photo" sub="Only in this preview" icon={ImageIcon} back={C.edge} onPress={() => take(samplePiece!())} />}</>}
-        <T size={14} color={C.muted}>Images up to 15 MB, audio up to 20 MB, video up to 60 seconds</T>
         {first && <Button look="bare" wide label="Look around first" onPress={() => nav.popTo('Start')} />}
         {!!error && <T accessibilityRole="alert" color={C.danger}>{error}</T>}
       </View> : <>
@@ -107,13 +106,13 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
       <FirstInputs draft={draft} set={set} />
       {more ? <>
       {challenge ? challenge.theatre && <T color={C.muted}>Shown in {challenge.theatre.name}, to {all?.find((t) => t.id === challenge.theatreId)?.visibility === 'members' ? 'its members only' : 'everyone'}.</T> : mine.length > 0 && <View>
-        <Field label="Where should it be shown?" hint={theatre?.visibility === 'members' ? 'Only members of this theatre will see it.' : theatre ? 'It joins this theatre’s canvas, your own page and KALA.' : 'It joins the canvas, and your own page.'}><Select label="Where should it be shown?" value={theatre?.id ?? ''} options={[['', 'All of KALA'], ...mine.map((t) => [t.id, t.name] as const)]} onChange={(v) => { setWhere(v); setMembersOnly(false); }} /></Field>
+        <Field label="Where should it be shown?" hint={seen} tip="It also shows on your own page, to the same people."><Select label="Where should it be shown?" value={theatre?.id ?? ''} options={[['', 'All of KALA'], ...mine.map((t) => [t.id, t.name] as const)]} onChange={(v) => { setWhere(v); setMembersOnly(false); }} /></Field>
         {theatre?.visibility === 'public' && <Check on={membersOnly} onChange={setMembersOnly}>{`Only members of ${theatre.name} can see this`}</Check>}
       </View>}
       {stage && <PlaceInput theatreId={stage} value={spot?.id ?? null} onChange={setMadeAt} />}
-      {friends.length > 0 && <Field label="Who made it with you?" hint="They’re asked first. When they say yes, it carries both names and shows on both pages."><Chips>{friends.map((p) => { const on = chosen.includes(p.id); return <Chip key={p.id} label={p.displayName} on={on} onPress={() => { if (on || chosen.length < 5) setWithIds(on ? chosen.filter((x) => x !== p.id) : [...chosen, p.id]); }} />; })}</Chips></Field>}
+      {friends.length > 0 && <Field label="Who made it with you?" tip="They’re asked first. When they say yes, it carries both names and shows on both pages."><Chips>{friends.map((p) => { const on = chosen.includes(p.id); return <Chip key={p.id} label={p.displayName} on={on} onPress={() => { if (on || chosen.length < 5) setWithIds(on ? chosen.filter((x) => x !== p.id) : [...chosen, p.id]); }} />; })}</Chips></Field>}
       <MoreInputs draft={draft} set={set} only={only} />
-      </> : <Pressable accessibilityRole="button" onPress={() => setMore(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, backgroundColor: C.surface, padding: 16 }}><SlidersHorizontal size={22} color={C.main} /><View style={{ flex: 1 }}><T w={600}>{challenge ? challenge.title : theatre?.name ?? 'All of KALA'}, {draft.discipline.toLowerCase()}{spot && `, ${spot.name}`}</T><T size={15} color={C.main}>{seen}</T><T size={15} color={C.muted}>{spot ? 'Change this, or add who made it with you' : places ? 'Change this, or add where and with whom you made it' : 'Change this, or add who made it with you'}</T></View></Pressable>}
+      </> : <Pressable accessibilityRole="button" onPress={() => setMore(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, backgroundColor: C.surface, padding: 16 }}><SlidersHorizontal size={22} color={C.main} /><View style={{ flex: 1 }}><T w={600}>{challenge ? challenge.title : theatre?.name ?? 'All of KALA'}, {draft.discipline.toLowerCase()}{spot && `, ${spot.name}`}</T><T size={15} color={C.main}>{seen}</T></View></Pressable>}
       {!!error && <T accessibilityRole="alert" color={C.danger}>{error}</T>}
       <View style={{ gap: 10 }}><Button big wide busy={busy === 'publish'} disabled={busy === 'file'} label="Share" onPress={publish} /><T center size={14} color={C.muted}>By sharing, you confirm that you made this or have the right to share it.</T></View>
       </>}
