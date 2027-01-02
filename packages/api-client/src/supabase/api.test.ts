@@ -50,6 +50,22 @@ describe.skipIf(!url)('Supabase', () => {
     expect((await visitorDb.from('notifications').select()).error).toBeTruthy();
   });
 
+  it('takes files before the words, and keeps them private until the work is shared', async () => {
+    const fields = { title: 'Early', description: '', discipline: 'Photography' as const, tags: [], noAiTraining: true, ownershipConfirmed: true as const, file: jpg, thumb: jpg, width: 10, height: 10 };
+    const sent = await ana.api.sendFile(fields), opens = async (p: Person) => !!(await p.db.storage.from('works').createSignedUrl(sent.mediaPath, 60)).data?.signedUrl;
+    expect([await opens(ana), await opens(ben)]).toEqual([true, false]);
+    expect(await code(ana.api.createWork({ ...fields, title: '', sent }))).toBe('invalid');
+    expect(await opens(ana)).toBe(true); // Kept for another try.
+    expect(await ana.api.createWork({ ...fields, sent, meaning: 'Rain' })).toBe(sent.id);
+    expect(await ana.api.createWork({ ...fields, sent, meaning: 'Rain' })).toBe(sent.id); // The first answer got lost on the way.
+    expect(await code(ben.api.createWork({ ...fields, sent }))).not.toBe('ok');
+    await ana.api.dropFile(sent); await ben.api.dropFile(sent).catch(() => {});
+    expect(await open((await ben.api.work(sent.id)).mediaUrl!)).toBe(200);
+    const unused = await ana.api.sendFile(fields);
+    await ana.api.dropFile(unused);
+    expect((await ana.db.storage.from('works').createSignedUrl(unused.mediaPath, 60)).data?.signedUrl).toBeFalsy();
+  });
+
   it('refuses what the app would never send', async () => {
     const id = await share(ana), from = (p: Person, t: string) => p.db.from(t);
     expect((await from(ben, 'works').update({ title: 'Mine now' }).eq('id', id).select()).data).toEqual([]);

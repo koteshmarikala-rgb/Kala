@@ -206,25 +206,36 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     },
     videos: () => get('videos'),
     work: (id) => get('work_page', { work: id }),
-    async createWork({ file, thumb, width, height, seconds, withIds = [], ...fields }) {
-      const f = check(newWork, fields), media_kind = file ? checkFile(file, seconds) : 'text', me = await uid(), id = crypto.randomUUID();
-      const sent: string[] = [];
+    async sendFile({ file, thumb, seconds }) {
+      const kind = checkFile(file, seconds), me = await uid(), id = crypto.randomUUID();
+      // Both at once: on a phone connection, two trips one after the other take twice as long.
+      const [full, small] = await Promise.allSettled([upload('works', `${me}/${id}.${EXTENSION[file.type] ?? 'bin'}`, file), thumb ? upload('works', `${me}/${id}-thumb.jpg`, thumb) : null]);
+      if (full.status === 'fulfilled' && small.status === 'fulfilled') return { id, kind, mediaPath: full.value, thumbPath: small.value };
+      const half = [full, small].flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
+      if (half.length) await db.storage.from('works').remove(half).catch(() => {});
+      throw [full, small].find((r) => r.status === 'rejected')!.reason;
+    },
+    async dropFile({ id, mediaPath, thumbPath }) {
+      if (done(await db.from('works').select('id').eq('id', id).eq('owner_id', await uid()))!.length) return; // It's in use. When that can't be checked, nothing is deleted.
+      done(await db.storage.from('works').remove([mediaPath, ...(thumbPath ? [thumbPath] : [])]));
+    },
+    async createWork({ file, thumb, width, height, seconds, sent: ahead, withIds = [], ...fields }) {
+      const f = check(newWork, fields);
+      if (!file && !ahead && !f.body) throw new KalaError('invalid', 'Write something first.');
+      const sent = ahead ?? (file && await this.sendFile({ file, thumb, seconds })), id = sent?.id ?? crypto.randomUUID();
       try {
-        if (!file && !f.body) throw new KalaError('invalid', 'Write something first.');
-        const media_path = file && await upload('works', `${me}/${id}.${EXTENSION[file.type] ?? 'bin'}`, file);
-        if (media_path) sent.push(media_path);
-        const thumb_path = thumb && await upload('works', `${me}/${id}-thumb.jpg`, thumb);
-        if (thumb_path) sent.push(thumb_path);
-        done(await db.from('works').insert({
-          id, title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, media_kind, width, height,
-          no_ai_training: f.noAiTraining, ...(f.ai ? { ai: f.ai } : {}), ownership_confirmed: f.ownershipConfirmed, media_path, thumb_path,
-          body: file ? '' : f.body, theatre_id: f.theatreId, members_only: f.membersOnly ?? false, challenge_id: f.challengeId, interprets_id: f.interpretsId, wants_feedback: f.wantsFeedback ?? false, ...(f.placeId ? { place_id: f.placeId } : {}),
-        }));
+        const { error } = await db.from('works').insert({
+          id, title: f.title, description: f.description, discipline: f.discipline, tags: f.tags, media_kind: sent?.kind ?? 'text', width, height,
+          no_ai_training: f.noAiTraining, ...(f.ai ? { ai: f.ai } : {}), ownership_confirmed: f.ownershipConfirmed, media_path: sent?.mediaPath ?? null, thumb_path: sent?.thumbPath ?? null,
+          body: sent ? '' : f.body, theatre_id: f.theatreId, members_only: f.membersOnly ?? false, challenge_id: f.challengeId, interprets_id: f.interpretsId, wants_feedback: f.wantsFeedback ?? false, ...(f.placeId ? { place_id: f.placeId } : {}),
+        });
+        // Trying again after an answer got lost on the way: the work is up already.
+        if (error && !(ahead && error.code === '23505' && error.message.includes('works_pkey'))) throw readable(error);
         if (f.meaning) try { await call('set_meaning', { work: id, words: f.meaning }); } catch (e) { await db.from('works').delete().eq('id', id); throw e; }
         // The work is up either way. Someone who can't be asked can be asked again from its page.
         await Promise.allSettled(withIds.map((person) => call('ask_maker', { work: id, person })));
       } catch (e) {
-        if (sent.length) await db.storage.from('works').remove(sent); // Leave no half-saved work behind.
+        if (sent && !ahead) await this.dropFile(sent).catch(() => {}); // Leave no half-saved work behind. Files sent ahead stay for another try.
         throw e;
       }
       return id;

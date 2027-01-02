@@ -61,7 +61,7 @@ export function useVisits(member?: string) {
 
 export const messageOf = (e: unknown) => (e instanceof KalaError ? e.message : 'Something went wrong. Please try again.');
 
-type Act = <T>(work: () => Promise<T>, done?: string) => Promise<T | undefined>;
+type Act = <T>(work: () => Promise<T>, done?: string, leaving?: boolean) => Promise<T | undefined>;
 const ActContext = createContext<{ act: Act; say: (m: string) => void }>(null!);
 
 export function ActProvider({ children }: { children: ReactNode }) {
@@ -73,10 +73,11 @@ export function ActProvider({ children }: { children: ReactNode }) {
     setToast({ text, key });
     setTimeout(() => setToast((t) => (t?.key === key ? null : t)), 4500);
   }, []);
-  const act = useCallback<Act>(async (work, done) => {
+  const act = useCallback<Act>(async (work, done, leaving) => {
     try {
       const r = await work();
-      await client.invalidateQueries();
+      const fresh = client.invalidateQueries();
+      if (!leaving) await fresh;
       if (done) say(done);
       return r;
     } catch (e) {
@@ -95,7 +96,7 @@ export function ActProvider({ children }: { children: ReactNode }) {
     </ActContext>
   );
 }
-/** Runs a change, refreshes what's on screen, and shows the outcome. Resolves to undefined on failure. */
+/** Runs a change, refreshes what's on screen, and shows the outcome. Resolves to undefined on failure. Say `leaving` when another page opens next, so that nobody waits for this one to refresh. */
 export const useAct = () => use(ActContext);
 
 export const useSession = () => useQuery({ queryKey: ['session'], queryFn: () => api.session() });

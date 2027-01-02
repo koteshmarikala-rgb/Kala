@@ -1,5 +1,5 @@
 import type {
-  GuideProgress,
+  FileKind, GuideProgress,
   Arrival, ArtistCard, ChoiceKind, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ComplaintStatus, ConnectionView, Conversation, ConversationCard, Desk, Feeling, Happenings, HomeSections, LaunchNumbers, LoggedDecision, MemberState, NotificationKind,
   NotificationView, Profile, ProfileDetail, ReportTarget, PlaceCard, PlaceDetail, ReportView, ShowcaseCard, ShowcaseDetail, Standing, Suggestion, TheatreCard, TheatreDetail, TheatreRole, Update, UseNumbers, VideoCard, Win, WorkCard, WorkDetail,
 } from '@kala/types';
@@ -17,7 +17,11 @@ export interface NewWork extends NewWorkFields {
   width: number;
   height: number;
   seconds?: number;
+  /** What sendFile gave back. The files are there already, so only the words are sent now. */
+  sent?: SentFile | null;
 }
+
+export interface SentFile { id: string; kind: FileKind; mediaPath: string; thumbPath: string | null }
 
 export interface Search {
   q?: string; discipline?: string; city?: string;
@@ -90,6 +94,10 @@ export interface KalaApi {
   videos(): Promise<VideoCard[]>;
 
   work(id: string): Promise<WorkDetail>;
+  /** Sends a work's files ahead, while its words are being written. Only their owner can open them until the work is shared. */
+  sendFile(input: Pick<NewWork, 'thumb' | 'seconds'> & { file: Blob }): Promise<SentFile>;
+  /** Deletes files that were sent ahead and not used. Files of a shared work stay. */
+  dropFile(sent: SentFile): Promise<void>;
   createWork(input: NewWork): Promise<string>;
   updateWork(id: string, fields: WorkFields): Promise<void>;
   deleteWork(id: string): Promise<void>;
