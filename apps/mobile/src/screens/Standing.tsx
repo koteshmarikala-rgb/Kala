@@ -19,7 +19,7 @@ function Card({ d }: { d: Decision }) {
   const send = async () => { setBusy(true); if (await act(async () => { await api.appeal(d.id, words); return true; }, 'Sent. A moderator will look again.')) setOpen(false); setBusy(false); };
   return (
     <View style={{ borderRadius: 20, backgroundColor: C.surface, padding: 18, gap: 10 }}>
-      <View><Heading size={21} style={{ lineHeight: 27 }}>{titled(d)}</Heading><T color={C.muted}>{REPORT_REASONS[d.reason]}, {ago(d.createdAt)}</T></View>
+      <View><Heading size={18} style={{ lineHeight: 24 }}>{titled(d)}</Heading><T color={C.muted}>{REPORT_REASONS[d.reason]}, {ago(d.createdAt)}</T></View>
       {d.appeal ? <View style={{ borderLeftWidth: 3, borderColor: C.main, paddingLeft: 14, gap: 10 }}>
         <T><T w={600}>You wrote: </T>{d.appeal.statement}</T>
         {d.appeal.decidedAt ? <T><T w={600}>{d.appeal.restored ? 'KALA changed its decision: ' : 'KALA kept its decision: '}</T>{d.appeal.answer}</T> : <T color={C.muted}>A moderator is looking again. The answer will be here.</T>}
@@ -34,7 +34,7 @@ const Why = ({ title, note }: { title: string; note: string }) => <View style={{
 
 /** What KALA hid or removed of the member's, and why. */
 export function Decisions() {
-  return <Page><Title sub="What KALA hid or removed of yours in the past 180 days, and why.">Decisions</Title><Load q={useStanding()}>{(s) => <View style={{ gap: 14 }}>
+  return <Page><Title tip="What KALA hid or removed of yours in the past 180 days, and why.">Decisions</Title><Load q={useStanding()}>{(s) => <View style={{ gap: 14 }}>
     {s.suspension?.scope === 'posting' && <Why title={s.suspension.until ? `You can’t post until ${date(s.suspension.until)}` : 'You can’t post'} note={s.suspension.note} />}
     {s.decisions.length ? s.decisions.map((d) => <Card key={d.id} d={d} />) : <Empty title="Nothing here">KALA hasn’t hidden anything of yours.</Empty>}
   </View>}</Load></Page>;

@@ -28,9 +28,9 @@ function Walk({ s }: { s: ShowcaseDetail }) {
     <View style={{ flex: 1, backgroundColor: C.canvas }}>
       <ScrollView ref={line} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={64} onScroll={(e) => { const x = e.nativeEvent.contentOffset.x / width, near = Math.round(x); if (Math.abs(x - near) < 0.1 && near !== at) setAt(Math.min(last, Math.max(0, near))); }} style={{ flex: 1 }}>
         <ScrollView style={{ width }} contentContainerStyle={[wall, { justifyContent: 'center' }]}>
-          {s.theatre && <T size={17} color={C.main}>A showcase at <Go size={17} onPress={() => nav.push('Theatre', { id: s.theatre!.id })}>{s.theatre.name}</Go></T>}
-          <Heading size={44} style={{ lineHeight: 48 }}>{s.title}</Heading>
-          {!!s.statement && <T size={19} style={{ lineHeight: 28 }}>{s.statement}</T>}
+          {s.theatre && <T size={15} color={C.main}>A showcase at <Go size={15} onPress={() => nav.push('Theatre', { id: s.theatre!.id })}>{s.theatre.name}</Go></T>}
+          <Heading size={34} style={{ lineHeight: 38 }}>{s.title}</Heading>
+          {!!s.statement && <T size={18} style={{ lineHeight: 27 }}>{s.statement}</T>}
           <T color={C.muted}>{showDates(s)}. {plural(s.count, 'work')} by {plural(people.length, 'person', 'people')}.</T>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
             {s.rooms.length > 0 && <Button big label="Walk in" after={ArrowRight} onPress={() => go(1)} style={{ flex: 1 }} />}
@@ -43,15 +43,15 @@ function Walk({ s }: { s: ShowcaseDetail }) {
           <ScrollView key={w.id} style={{ width }} contentContainerStyle={wall}>
             {w.mediaKind === 'text' && <Beam wide={width} />}
             {Math.abs(at - i - 1) < 2 && <View style={{ marginHorizontal: -16 }}><Shown w={w} still={at !== i + 1} url={mediaUrl} wide={width} tall={height * 0.45} onPlay={() => track('video_play', { discipline: w.discipline })} /></View>}
-            <View><Heading center size={30} style={{ lineHeight: 36 }}>{w.title}</Heading><T center size={16} color={C.muted}>by <Names w={w} me={me?.id} size={16} />{w.interprets && s.rooms.some((r) => r.work.id === w.interprets!.id) && `, answering “${w.interprets.title}”`}</T></View>
-            {!!label && <T size={18} style={{ lineHeight: 27, borderLeftWidth: 3, borderColor: C.main, paddingLeft: 14 }}>{label}</T>}
+            <View><Heading center size={27} style={{ lineHeight: 33 }}>{w.title}</Heading><T center size={15} color={C.muted}>by <Names w={w} me={me?.id} size={15} />{w.interprets && s.rooms.some((r) => r.work.id === w.interprets!.id) && `, answering “${w.interprets.title}”`}</T></View>
+            {!!label && <T size={18} style={{ lineHeight: 28, borderLeftWidth: 3, borderColor: C.main, paddingLeft: 14 }}>{label}</T>}
             <Button wide big look="quiet" icon={Eye} label={w.answered || w.ownerId === me?.id ? 'Look closer' : 'Say what you saw'} onPress={() => nav.push('Work', { id: w.id })} />
             {w.ownerId === me?.id && <Button look="bare" wide icon={X} label="Take my work out" onPress={() => setLeaving(w.id)} />}
             {w.mediaKind !== 'text' && <Beam wide={width} />}
           </ScrollView>))}
         <ScrollView style={{ width }} contentContainerStyle={[wall, { justifyContent: 'center' }]}>
-          <Heading size={34}>Made by</Heading>
-          <View style={{ gap: 4 }}>{people.map((p) => <Pressable key={p.id} accessibilityRole="link" onPress={() => nav.push('Profile', { username: p.username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66 }}><Avatar person={p} size={50} /><T size={19} w={600}>{p.displayName}</T></Pressable>)}</View>
+          <Heading size={27}>Made by</Heading>
+          <View style={{ gap: 4 }}>{people.map((p) => <Pressable key={p.id} accessibilityRole="link" onPress={() => nav.push('Profile', { username: p.username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66 }}><Avatar person={p} size={50} /><T size={18} w={600}>{p.displayName}</T></Pressable>)}</View>
           {s.state !== 'planned' && <Button wide big icon={Share2} label="Share this showcase" onPress={shareIt} />}
           {s.theatre && <Button wide big look="quiet" label={`Visit ${s.theatre.name}`} onPress={() => nav.push('Theatre', { id: s.theatre!.id })} />}
           <Beam wide={width} />

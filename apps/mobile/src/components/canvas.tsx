@@ -66,9 +66,9 @@ const said = (p: Piece) => p.kind === 'add' ? 'Add your piece' : p.kind === 'cha
 
 function Inside({ piece: p, small, tall, plain }: { /** Without the mark for video and sound. */ plain?: boolean; piece: Piece; small?: boolean; tall: number }): ReactNode {
   if (p.kind === 'add') return <View style={[s.fill, s.add]}><Plus size={32} color="#f6b022" /><T center w={700} color="#ffd27a" maxFontSizeMultiplier={1.15}>Your piece goes here</T></View>;
-  if (p.kind === 'challenge') return <View style={[s.fill, { backgroundColor: '#d93b26', padding: 12, justifyContent: 'space-between' }]}><Trophy size={22} color="#fff" /><View><T head size={18} color="#fff" numberOfLines={3} maxFontSizeMultiplier={1.15}>{p.challenge.title}</T><T size={14} color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.15}>{timing(p.challenge)}</T></View></View>;
+  if (p.kind === 'challenge') return <View style={[s.fill, { backgroundColor: '#d93b26', padding: 12, justifyContent: 'space-between' }]}><Trophy size={22} color="#fff" /><View><T head size={18} color="#fff" numberOfLines={3} maxFontSizeMultiplier={1.15}>{p.challenge.title}</T><T size={13} color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.15}>{timing(p.challenge)}</T></View></View>;
   const w = p.work, [back, front] = TILES[hash(w.id) % TILES.length]!;
-  if (w.mediaKind === 'text') return <View style={[s.fill, { backgroundColor: back, padding: small ? 0 : 12 }]}>{!small && <T head size={17} color={front} numberOfLines={Math.max(2, Math.floor((tall - 24) / 24))} maxFontSizeMultiplier={1.1}>{w.body}</T>}</View>;
+  if (w.mediaKind === 'text') return <View style={[s.fill, { backgroundColor: back, padding: small ? 0 : 12 }]}>{!small && <T head size={15} color={front} numberOfLines={Math.max(2, Math.floor((tall - 24) / 24))} maxFontSizeMultiplier={1.1}>{w.body}</T>}</View>;
   if (!w.thumbUrl) return <View style={[s.fill, { backgroundColor: back === '#f6b022' ? '#0b7f7a' : back, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: small ? 0 : 12 }]}>{!small && <><Play size={20} color="#fff" fill="#fff" /><Bars id={w.id} tall={Math.min(40, tall - 18)} /></>}</View>;
   return <Fragment><Picture uri={w.thumbUrl} style={s.fill} />{!small && !plain && (w.mediaKind === 'video' || w.mediaKind === 'audio') && <View style={s.badge}>{w.mediaKind === 'video' ? <Play size={15} color="#fff" fill="#fff" /> : <AudioLines size={17} color="#fff" />}</View>}</Fragment>;
 }
@@ -78,10 +78,10 @@ function Lit({ piece, tall, big, fresh, style, onOpen }: { piece: Piece; tall: n
   const w = piece.kind === 'work' ? piece.work : null;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={said(piece)} onPress={() => onOpen(piece)} style={({ pressed }) => [{ height: tall, borderRadius: big ? 28 : 20, overflow: 'hidden', opacity: pressed ? 0.8 : 1 }, style]}>
-      {w?.mediaKind === 'text' ? <View style={[s.fill, { backgroundColor: PAPER, padding: big ? 24 : 16 }]}><T head size={big ? 26 : 17} color={C.night} numberOfLines={Math.floor((tall - 90) / (big ? 32 : 21))} maxFontSizeMultiplier={1.1}>{w.body}</T></View>
+      {w?.mediaKind === 'text' ? <View style={[s.fill, { backgroundColor: PAPER, padding: big ? 24 : 16 }]}><T head size={big ? 21 : 15} color={C.night} numberOfLines={Math.floor((tall - 90) / (big ? 32 : 21))} maxFontSizeMultiplier={1.1}>{w.body}</T></View>
         : <Inside piece={piece} tall={tall} plain />}
       {w && <>{w.mediaKind !== 'text' && <Scrim from={big ? 0.5 : 0.35} strong={0.9} color="#1a1433" />}<View style={{ position: 'absolute', left: big ? 20 : 14, right: big ? 20 : 12, bottom: big ? 18 : 12 }}>
-        {w.mediaKind !== 'text' && <T head size={big ? 30 : 18} color="#fff" numberOfLines={2} maxFontSizeMultiplier={1.15}>{w.title}</T>}<T size={big ? 16 : 14} color={w.mediaKind === 'text' ? '#4d4763' : C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{credit(w)}</T></View>{(w.mediaKind === 'video' || w.mediaKind === 'audio') && <View style={[s.badge, { bottom: undefined, top: big ? 16 : 10, right: big ? 16 : 10 }]}>{w.mediaKind === 'video' ? <Play size={15} color="#fff" fill="#fff" /> : <AudioLines size={17} color="#fff" />}</View>}</>}
+        {w.mediaKind !== 'text' && <T head size={big ? 27 : 18} color="#fff" numberOfLines={2} maxFontSizeMultiplier={1.15}>{w.title}</T>}<T size={big ? 15 : 13} color={w.mediaKind === 'text' ? '#4d4763' : C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{credit(w)}</T></View>{(w.mediaKind === 'video' || w.mediaKind === 'audio') && <View style={[s.badge, { bottom: undefined, top: big ? 16 : 10, right: big ? 16 : 10 }]}>{w.mediaKind === 'video' ? <Play size={15} color="#fff" fill="#fff" /> : <AudioLines size={17} color="#fff" />}</View>}</>}
       {piece.id === fresh && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 5, borderColor: C.main, borderRadius: big ? 28 : 20 }]} />}
     </Pressable>
   );
@@ -111,7 +111,7 @@ function Stage({ wide, high, under, onAdd }: { under?: ReactNode; wide: number; 
   return (
     <><View style={{ height: Math.max(430, high * 0.58), overflow: 'hidden', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 28, gap: 10 }}>
       <Pool wide={wide} tall={Math.max(430, high * 0.58) - 150} />
-      <Heading center size={32}>The light is on</Heading><T center size={17} color={C.muted}>Nobody has added anything yet. The first piece can be yours, or come back to see who steps in.</T>
+      <Heading center size={27}>The light is on</Heading>
       <Button big icon={Plus} label="Add the first piece" onPress={onAdd} style={{ marginTop: 8, paddingHorizontal: 28 }} />
     </View>{under && <View style={{ marginTop: 20 }}>{under}</View>}</>
   );

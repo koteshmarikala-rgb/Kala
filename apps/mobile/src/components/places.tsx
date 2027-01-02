@@ -73,7 +73,7 @@ export function PlaceForm({ theatreId, place, onDone, onClose }: { theatreId: st
   };
   return (
     <Sheet title={place ? 'Rename this place' : 'Add a place'} onClose={onClose}>
-      <Field label="What do people call it?" hint={place ? undefined : 'Somewhere people make or show things. Not a home, or anywhere private.'}><Input accessibilityLabel="Name of the place" autoFocus maxLength={LONGEST} placeholder="Open-air theatre" value={name} onChangeText={setName} /></Field>
+      <Field label="What do people call it?" hint={place ? undefined : 'Not a home, or anywhere private.'} tip={place ? undefined : 'Somewhere people make or show things, such as the canteen or the open-air theatre.'}><Input accessibilityLabel="Name of the place" autoFocus maxLength={LONGEST} placeholder="Open-air theatre" value={name} onChangeText={setName} /></Field>
       <Button wide big busy={busy} disabled={!name.trim()} label={place ? 'Save' : 'Put it on the map'} onPress={save} />
     </Sheet>
   );
@@ -84,7 +84,7 @@ export function PlaceInput({ theatreId, value, onChange }: { theatreId: string; 
   const { data: all, isError } = usePlaces(theatreId), [adding, setAdding] = useState(false);
   if (!all || isError) return null;
   return (
-    <Field label="Where was it made? (optional)" hint="It shows on the map at that place. KALA never uses your phone’s location.">
+    <Field label="Where was it made? (optional)" tip="It shows on the map at that place. KALA never uses your phone’s location.">
       <Chips>{all.map((p) => <Chip key={p.id} label={p.name} on={value === p.id} onPress={() => onChange(value === p.id ? null : p.id)} />)}<Chip label="Add a place" on={false} onPress={() => setAdding(true)} /></Chips>
       {adding && <PlaceForm theatreId={theatreId} onDone={onChange} onClose={() => setAdding(false)} />}
     </Field>
@@ -99,9 +99,9 @@ export function Pin({ p, at, on, onPress }: { p: PlaceCard; at: Spot; on: boolea
   const size = 68 + Math.min(28, p.count * 6), uri = p.latest.find((w) => w.thumbUrl)?.thumbUrl;
   return (
     <Pressable disabled={!onPress} accessibilityRole="button" accessibilityLabel={`${p.name}, ${plural(p.count, 'work')}`} accessibilityState={{ selected: on }} onPress={onPress} style={{ position: 'absolute', left: at.x - 62, top: at.y - size / 2, width: 124, alignItems: 'center', zIndex: on ? 1 : 0 }}>
-      <View style={[{ width: size, height: size, borderRadius: 22, borderWidth: 3, borderColor: on ? C.main : '#fff', overflow: 'hidden', backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }, on && { boxShadow: '0 0 34px 10px rgba(246,176,34,0.55)' }]}>{uri ? <Picture uri={uri} style={{ width: '100%', height: '100%' }} /> : <T head size={24} color={C.muted}>{[...p.name][0]}</T>}</View>
+      <View style={[{ width: size, height: size, borderRadius: 22, borderWidth: 3, borderColor: on ? C.main : '#fff', overflow: 'hidden', backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }, on && { boxShadow: '0 0 34px 10px rgba(246,176,34,0.55)' }]}>{uri ? <Picture uri={uri} style={{ width: '100%', height: '100%' }} /> : <T head size={21} color={C.muted}>{[...p.name][0]}</T>}</View>
       {p.count > 0 && <View style={{ position: 'absolute', left: 62 + size / 2 - 15, top: -11, minWidth: 27, height: 27, paddingHorizontal: 6, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.main : '#fff' }}><T size={14} w={700} color={C.night} maxFontSizeMultiplier={1}>{p.count}</T></View>}
-      <T size={14} w={600} center numberOfLines={2} maxFontSizeMultiplier={1.1} style={{ marginTop: 4, textShadowColor: C.canvas, textShadowRadius: 6 }}>{p.name}</T>
+      <T size={13} w={600} center numberOfLines={2} maxFontSizeMultiplier={1.1} style={{ marginTop: 4, textShadowColor: C.canvas, textShadowRadius: 6 }}>{p.name}</T>
     </Pressable>
   );
 }

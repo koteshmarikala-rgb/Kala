@@ -38,6 +38,7 @@ export async function prepare(file: File, onProgress?: (part: number) => void): 
     const full = file.type === 'image/gif' ? new Blob([cleanGif(new Uint8Array(await file.arrayBuffer())) as BlobPart], { type: 'image/gif' }) : await toJpeg(bmp, width, height, 2400);
     return { file: full, kind, thumb, width, height, previewUrl: URL.createObjectURL(full) };
   }
+  await (await import('./video')).checkReadable(file).catch((e) => { if (e instanceof KalaError) throw e; }); // What else is wrong shows below.
   const previewUrl = URL.createObjectURL(file), v = document.createElement('video');
   try {
     v.muted = true; v.playsInline = true; v.preload = 'auto';

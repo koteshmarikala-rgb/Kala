@@ -30,12 +30,12 @@ importers:
 
   apps/mobile:
     dependencies:
-      '@expo-google-fonts/anek-telugu':
-        specifier: ^0.4.1
-        version: 0.4.1
-      '@expo-google-fonts/dm-sans':
-        specifier: ^0.4.2
-        version: 0.4.2
+      '@expo-google-fonts/manrope':
+        specifier: ^0.4.3
+        version: 0.4.3
+      '@expo-google-fonts/tiro-telugu':
+        specifier: ^0.4.0
+        version: 0.4.0
       '@expo/metro-runtime':
         specifier: ~58.0.19
         version: 58.0.19(@expo/log-box@58.0.16)(expo@58.1.5)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)
@@ -667,11 +667,11 @@ packages:
     peerDependencies:
       react: '>=16.8.0'
 
-  '@expo-google-fonts/anek-telugu@0.4.1':
-    resolution: {integrity: sha512-do/LGfsK5pXEtwEBZ9svI09CliwrKKb3wvynA9AixsUUX2xXJFcVUl+n5eQsU70jhBd59o1EKnbNqcD4cNFJCA==}
+  '@expo-google-fonts/manrope@0.4.3':
+    resolution: {integrity: sha512-Jvu9AYoSfjum1maq5JT01OLj1xlr90/tmb+6beHRhL1bC/lYzXMrieH6PzACP7YcE03PT9/Ks9l0WphoLEV/wg==}
 
-  '@expo-google-fonts/dm-sans@0.4.2':
-    resolution: {integrity: sha512-e/fLH5aCJzkEenz7axvEn8N7IJAKhUwNjIxS75h9j+Ip1M9S7d22M19gJN3A7QW4egVkBJRyQh1hQFhngQn9yA==}
+  '@expo-google-fonts/tiro-telugu@0.4.0':
+    resolution: {integrity: sha512-jn2rswgIsf0qL7GU0dufyFRK0KY/vR2fuYRlgWNasRne6f1WIPq3ynEXGqAAaVc7FS/UDEXCV0td15kX4CA5Fw==}
 
   '@expo/cli@58.1.27':
     resolution: {integrity: sha512-toeA/NxUA4BoWAHNY8+DshOSxmMNHEMpCUqA3c1TLYwmBqgeN5AKnCSzIRSRshqfAOQ+FrCgCFJ4R+Jq1WrmeA==}
@@ -3933,9 +3933,9 @@ snapshots:
       react: 19.3.1
       tslib: 2.9.1
 
-  '@expo-google-fonts/anek-telugu@0.4.1': {}
+  '@expo-google-fonts/manrope@0.4.3': {}
 
-  '@expo-google-fonts/dm-sans@0.4.2': {}
+  '@expo-google-fonts/tiro-telugu@0.4.0': {}
 
   '@expo/cli@58.1.27(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.0))(typescript@6.0.3))(expo-font@58.0.12(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(expo@58.1.5)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)':
     dependencies:

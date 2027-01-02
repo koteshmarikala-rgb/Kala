@@ -32,10 +32,10 @@ export function Discover({ route }: Props<'Discover'>) {
   const videos = useScreenQuery({ queryKey: ['videos', me?.id], queryFn: () => api.videos(), enabled: tab === 'videos' });
   const collections = usePages('d-collections', me?.id, s, (x) => api.discoverCollections(x), tab === 'collections'), shown = { works, artists, collections, videos: null }[tab];
   const filtered = !!(s.q || discipline || s.city), key = JSON.stringify(s), word = (s.q ?? '').trim().toLowerCase().replace(/^#/, '');
-  const none = <Empty title={filtered ? 'Nothing matches that yet' : 'Nothing here yet'} action={filtered ? <Button look="quiet" label="Clear the search" onPress={() => { setQ(''); setDiscipline(''); setCity(''); }} /> : undefined}>{filtered ? undefined : 'New people and works will appear here as they join.'}</Empty>;
+  const none = <Empty title={filtered ? 'Nothing matches that yet' : 'Nothing here yet'} action={filtered ? <Button look="quiet" label="Clear the search" onPress={() => { setQ(''); setDiscipline(''); setCity(''); }} /> : undefined} />;
   return (
     <Page>
-      <View><Input accessibilityLabel="Search" style={{ paddingLeft: 46, minHeight: 52, fontSize: 17 }} autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" placeholder="Search a name, a title or #tag" value={q} onChangeText={setQ} /><View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 15 }}><Glass size={21} color={C.muted} /></View></View>
+      <View><Input accessibilityLabel="Search" style={{ paddingLeft: 46, minHeight: 52, fontSize: 15 }} autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" placeholder="Search a name, a title or #tag" value={q} onChangeText={setQ} /><View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 15 }}><Glass size={21} color={C.muted} /></View></View>
       <View style={{ height: 14 }} /><UiTabs tabs={TABS} now={tab} onChange={setTab} />
       {tab === 'artists' && (cities?.length ?? 0) > 1 && <View style={{ marginBottom: 14 }}><Select label="City" value={city} options={[['', 'Every city'], ...(cities ?? []).map((c) => [c, c] as const)]} onChange={setCity} /></View>}
       {tab !== 'collections' && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 20 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>{['', ...DISCIPLINES].map((d) => <Chip key={d} label={d || 'All'} on={discipline === d} onPress={() => setDiscipline(d)} />)}</ScrollView>}

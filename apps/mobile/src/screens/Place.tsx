@@ -21,10 +21,10 @@ function Here({ p }: { p: PlaceDetail }) {
   return (
     <View style={{ gap: 18 }}>
       <View>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}><Heading size={34} style={{ flex: 1, lineHeight: 39 }}>{p.name}</Heading>{p.canManage && <IconButton label="Change this place" icon={Ellipsis} onPress={() => setOpen('menu')} />}</View>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}><Heading size={27} style={{ flex: 1, lineHeight: 32 }}>{p.name}</Heading>{p.canManage && <IconButton label="Change this place" icon={Ellipsis} onPress={() => setOpen('menu')} />}</View>
         <T color={C.muted} style={{ marginTop: 4 }}>{p.count > 0 && `${plural(p.count, 'work')} made here, `}{p.theatre && <>{p.count ? 'at ' : 'At '}<Go onPress={() => nav.push('Theatre', { id: p.theatreId })}>{p.theatre.name}</Go></>}</T>
       </View>
-      {p.works.length ? <><Wall works={p.works} />{add}</> : <Empty title="Nothing from here yet" action={add}>The first piece made here puts a picture on the map.</Empty>}
+      {p.works.length ? <><Wall works={p.works} />{add}</> : <Empty title="Nothing from here yet" action={add} tip="The first piece made here puts a picture on the map." />}
       {open === 'menu' && <Menu title={p.name} onClose={close} items={[{ label: 'Move it on the map', icon: Move, onPress: () => setOpen('move') }, { label: 'Rename', icon: Pencil, onPress: () => setOpen('name') }, { label: 'Take it off the map', icon: Trash2, danger: true, onPress: () => setOpen('remove') }]} />}
       {open === 'name' && <PlaceForm theatreId={p.theatreId} place={p} onClose={close} />}
       {open === 'move' && <MovePlace theatreId={p.theatreId} id={p.id} onClose={close} />}

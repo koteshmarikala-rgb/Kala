@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { createVideoPlayer } from 'expo-video';
 import { KalaError, type FileKind } from '@kala/types';
 import { checkBytes, checkFile, cleanGif, cleanMp4, LIMITS, VIDEO_TARGET_BYTES } from '@kala/business-logic';
+import { BUILD } from './backend';
 import { blobOf, fileAt } from './files';
 import { shrink } from './shrink';
 
@@ -12,7 +13,11 @@ export type Source = 'library' | 'camera' | 'audio';
 
 /** The file's own bytes, once they are what its name says. */
 async function bytesOf(file: Blob, kind: FileKind) { const b = new Uint8Array(await file.arrayBuffer()); checkBytes(kind, b.subarray(0, 16)); return b; }
-const unreadable = () => new KalaError('invalid', 'That file couldn’t be opened. It may be damaged.');
+/** A version from GitHub says what really went wrong, so that whoever is trying it can pass it on. */
+const forTeam = (why: unknown) => (BUILD ? ` (For KALA’s team: ${String(why).slice(0, 200)})` : '');
+const unreadable = (why: unknown) => { console.warn('KALA media:', String(why)); return new KalaError('invalid', `That file couldn’t be opened. It may be damaged.${forTeam(why)}`); };
+/** The parts an MP4 begins with, for that message. */
+const boxes = (b: Uint8Array) => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength), all: string[] = []; for (let at = 0; at + 16 <= b.length && all.length < 8;) { const n = v.getUint32(at), size = n === 1 ? Number(v.getBigUint64(at + 8)) : n; all.push(`${String.fromCharCode(...b.subarray(at + 4, at + 8))} ${size}`); if (size < 8) break; at += size; } return all.join(', '); };
 /** Saving a picture again also turns it the right way up and leaves out where it was taken. */
 async function save(from: string | ImageRef, w: number, h: number, max: number, keepClear = false) {
   const k = max / Math.max(w, h), job = ImageManipulator.manipulate(from as string);
@@ -23,13 +28,13 @@ async function save(from: string | ImageRef, w: number, h: number, max: number, 
 async function image(a: ImagePicker.ImagePickerAsset): Promise<Prepared> {
   const clear = a.mimeType === 'image/png' || a.mimeType === 'image/webp' || a.mimeType === 'image/gif'; // These can have see-through parts, which JPEG would fill in.
   try {
-    const thumb = await save(a.uri, a.width, a.height, 900, clear);
     // An animated GIF would stop moving if it were saved again.
-    if (a.mimeType === 'image/gif') { const gif = await fileAt(a.uri, 'image/gif'); checkFile(gif); const file = blobOf(cleanGif(await bytesOf(gif, 'image')), 'image/gif'); return { file, kind: 'image', thumb: thumb.blob, width: a.width, height: a.height, uri: a.uri }; }
+    if (a.mimeType === 'image/gif') { const thumb = await save(a.uri, a.width, a.height, 900, clear), gif = await fileAt(a.uri, 'image/gif'); checkFile(gif); const file = blobOf(cleanGif(await bytesOf(gif, 'image')), 'image/gif'); return { file, kind: 'image', thumb: thumb.blob, width: a.width, height: a.height, uri: a.uri }; }
     const full = await save(a.uri, a.width, a.height, 2400, clear);
     checkFile(full.blob);
+    const thumb = await save(full.uri, full.width, full.height, 900, clear); // From the smaller copy, because opening a phone's own photo is the slow part.
     return { file: full.blob, kind: 'image', thumb: thumb.blob, width: full.width, height: full.height, uri: full.uri };
-  } catch (e) { throw e instanceof KalaError ? e : unreadable(); }
+  } catch (e) { throw e instanceof KalaError ? e : unreadable(e); }
 }
 
 /** A still from early in the video. Without one, the video still uploads. */
@@ -49,19 +54,28 @@ const LONGEST = 1280;
 /** Small enough to play on a phone connection, and without where it was filmed. */
 async function small(uri: string, file: Blob, longest: number, onProgress?: (part: number) => void): Promise<{ file: Blob; uri: string }> {
   // Small already, and in the format every phone plays: only the hidden notes go.
-  if (file.type === 'video/mp4' && file.size <= VIDEO_TARGET_BYTES && longest <= LONGEST) { const b = await bytesOf(file, 'video'); if (cleanMp4(b).h264) return { file: blobOf(b, file.type), uri }; }
-  const made = await shrink(uri, VIDEO_TARGET_BYTES, LONGEST, onProgress), less = await fileAt(made, 'video/mp4');
-  if (less.size > VIDEO_TARGET_BYTES) throw new KalaError('invalid', 'That video is still too large after making it smaller. Try a shorter one.');
-  const b = await bytesOf(less, 'video');
-  cleanMp4(b);
-  return { file: blobOf(b, 'video/mp4'), uri: made };
+  if (file.type === 'video/mp4' && file.size <= VIDEO_TARGET_BYTES && longest <= LONGEST) try { const b = await bytesOf(file, 'video'); if (cleanMp4(b).h264) return { file: blobOf(b, file.type), uri }; } catch (e) { console.warn('KALA media, as it is:', String(e)); }
+  try {
+    const made = await shrink(uri, VIDEO_TARGET_BYTES, LONGEST, onProgress), less = await fileAt(made, 'video/mp4');
+    if (less.size > VIDEO_TARGET_BYTES) throw new Error(`still ${less.size} bytes`);
+    const b = await bytesOf(less, 'video'), was = boxes(b);
+    try { cleanMp4(b); } catch { throw new Error(`made ${less.size} bytes, ${was}`); }
+    return { file: blobOf(b, 'video/mp4'), uri: made };
+  } catch (e) {
+    // Not every phone can do this with every video. Then it goes as it is, when it's small enough to send, still without where it was filmed.
+    console.warn('KALA media, making it smaller:', String(e));
+    if (file.size > LIMITS.videoBytes) throw new KalaError('invalid', `This phone couldn’t make that video smaller, and it’s ${Math.round(file.size / 1048576)} MB. Videos up to ${LIMITS.videoBytes / 1048576} MB can go as they are, so try a shorter one.${forTeam(e)}`);
+    const b = await bytesOf(file, 'video');
+    if (file.type !== 'video/webm') cleanMp4(b);
+    return { file: blobOf(b, file.type), uri };
+  }
 }
 
 async function video(a: ImagePicker.ImagePickerAsset, onProgress?: (part: number) => void): Promise<Prepared> {
   const type = a.mimeType ?? (/\.mov$/i.test(a.fileName ?? a.uri) ? 'video/quicktime' : 'video/mp4');
   const original = await fileAt(a.uri, type), seconds = (a.duration ?? 0) / 1000;
   checkFile({ type, size: 0 }, seconds); // A minute from a new phone is often over 100 MB. What counts is the size once it's smaller.
-  const less = await small(a.uri, original, Math.max(a.width, a.height), onProgress).catch((e) => { throw e instanceof KalaError ? e : unreadable(); });
+  const less = await small(a.uri, original, Math.max(a.width, a.height), onProgress).catch((e) => { throw e instanceof KalaError ? e : unreadable(e); });
   const poster = await still(a.uri, seconds);
   // The still knows which way up the video is.
   return { file: less.file, kind: 'video', thumb: poster?.blob ?? null, width: poster?.width || a.width || 1280, height: poster?.height || a.height || 720, seconds, uri: less.uri };
@@ -92,5 +106,5 @@ export async function chooseAvatar(): Promise<Blob | null> {
   try {
     const square = await ImageManipulator.manipulate(a.uri).crop({ originX: (a.width - side) / 2, originY: (a.height - side) / 2, width: side, height: side }).renderAsync();
     return (await save(square, side, side, 400)).blob;
-  } catch { throw unreadable(); }
+  } catch (e) { throw unreadable(e); }
 }

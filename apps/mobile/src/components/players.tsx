@@ -57,7 +57,7 @@ export function Sound({ uri, title }: { uri: string; title: string }) {
       <Pressable accessibilityLabel="Move to another moment" onLayout={(e) => setWide(e.nativeEvent.layout.width)} onPress={(e) => { if (now.duration) player.seekTo((e.nativeEvent.locationX / wide) * now.duration); }} style={{ flex: 1, height: 44, justifyContent: 'center' }}>
         <View pointerEvents="none" style={{ height: 5, borderRadius: 3, backgroundColor: C.line }}><View style={{ height: 5, borderRadius: 3, width: `${part * 100}%`, backgroundColor: C.main }} /></View>
       </Pressable>
-      <T size={14} color={C.muted}>{clock(now.currentTime)}{now.duration ? ` / ${clock(now.duration)}` : ''}</T>
+      <T size={13} color={C.muted}>{clock(now.currentTime)}{now.duration ? ` / ${clock(now.duration)}` : ''}</T>
     </View>
   );
 }

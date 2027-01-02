@@ -20,22 +20,22 @@ export function Cover({ work, mini }: { work: WorkCard; mini?: boolean }) {
   const fill = { width: '100%', height: '100%' } as const, words = work.mediaKind === 'text';
   if (work.thumbUrl) return <Picture uri={work.thumbUrl} label={work.title} style={fill} />;
   if (mini) return <View accessible accessibilityLabel={work.title} style={[fill, s.centre, { backgroundColor: words ? C.main : C.teal }]}>{words ? <TextQuote size={28} color={C.night} /> : <AudioLines size={28} color="#fff" />}</View>;
-  if (words) return <View style={[fill, { backgroundColor: '#fff6e2', padding: 14, overflow: 'hidden' }]}><T head size={17} color={C.night} numberOfLines={5}>{work.body}</T></View>;
-  return <View style={[fill, { backgroundColor: C.teal, padding: 14, gap: 12 }]}><AudioLines size={30} color="#fff" /><T head size={19} color="#fff" numberOfLines={2}>{work.title}</T></View>;
+  if (words) return <View style={[fill, { backgroundColor: '#fff6e2', padding: 14, overflow: 'hidden' }]}><T head size={15} color={C.night} numberOfLines={5}>{work.body}</T></View>;
+  return <View style={[fill, { backgroundColor: C.teal, padding: 14, gap: 12 }]}><AudioLines size={30} color="#fff" /><T head size={18} color="#fff" numberOfLines={2}>{work.title}</T></View>;
 }
 
 export const Picked = ({ work }: { work: WorkCard }) => <Pill icon={Star}>{`Picked by ${work.theatre?.name ?? 'KALA'}`}</Pill>;
 
 /** A picture on a wall, with only its name. Tapping it opens everything else. `height` is for works in a row. */
-export function WorkTile({ work, height, below }: { work: WorkCard; height?: number; below?: (w: WorkCard) => ReactNode }) {
-  const nav = useNav(), open = () => nav.push('Work', { id: work.id }), dark = work.mediaKind === 'text' && !work.thumbUrl, ai = work.ai && work.ai !== 'none' ? `. ${AI_LABELS[work.ai]}` : '';
+export function WorkTile({ work, height, below, among }: { /** The works beside it, to slide through once it's open. */ among?: WorkCard[]; work: WorkCard; height?: number; below?: (w: WorkCard) => ReactNode }) {
+  const nav = useNav(), open = () => nav.push('Work', { id: work.id, among: among?.map((w) => w.id) }), dark = work.mediaKind === 'text' && !work.thumbUrl, ai = work.ai && work.ai !== 'none' ? `. ${AI_LABELS[work.ai]}` : '';
   return (
     <View style={{ marginBottom: height ? 0 : 12 }}>
       <Pressable accessibilityRole="link" accessibilityLabel={`${work.title} by ${credit(work)}${ai}`} onPress={open} style={({ pressed }) => [s.frame, height ? { height } : { aspectRatio: ratio(work) }, { opacity: pressed ? 0.8 : 1 }]}><Cover work={work} />
         {work.thumbUrl && <Scrim from={0.5} strong={0.92} color="#1a1433" />}
         <View style={{ position: 'absolute', left: 13, right: 13, bottom: 11 }}>
-          {work.thumbUrl && <T head size={height && height > 190 ? 21 : 17} color="#fff" numberOfLines={height && height > 190 ? 2 : 1} maxFontSizeMultiplier={1.15}>{work.title}</T>}
-          <T size={14} color={dark ? '#4d4763' : C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{credit(work)}</T>{!!ai && <T size={13} color={dark ? '#4d4763' : C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{ai.slice(2)}</T>}
+          {work.thumbUrl && <T head size={height && height > 190 ? 18 : 15} color="#fff" numberOfLines={height && height > 190 ? 2 : 1} maxFontSizeMultiplier={1.15}>{work.title}</T>}
+          <T size={13} color={dark ? '#4d4763' : C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{credit(work)}</T>{!!ai && <T size={13} color={dark ? '#4d4763' : C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{ai.slice(2)}</T>}
         </View>
         {(work.mediaKind === 'audio' || work.mediaKind === 'video') && work.thumbUrl && <View style={s.kind}>{work.mediaKind === 'audio' ? <AudioLines size={16} color="#fff" /> : <Play size={15} color="#fff" fill="#fff" />}</View>}
         {work.membersOnly && <View style={[s.kind, { right: undefined, left: 10 }]}><Lock size={14} color="#fff" /></View>}
@@ -76,7 +76,7 @@ export function TheatreRow({ t, more }: { t: TheatreCard; more?: ReactNode }) {
       <Pressable accessibilityRole="link" onPress={() => nav.push('Theatre', { id: t.id })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 }}>
         <Crest t={t} size={68} />
         <View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={2}>{t.name}</T><T color={C.muted} numberOfLines={1}>{t.partOf ? `Club in ${t.partOf.name}` : place(t)}</T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{t.visibility === 'members' && <Lock size={13} color={C.main} />}<T size={15} color={C.main}>{t.role === 'director' ? 'You’re a director' : t.role ? 'You’re a member' : plural(t.memberCount, 'member')}</T></View></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{t.visibility === 'members' && <Lock size={13} color={C.main} />}<T size={13} color={C.main}>{t.role === 'director' ? 'You’re a director' : t.role ? 'You’re a member' : plural(t.memberCount, 'member')}</T></View></View>
       </Pressable>{more}
     </View>
   );
@@ -103,7 +103,7 @@ export function Wall({ works, all, below }: { works: WorkCard[]; /** Shows them 
   for (const w of (all ? list : list.slice(0, most))) { const i = tall[0] <= tall[1] ? 0 : 1; sides[i].push(w); tall[i] += column / ratio(w) + 12; }
   return (
     <>
-      <View style={{ flexDirection: 'row', gap: 10 }}>{sides.map((side, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>{side.map((w) => <WorkTile key={w.id} work={w} below={below} />)}</View>)}</View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>{sides.map((side, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>{side.map((w) => <WorkTile key={w.id} work={w} below={below} among={list} />)}</View>)}</View>
       {!all && list.length > most && <Button look="quiet" label="Show more" onPress={() => setMost(most + STEP)} />}
     </>
   );
@@ -120,7 +120,7 @@ function ArtistTile({ person: p, position, onboarding }: { person: ArtistCard; p
   return (
     <View style={{ gap: 14, borderRadius: 26, backgroundColor: C.surface, padding: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Pressable accessibilityRole="link" onPress={open} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar person={p} size={60} /><View style={{ flex: 1 }}><T head size={21} numberOfLines={1}>{p.displayName}</T><T size={15} color={p.reasons[0] ? C.main : C.muted} numberOfLines={2}>{p.reasons[0] ?? [p.disciplines[0], p.city].filter(Boolean).join(', ')}</T></View></Pressable>
+        <Pressable accessibilityRole="link" onPress={open} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar person={p} size={60} /><View style={{ flex: 1 }}><T head size={18} numberOfLines={1}>{p.displayName}</T><T size={13} color={p.reasons[0] ? C.main : C.muted} numberOfLines={2}>{p.reasons[0] ?? [p.disciplines[0], p.city].filter(Boolean).join(', ')}</T></View></Pressable>
         <FollowButton person={p} source={onboarding ? 'onboarding' : 'discover'} look="primary" />
       </View>
       {covers.length > 0 && <Pressable accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={open} style={{ flexDirection: 'row', gap: 4, height: 140, borderRadius: 16, overflow: 'hidden' }}>{covers.map((w) => <Picture key={w.id} uri={w.thumbUrl!} style={{ flex: 1, height: 140 }} />)}</Pressable>}
@@ -137,10 +137,10 @@ export function CollectionTile({ c, owner = true, position = 0 }: { c: Collectio
         {first ? <Picture uri={first} style={{ flex: 2, height: 236 }} /> : <View style={[s.centre, { flex: 1, backgroundColor: C.soft }]}><Layers size={36} color={C.main} /></View>}
         {rest.length > 0 && <View style={{ flex: 1, gap: 4 }}>{rest.slice(0, 2).map((u, i) => <Picture key={i} uri={u} style={{ flex: 1 }} />)}</View>}
         <Scrim from={0.5} strong={0.94} color="#1a1433" />
-        <View style={{ position: 'absolute', left: 18, right: 18, bottom: 15, flexDirection: 'row', alignItems: 'center', gap: 8 }}><T head size={25} color="#fff" numberOfLines={2} style={{ flexShrink: 1 }}>{c.title}</T>{!c.isPublic && <Lock size={16} color={C.deep} />}</View>
+        <View style={{ position: 'absolute', left: 18, right: 18, bottom: 15, flexDirection: 'row', alignItems: 'center', gap: 8 }}><T head size={21} color="#fff" numberOfLines={2} style={{ flexShrink: 1 }}>{c.title}</T>{!c.isPublic && <Lock size={16} color={C.deep} />}</View>
       </Pressable>
       <T color={C.muted} style={{ marginTop: 8, marginLeft: 4 }}>{plural(c.count, 'work')}{c.theatre ? owner && <>, curated by <T color={C.muted} onPress={() => nav.push('Theatre', { id: c.theatre!.id })}>{c.theatre.name}</T></> : owner && <>, ranked by <T color={C.muted} onPress={() => nav.push('Profile', { username: c.owner.username })}>{c.owner.displayName}</T></>}</T>
-      {!!c.reason && <T size={15} color={C.main} style={{ marginLeft: 4 }}>{c.reason}</T>}
+      {!!c.reason && <T size={13} color={C.main} style={{ marginLeft: 4 }}>{c.reason}</T>}
     </View>
   );
 }
@@ -154,7 +154,7 @@ export function ChallengePanel({ c, inside }: { c: ChallengeCard; inside?: boole
       {c.covers.length > 0 && <Pressable accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={open} style={{ height: 210, flexDirection: 'row', gap: 3 }}>{c.covers.slice(0, 2).map((u, i) => <Picture key={i} uri={u} style={{ flex: 1, height: 210 }} />)}</Pressable>}
       <View style={{ padding: 18, gap: 4 }}>
         <T w={500} color={C.main} numberOfLines={1}>{c.theatre && !inside ? `${c.theatre.name} challenge` : c.featured ? 'Challenge of the week' : 'Challenge'}, {timing(c)}</T>
-        <Heading size={28} onPress={open} style={{ lineHeight: 33 }}>{c.title}</Heading>
+        <Heading size={27} onPress={open} style={{ lineHeight: 32 }}>{c.title}</Heading>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
           {c.canEnter && <Button look="primary" label={c.entered ? 'Add another' : 'Take part'} onPress={() => gate(() => nav.push('Share', { challenge: c.id }))} style={{ flex: 1 }} />}
           <Button look="quiet" label={c.entryCount ? `See ${plural(c.entryCount, 'answer')}` : 'Read more'} onPress={open} style={{ flex: 1  }} />
@@ -176,13 +176,13 @@ export function VoteButton({ c, work, style }: { c: Pick<ChallengeCard, 'id' | '
 }
 export const Chosen = ({ picked, votes, by }: { picked: boolean; votes: number | null; by?: string }) => <View style={{ gap: 5, marginTop: 5 }}>{votes !== null && <Pill icon={Trophy} bg={C.soft} color={C.main}>{`Audience’s choice, ${plural(votes, 'vote')}`}</Pill>}{picked && <Pill icon={Star}>{`Picked by ${by ?? 'KALA'}`}</Pill>}</View>;
 /** Works chosen in challenges that are over. */
-export const WinnerTile = ({ w }: { w: Win }) => <View><WorkTile work={{ ...w.work, picked: false }} height={210} /><Chosen picked={w.picked} votes={w.votes} by={w.work.theatre?.name} /><T size={14} color={C.muted} numberOfLines={1} style={{ marginTop: 4 }}>In {w.challenge.title}</T></View>;
+export const WinnerTile = ({ w }: { w: Win }) => <View><WorkTile work={{ ...w.work, picked: false }} height={210} /><Chosen picked={w.picked} votes={w.votes} by={w.work.theatre?.name} /><T size={13} color={C.muted} numberOfLines={1} style={{ marginTop: 4 }}>In {w.challenge.title}</T></View>;
 
 export function ChallengeRows({ cs, inside }: { cs: ChallengeCard[]; inside?: boolean }) {
   const nav = useNav();
   return <View style={{ gap: 10 }}>{cs.map((c) => (
     <Pressable key={c.id} accessibilityRole="link" onPress={() => nav.push('Challenge', { id: c.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, backgroundColor: C.surface, padding: 14, minHeight: 88 }}>
-      <View style={{ flex: 1 }}><T head size={20}>{c.title}</T><T color={C.muted}>{timing(c)}{c.theatre && !inside ? `, ${c.theatre.name}` : ''}{c.state === 'ended' ? `, ${plural(c.entryCount, 'entry', 'entries')}` : ''}</T></View>
+      <View style={{ flex: 1 }}><T head size={18}>{c.title}</T><T color={C.muted}>{timing(c)}{c.theatre && !inside ? `, ${c.theatre.name}` : ''}{c.state === 'ended' ? `, ${plural(c.entryCount, 'entry', 'entries')}` : ''}</T></View>
       {c.covers[0] && <Picture uri={c.covers[0]} style={{ width: 66, height: 66, borderRadius: 16 }} />}
     </Pressable>))}</View>;
 }
@@ -193,7 +193,7 @@ export function VideoTile({ v }: { v: VideoCard }) {
   return (
     <View>
       <Pressable accessibilityRole="link" accessibilityLabel={`Watch ${v.title}`} onPress={open} style={[s.frame, hang, { aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: C.surface }]}>{v.thumbUrl && <Picture uri={v.thumbUrl} style={{ width: '100%', height: '100%' }} />}<View style={s.kind}><Play size={15} color="#fff" /></View></Pressable>
-      <T size={17} w={600} numberOfLines={1} onPress={open} style={{ marginTop: 9 }}>{v.title}</T>
+      <T size={15} w={600} numberOfLines={1} onPress={open} style={{ marginTop: 9 }}>{v.title}</T>
       <T color={C.muted} numberOfLines={1}><T color={C.muted} onPress={() => nav.push('Profile', { username: v.owner.username })}>{credit(v)}</T>, {v.discipline.toLowerCase()}</T>
     </View>
   );
@@ -211,7 +211,7 @@ export const WorkLink = ({ work, over, under }: { work: WorkCard; over?: string;
   );
 };
 export const Banner = ({ text, action, onPress, style }: { text: string; action: string; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
-  <View style={[{ borderRadius: 16, padding: 22, gap: 14, marginBottom: 40, backgroundColor: C.soft, alignItems: 'flex-start' }, style]}><T size={17}>{text}</T><Button label={action} onPress={onPress} /></View>
+  <View style={[{ borderRadius: 16, padding: 22, gap: 14, marginBottom: 40, backgroundColor: C.soft, alignItems: 'flex-start' }, style]}><T size={15}>{text}</T><Button label={action} onPress={onPress} /></View>
 );
 
 const s = StyleSheet.create({

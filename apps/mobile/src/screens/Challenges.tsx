@@ -10,7 +10,7 @@ import { C } from '../theme';
 import { ChallengePanel, ChallengeRows, Chosen, Rail, VoteButton, Wall, Ways, WinnerTile, WorkLink } from '../components/cards';
 import { ChallengeForm } from '../components/dialogs';
 import { Go, Heading, T } from '../components/text';
-import { Button, Confirm, Empty, IconButton, Load, Menu, Page, Row, Section, Sheet } from '../components/ui';
+import { Button, Confirm, Empty, IconButton, Load, Menu, Page, Row, Section, Sheet, Tip } from '../components/ui';
 
 export function Challenges() {
   const { data: me } = useSession(), { act } = useAct(), nav = useNav(), [creating, setCreating] = useState(false);
@@ -18,18 +18,17 @@ export function Challenges() {
   const { data: winners } = useScreenQuery({ queryKey: ['winners', me?.id], queryFn: () => api.winners() });
   return (
     <Page>
-      <T size={18} style={{ marginBottom: 18 }}>One idea, and everyone’s own answer to it.</T>
       {me?.isAdmin && <Row style={{ marginBottom: 24 }}><Button icon={Plus} label="New challenge" onPress={() => setCreating(true)} /></Row>}
       <Load q={q}>{(cs) => {
         const of = (s: ChallengeCard['state']) => cs.filter((c) => c.state === s), open = of('open');
         // Without a chosen one, KALA's own come first, then whichever ends soonest.
         const week = open.find((c) => c.featured) ?? open.find((c) => !c.theatre) ?? open[0], others = open.filter((c) => c !== week), voting = of('ended').filter((c) => c.voting && c.entryCount > 0), past = of('ended').filter((c) => !voting.includes(c));
         return <>
-          <View style={{ marginBottom: 36 }}>{week ? <ChallengePanel c={week} /> : <Empty title="The next challenge is on its way">Come back soon, or look through the past ones.</Empty>}</View>
+          <View style={{ marginBottom: 36 }}>{week ? <ChallengePanel c={week} /> : <Empty title="The next challenge is on its way" />}</View>
           <Section title="Last chance to vote" show={voting.length}><ChallengeRows cs={voting} /></Section>
           <Section title="More to join" show={others.length}><ChallengeRows cs={others} /></Section>
           <Section title="Winners" show={winners?.length ?? 0}><Rail width={210}>{(winners ?? []).map((w) => <WinnerTile key={w.work.id} w={w} />)}</Rail></Section>
-          <Section title="Planned, only the people running them see these" show={of('planned').length}><ChallengeRows cs={of('planned')} /></Section>
+          <Section title="Planned, hidden from others" show={of('planned').length}><ChallengeRows cs={of('planned')} /></Section>
           <Section title="Past challenges" show={past.length}><ChallengeRows cs={past} /></Section>
         </>;
       }}</Load>
@@ -56,7 +55,7 @@ function Detail({ c }: { c: ChallengeDetail }) {
     <>
       <View style={{ gap: 8, marginBottom: 28 }}>
         <T w={500} color={C.main}>{c.featured ? 'Challenge of the week' : 'Challenge'}{c.theatre && <> at <Go color={C.main} onPress={() => nav.push('Theatre', { id: c.theatre!.id })}>{c.theatre.name}</Go></>}, {timing(c)}</T>
-        <Heading size={34}>{c.title}</Heading>
+        <Heading size={27}>{c.title}</Heading>
         {!!c.brief && <T size={18}>{c.brief}</T>}
         <View style={{ marginTop: 4 }}><Ways c={c} /></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
@@ -66,8 +65,8 @@ function Detail({ c }: { c: ChallengeDetail }) {
         </View>
       </View>
       {c.voting && c.works.length > 0 && <View style={{ borderRadius: 14, backgroundColor: C.soft, padding: 16, gap: 4, marginBottom: 28 }}>
-        <T size={18} w={600}>{c.canEnter ? c.myVote ? 'You’ve voted' : 'Vote for your favourite' : 'Members are voting'}</T>
-        <T>{c.canEnter ? 'You have one vote, and it can move until voting closes' : 'Join the theatre to vote. Voting closes'} {closes(c)}. {c.voterCount ? `${plural(c.voterCount, 'person has', 'people have')} voted. ` : ''}The result stays secret until then.</T></View>}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}><T size={18} w={600} style={{ flexShrink: 1 }}>{c.canEnter ? c.myVote ? 'You’ve voted' : 'Vote for your favourite' : 'Join the theatre to vote'}</T><Tip title="How voting works">Everyone has one vote, and it can move until voting closes. The result stays secret until then.</Tip></View>
+        <T color={C.muted}>Closes {closes(c)}{c.voterCount > 0 && `, ${plural(c.voterCount, 'vote')}`}</T></View>}
       {c.example && running && <View style={{ marginBottom: 32 }}><WorkLink work={c.example} over="For example" under={`by ${credit(c.example)}`} /></View>}
       <Section title={c.state === 'ended' && !c.voting ? 'Winners' : `Picked by ${c.theatre?.name ?? 'KALA'}`} show={chosen.length}><Wall works={chosen} below={below} /></Section>
       <Section title={chosen.length ? 'Everyone else’s answers' : plural(c.entryCount, 'answer so far', 'answers so far')} show={rest.length}><Wall works={rest} below={below} /></Section>
@@ -79,7 +78,7 @@ function Detail({ c }: { c: ChallengeDetail }) {
         ...(me?.isAdmin && (running || c.featured) ? [{ label: c.featured ? 'Stop featuring' : 'Make challenge of the week', icon: Trophy, onPress: () => act(() => api.featureChallenge(c.id, !c.featured), c.featured ? 'No longer the challenge of the week.' : 'It’s the challenge of the week.') }] : []),
         ...(c.canManage ? [{ label: 'Edit challenge', icon: Pencil, onPress: () => setOpen('edit') }, { label: 'Delete challenge', icon: Trash2, danger: true, onPress: () => setOpen('delete') }] : []),
       ]} />}
-      {!c.works.length && <Empty title={running ? 'Be the first to answer' : 'Nothing here yet'}>{running && 'A photo, a sketch, a tune, a few lines. It doesn’t have to be finished.'}</Empty>}
+      {!c.works.length && <Empty title={running ? 'Be the first to answer' : 'Nothing here yet'} tip={running ? 'A photo, a sketch, a tune, a few lines. It doesn’t have to be finished.' : undefined} />}
       {open === 'edit' && <Sheet title="Edit challenge" onClose={close}><ChallengeForm initial={c} theatre={c.theatre} submit="Save changes" onSubmit={async (f) => { if (await act(async () => { await api.updateChallenge(c.id, f); return true; }, 'Saved.')) close(); }} /></Sheet>}
       {open === 'delete' && <Confirm title="Delete this challenge?" action="Delete" onClose={close} onYes={() => { close(); act(async () => { await api.deleteChallenge(c.id); nav.goBack(); }, 'Deleted.'); }}>The works people made for it stay on KALA, but they’re no longer gathered here. This can’t be undone.</Confirm>}
     </>

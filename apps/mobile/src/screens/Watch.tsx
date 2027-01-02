@@ -21,7 +21,7 @@ export function Watch({ navigation, route: { params } }: Props<'Watch'>) {
     <View style={{ flex: 1, backgroundColor: '#0f0f10' }}>
       {focused && <StatusBar style="light" />}
       <Load q={q}>{(vs) => vs.length ? <Reel videos={vs} first={params?.v} /> : (
-        <View style={{ flex: 1, justifyContent: 'center', padding: 32, gap: 16, alignItems: 'center' }}><T center size={24} w={600} color="#fff">The screen is free</T><T center color="rgba(255,255,255,0.75)">Nobody has shared a video yet. Yours can be the first, up to 60 seconds long.</T><Button look="primary" label="Share a video" onPress={() => gate(() => nav.push('Share'))} /></View>)}</Load>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 32, gap: 16, alignItems: 'center' }}><T center size={21} w={600} color="#fff">The screen is free</T><T center color="rgba(255,255,255,0.75)">Nobody has shared a video yet. Yours can be the first, up to 60 seconds long.</T><Button look="primary" label="Share a video" onPress={() => gate(() => nav.push('Share'))} /></View>)}</Load>
       <View style={{ position: 'absolute', left: 4, top: inset.top + 6 }}><IconButton label="Go back" icon={ArrowLeft} color="#fff" onPress={() => (navigation.canGoBack() ? navigation.goBack() : nav.popTo('Start'))} /></View>
     </View>
   );
@@ -52,8 +52,8 @@ function Showing({ v, on }: { v: VideoCard; on: boolean }) {
       {on && <FullVideo uri={v.mediaUrl} title={v.title} />}
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 8, bottom: inset.bottom + (Platform.OS === 'web' ? 24 : 16), flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
         <View style={{ flex: 1, gap: 8, paddingBottom: 8 }}>
-          <Pressable accessibilityRole="link" accessibilityLabel={v.owner.displayName} onPress={() => nav.push('Profile', { username: v.owner.username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar person={v.owner} size={44} /><T size={17} w={600} color="#fff" style={[s.words, { flexShrink: 1 }]}>{credit(v)}</T></Pressable>
-          <T size={19} w={600} color="#fff" style={s.words} onPress={() => nav.push('Work', { id: v.id })}>{v.title}</T>
+          <Pressable accessibilityRole="link" accessibilityLabel={v.owner.displayName} onPress={() => nav.push('Profile', { username: v.owner.username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar person={v.owner} size={44} /><T size={15} w={600} color="#fff" style={[s.words, { flexShrink: 1 }]}>{credit(v)}</T></Pressable>
+          <T size={18} w={600} color="#fff" style={s.words} onPress={() => nav.push('Work', { id: v.id })}>{v.title}</T>
           {!!v.description && <T color="#fff" numberOfLines={2} style={s.words}>{v.description}</T>}
         </View>
         <View>

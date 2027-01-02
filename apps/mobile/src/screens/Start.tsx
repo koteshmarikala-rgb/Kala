@@ -38,7 +38,7 @@ function Places({ asked }: { asked: Props<'Start'>['route']['params'] }) {
       {now === 'canvas' ? <Home chosen={theatre} onChoose={setTheatre} fresh={asked?.fresh} /> : <Around />}
       <View style={{ position: 'absolute', left: 14, right: 14, bottom: Math.max(16, inset.bottom + 6), flexDirection: 'row', gap: 10 }}>
         <View accessibilityRole="tablist" style={{ flex: 1, height: 68, borderRadius: 34, padding: 5, flexDirection: 'row', backgroundColor: '#30285c' }}>{place('canvas', 'Canvas', LayoutDashboard)}{place('around', 'Around', MapPin)}</View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Add your piece" onPress={() => nav.navigate('Share', theatre && theatre !== 'all' ? { theatre } : undefined)} style={{ height: 68, borderRadius: 34, paddingLeft: 17, paddingRight: 23, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: C.main }}><Plus size={24} color={C.night} /><T size={17} w={700} color={C.night} maxFontSizeMultiplier={1.15}>Add</T></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add your piece" onPress={() => nav.navigate('Share', theatre && theatre !== 'all' ? { theatre } : undefined)} style={{ height: 68, borderRadius: 34, paddingLeft: 17, paddingRight: 23, flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: C.main }}><Plus size={24} color={C.night} /><T size={15} w={700} color={C.night} maxFontSizeMultiplier={1.15}>Add</T></Pressable>
       </View>
     </View>
   );

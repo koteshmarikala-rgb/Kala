@@ -10,7 +10,8 @@ export type Screens = {
   /** One room of a theatre. */
   Room: { id: string; room: 'works' | 'showcases' | 'collections' | 'clubs' | 'notices' | 'challenges' | 'people' };
   SignIn: undefined;
-  Work: { id: string; collect?: boolean; comment?: boolean };
+  /** `among` is the list it was opened from, for sliding to the one before and after. */
+  Work: { id: string; collect?: boolean; comment?: boolean; among?: string[] };
   Collection: { id: string };
   Showcase: { id: string };
   Challenges: undefined;
