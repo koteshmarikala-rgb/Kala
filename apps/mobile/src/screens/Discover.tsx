@@ -10,7 +10,7 @@ import type { Props } from '../lib/nav';
 import { C } from '../theme';
 import { CollectionList, People, VideoTile, Apart } from '../components/cards';
 import { Heading } from '../components/text';
-import { Button, Chip, Empty, Input, Load, Page, Select, Tabs as UiTabs } from '../components/ui';
+import { Button, Chip, Empty, Input, Load, Page, Select, Tabs as UiTabs, Title } from '../components/ui';
 
 const TABS = [['works', 'Works'], ['videos', 'Videos'], ['artists', 'People'], ['collections', 'Collections']] as const;
 
@@ -36,6 +36,7 @@ export function Discover({ route }: Props<'Discover'>) {
   const none = <Empty title={filtered ? 'Nothing matches that yet' : 'Nothing here yet'} action={filtered ? <Button look="quiet" label="Clear the search" onPress={() => { setQ(''); setDiscipline(''); setCity(''); }} /> : undefined} />;
   return (
     <Page>
+      <Title>Search</Title>
       <View><Input accessibilityLabel="Search" style={{ paddingLeft: 46, minHeight: 52, fontSize: 15 }} autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" placeholder="Search a name, a title or #tag" value={q} onChangeText={setQ} /><View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 15 }}><Glass size={21} color={C.muted} /></View></View>
       <View style={{ height: 14 }} /><UiTabs tabs={TABS} now={tab} onChange={setTab} />
       {tab === 'artists' && (cities?.length ?? 0) > 1 && <View style={{ marginBottom: 14 }}><Select label="City" value={city} options={[['', 'Every city'], ...(cities ?? []).map((c) => [c, c] as const)]} onChange={setCity} /></View>}

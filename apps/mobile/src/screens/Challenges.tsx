@@ -10,7 +10,7 @@ import { C } from '../theme';
 import { ChallengePanel, ChallengeRows, Chosen, Rail, VoteButton, Wall, Ways, WinnerTile, WorkLink } from '../components/cards';
 import { ChallengeForm } from '../components/dialogs';
 import { Go, Heading, T } from '../components/text';
-import { Button, Confirm, Empty, IconButton, Load, Menu, Page, Row, Section, Sheet, Tip } from '../components/ui';
+import { Button, Confirm, Empty, IconButton, Load, Menu, Page, Row, Section, Sheet, Tip, Title } from '../components/ui';
 
 export function Challenges() {
   const { data: me } = useSession(), { act } = useAct(), nav = useNav(), [creating, setCreating] = useState(false);
@@ -18,6 +18,7 @@ export function Challenges() {
   const { data: winners } = useScreenQuery({ queryKey: ['winners', me?.id], queryFn: () => api.winners() });
   return (
     <Page>
+      <Title tip="One idea, and everyone’s own answer to it. Take part with a photo, a sketch, a tune or a few lines.">Challenges</Title>
       {me?.isAdmin && <Row style={{ marginBottom: 24 }}><Button icon={Plus} label="New challenge" onPress={() => setCreating(true)} /></Row>}
       <Load q={q}>{(cs) => {
         const of = (s: ChallengeCard['state']) => cs.filter((c) => c.state === s), open = of('open');

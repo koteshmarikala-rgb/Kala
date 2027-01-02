@@ -5,7 +5,7 @@ import { BADGES, STAGE_ROLES, type Badge, type ProfileDetail } from '@kala/types
 import { track } from '@kala/analytics';
 import { api, useAct, useGate, useScreenQuery, useSession } from '../lib/app';
 import { useNav, type Props } from '../lib/nav';
-import { C, tintOf } from '../theme';
+import { C, HUES, tintOf } from '../theme';
 import { MyCollections } from './Collections';
 import { CollectionList, Crest, FollowButton, Rail, Wall, WorkTile } from '../components/cards';
 import { ConnectSheet, ReportSheet } from '../components/dialogs';
@@ -24,7 +24,7 @@ export function Me({ route }: Props<'Me'>) {
 }
 
 const ICONS: Record<Badge, Icon> = { founding: Star, front_row: Armchair, curator: Layers, interpreter: Brush, debut: Mic };
-const Count = ({ n, of }: { n: number; of: string }) => <View style={{ flex: 1, alignItems: 'center' }}><T head size={21}>{n.toLocaleString('en-IN')}</T><T size={13} color={C.muted}>{of}</T></View>;
+const Count = ({ n, of }: { n: number; of: string }) => <View style={{ flex: 1, alignItems: 'center' }}><T head size={21} color={C.night}>{n.toLocaleString('en-IN')}</T><T size={13} w={500} color={HUES.gold.soft}>{of}</T></View>;
 type View3 = 'works' | 'collections' | 'about';
 function Detail({ p, asked }: { p: ProfileDetail; asked?: 'works' | 'collections' }) {
   const { act } = useAct(), gate = useGate(), nav = useNav(), { data: me } = useSession(), looks = !p.stageRoles.includes('performer'); // Here to look and collect, so collections come first.
@@ -44,7 +44,7 @@ function Detail({ p, asked }: { p: ProfileDetail; asked?: 'works' | 'collections
         {!!p.bio && <T center size={15} style={{ marginTop: 4 }}>{p.bio}</T>}
         {p.mutuals.length > 0 && <T center color={C.main}>You both know {names}{extra > 0 && ` and ${extra} more`}</T>}
         {!p.isMe && !!p.reasons[0] && <T center color={C.main}>{p.reasons[0]}</T>}
-        {p.isMe && <View style={{ flexDirection: 'row', alignSelf: 'stretch', marginVertical: 10, borderRadius: 22, backgroundColor: C.surface, paddingVertical: 14 }}><Count n={p.connectionCount} of={p.connectionCount === 1 ? 'connection' : 'connections'} /><Count n={p.followerCount} of={p.followerCount === 1 ? 'follower' : 'followers'} /><Count n={p.followingCount} of="following" /><View style={{ position: 'absolute', right: 2, top: 0 }}><Tip title="Your numbers">Only you see these three numbers. Other people don’t.</Tip></View></View>}
+        {p.isMe && <View style={{ flexDirection: 'row', alignSelf: 'stretch', marginVertical: 10, borderRadius: 22, backgroundColor: C.main, paddingVertical: 14 }}><Count n={p.connectionCount} of={p.connectionCount === 1 ? 'connection' : 'connections'} /><Count n={p.followerCount} of={p.followerCount === 1 ? 'follower' : 'followers'} /><Count n={p.followingCount} of="following" /><View style={{ position: 'absolute', right: 2, top: 0 }}><Tip title="Your numbers" color={HUES.gold.soft}>Only you see these three numbers. Other people don’t.</Tip></View></View>}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch', marginTop: p.isMe ? 0 : 12 }}>{p.isMe ? <Button look="quiet" icon={Settings2} label="Profile and settings" onPress={() => nav.navigate('Settings')} style={{ flex: 1 }} /> : <>
           <FollowButton person={p} source="profile" look="primary" wide />
           {p.connection === 'none' && <Button look="quiet" label="Connect" onPress={() => gate(() => setOpen('connect'))} style={{ flex: 1 }} />}

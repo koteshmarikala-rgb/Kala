@@ -2,20 +2,23 @@ import { useState, type ComponentType, type ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { Image, type ImageContentFit, type ImageStyle } from 'expo-image';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useRoute } from '@react-navigation/native';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { Check as Tick, ChevronDown, ChevronRight, Info, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Profile } from '@kala/types';
 import { messageOf, Toast } from '../lib/app';
 import { sampleFace } from '../lib/backend';
-import { C, F } from '../theme';
+import { hueOf } from '../lib/hue';
+import { C, F, HUES, type Hue } from '../theme';
+import { Block, Shape, type Cut } from './blocks';
 import { Heading, T } from './text';
 
 export type Icon = ComponentType<{ size?: number; color?: string; fill?: string }>;
 const LOOK = {
   primary: { bg: C.main, fg: C.night, edge: C.main }, quiet: { bg: C.surface, fg: C.ink, edge: C.edge }, soft: { bg: C.soft, fg: C.deep, edge: C.soft },
   danger: { bg: C.danger, fg: C.night, edge: C.danger }, bare: { bg: 'transparent', fg: C.ink, edge: 'transparent' }, coral: { bg: C.terracotta, fg: '#fff', edge: C.terracotta },
-  white: { bg: '#fff', fg: C.night, edge: '#fff' },
+  white: { bg: '#fff', fg: C.night, edge: '#fff' }, night: { bg: C.night, fg: '#fff', edge: C.night },
 };
 export type Look = keyof typeof LOOK;
 
@@ -33,7 +36,7 @@ export function Button({ label, look = 'primary', icon: I, after: A, busy, wide,
 export const IconButton = ({ label, icon: I, color = C.ink, fill, badge, disabled, ...p }: Omit<PressableProps, 'children' | 'style'> & { label: string; icon: Icon; color?: string; fill?: string; badge?: number }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} {...p} style={({ pressed }) => [s.iconButton, { opacity: disabled ? 0.3 : pressed ? 0.5 : 1 }]}>
     <I size={21} color={color} fill={fill ?? 'none'} />
-    {!!badge && <View style={s.badge}><T size={12} w={600} color="#fff" maxFontSizeMultiplier={1}>{badge > 9 ? '9+' : badge}</T></View>}
+    {!!badge && <View style={s.badge}><T size={12} w={700} color={C.night} maxFontSizeMultiplier={1}>{badge > 9 ? '9+' : badge}</T></View>}
   </Pressable>
 );
 
@@ -96,7 +99,7 @@ export function Menu({ title, items, onClose }: { title: string; items: { label:
 }
 /** Two to four views of one page, side by side. */
 export function Tabs<K extends string>({ tabs, now, onChange }: { tabs: readonly (readonly [K, string])[]; now: K; onChange: (k: K) => void }) {
-  return <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderRadius: 27, padding: 4, backgroundColor: '#30285c', marginBottom: 20 }}>{tabs.map(([k, label]) => (
+  return <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderRadius: 27, padding: 4, backgroundColor: '#1d1348', marginBottom: 20 }}>{tabs.map(([k, label]) => (
     <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: now === k }} onPress={() => onChange(k)} style={{ flexGrow: 1, minHeight: 46, paddingHorizontal: 8, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: now === k ? '#fff' : 'transparent' }}><T size={13} w={600} color={now === k ? C.night : '#d8d1ea'} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</T></Pressable>))}</View>;
 }
 export const Confirm = ({ title, children, action, onYes, onClose }: { title: string; children: ReactNode; action: string; onYes: () => void; onClose: () => void }) => (
@@ -132,7 +135,7 @@ export function Select<V extends string>({ label, value, options, onChange, plac
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${chosen ?? placeholder}`} onPress={() => setOpen(true)} style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
-        <T numberOfLines={1} style={{ flex: 1 }} color={chosen ? C.ink : '#9f97c2'}>{chosen ?? placeholder}</T><ChevronDown size={18} color={C.muted} />
+        <T numberOfLines={1} style={{ flex: 1 }} color={chosen ? C.ink : '#c3b8ea'}>{chosen ?? placeholder}</T><ChevronDown size={18} color={C.muted} />
       </Pressable>
       {open && <Sheet title={label} onClose={() => setOpen(false)}><View>{options.map(([v, l]) => <Radio key={v} label={l} on={v === value} onPress={() => { onChange(v); setOpen(false); }} />)}</View></Sheet>}
     </>
@@ -140,7 +143,7 @@ export function Select<V extends string>({ label, value, options, onChange, plac
 }
 
 export const Empty = ({ title, tip, children, action }: { title: string; tip?: string; children?: ReactNode; action?: ReactNode }) => (
-  <View style={s.empty}><View style={[s.tipped, { justifyContent: 'center' }]}><Heading size={21} center style={{ flexShrink: 1 }}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View>{!!children && <T center color={C.deep}>{children}</T>}{action && <View style={{ marginTop: 8, alignItems: 'center' }}>{action}</View>}</View>
+  <View style={s.empty}><Shape still cut="quarter" size={96} color={HUES.plum.b} style={{ left: -20, top: -26 }} /><Shape still cut="ring" size={74} color={HUES.plum.a} middle={HUES.plum.back} style={{ right: -20, bottom: -24 }} /><View style={[s.tipped, { justifyContent: 'center' }]}><Heading size={21} center style={{ flexShrink: 1 }}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View>{!!children && <T center color={C.deep}>{children}</T>}{action && <View style={{ marginTop: 8, alignItems: 'center' }}>{action}</View>}</View>
 );
 /** Loading, error and ready states for anything fetched. */
 export function Load<X>({ q, children }: { q: UseQueryResult<X>; children: (data: X) => ReactNode }) {
@@ -162,7 +165,13 @@ export function Page({ children, top, foot, bare, back = C.canvas }: { children:
     </KeyboardAvoidingView>
   );
 }
-export const Title = ({ children, sub, tip }: { children: string; sub?: string; tip?: string }) => <View style={{ marginBottom: 20 }}><View style={s.tipped}><Heading size={27} style={{ flexShrink: 1 }}>{children}</Heading>{!!tip && <Tip title={children}>{tip}</Tip>}</View>{!!sub && <T size={15} color={C.muted} style={{ marginTop: 8 }}>{sub}</T>}</View>;
+/** A page's name. Pages with a colour of their own have it on a block that carries on from the bar above. */
+export function Title({ children, sub, tip }: { children: string; sub?: string; tip?: string }) {
+  const hue = hueOf(useRoute()), h = hue && HUES[hue];
+  const words = <><View style={s.tipped}><Heading size={27} color={h?.ink} style={{ flexShrink: 1 }}>{children}</Heading>{!!tip && <Tip title={children} color={h?.soft}>{tip}</Tip>}</View>{!!sub && <T size={15} color={h ? h.soft : C.muted} style={{ marginTop: 8 }}>{sub}</T>}</>;
+  if (!hue || !h) return <View style={{ marginBottom: 20 }}>{words}</View>;
+  return <Block hue={hue} cuts={<><Shape cut="quarter" size={120} color={h.a} style={{ right: -22, bottom: -34 }} /><Shape cut="ring" size={58} color={h.b} middle={h.back} style={{ right: 92, top: -26 }} /></>} style={{ marginHorizontal: -16, marginTop: -20, marginBottom: 20, paddingLeft: 16, paddingRight: 110, paddingTop: 6, paddingBottom: 24, minHeight: 92, justifyContent: 'center' }}>{words}</Block>;
+}
 /** A section with nothing in it isn't shown. */
 export const Section = ({ title, show, more, children }: { title: string; show: number; more?: () => void; children: ReactNode }) => show ? (
   <View style={{ marginBottom: 40 }}>
@@ -178,10 +187,17 @@ export const Way = ({ label, sub, icon: I, back, onPress }: { label: string; sub
   <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 16, backgroundColor: C.surface, padding: 14, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: back }}><I size={27} color="#fff" /></View><View style={{ flex: 1 }}><T size={18} w={600}>{label}</T>{!!sub && <T size={13} color={C.muted}>{sub}</T>}</View><ChevronRight size={22} color={C.muted} /></Pressable>
 );
 
-/** One of a few big choices, two beside each other. */
-export const Tile2 = ({ label, sub, count, icon: I, tint, full, onPress }: { label: string; sub?: string; /** How many are inside. Nothing shows for none. */ count?: number; icon: Icon; tint: string; /** Filled with its colour, for the choices a page is about. */ full?: boolean; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : count ? `${label}, ${count}` : label} onPress={onPress} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: full ? 150 : 112, borderRadius: 22, padding: 16, gap: 10, justifyContent: 'space-between', backgroundColor: full ? tint : C.surface, opacity: pressed ? 0.75 : 1 })}><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><I size={full ? 38 : 27} color={full ? '#fff' : tint} />{!!count && <T head size={18} color={C.deep} maxFontSizeMultiplier={1.2}>{count.toLocaleString('en-IN')}</T>}</View><View><T head size={18} numberOfLines={2} maxFontSizeMultiplier={1.2}>{label}</T>{!!sub && <T size={13} color={full ? '#fff' : C.muted} numberOfLines={1} maxFontSizeMultiplier={1.2}>{sub}</T>}</View></Pressable>
-);
+/** One of a few big choices, two beside each other, each in a colour of its own. */
+export function Tile2({ label, sub, count, icon: I, hue, cut, full, onPress }: { label: string; sub?: string; /** How many are inside. Nothing shows for none. */ count?: number; icon: Icon; hue: Hue; cut: Cut; /** Taller, for the choices a page is about. */ full?: boolean; onPress: () => void }) {
+  const h = HUES[hue], size = full ? 100 : 84;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : count ? `${label}, ${count}` : label} onPress={onPress} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: full ? 150 : 118, borderRadius: 24, overflow: 'hidden', padding: 16, gap: 10, justifyContent: 'space-between', backgroundColor: h.back, opacity: pressed ? 0.75 : 1 })}>
+      <Shape still cut={cut} size={size} color={h.a} middle={h.back} style={{ right: -26, top: -16 }} />
+      <I size={full ? 38 : 28} color={h.ink} />
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><T head size={18} color={h.ink} numberOfLines={2} maxFontSizeMultiplier={1.2}>{label}</T>{!!sub && <T size={13} color={h.soft} numberOfLines={1} maxFontSizeMultiplier={1.2}>{sub}</T>}</View>{!!count && <T size={18} w={700} color={h.ink} maxFontSizeMultiplier={1.2}>{count.toLocaleString('en-IN')}</T>}</View>
+    </Pressable>
+  );
+}
 /** A few `Tile2`s. */
 export const Tiles = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{children}</View>;
 
@@ -190,16 +206,16 @@ const s = StyleSheet.create({
   tipped: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   button: { minHeight: 46, paddingHorizontal: 20, borderRadius: 28, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: 1, right: 0, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 4, backgroundColor: C.terracotta, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 1, right: 0, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 4, backgroundColor: C.main, alignItems: 'center', justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: '100%', gap: 4, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 2 },
-  sheet: { backgroundColor: '#1a1538', borderTopLeftRadius: 20, borderTopRightRadius: 20, flexShrink: 1 },
+  sheet: { backgroundColor: '#3a2a78', borderTopLeftRadius: 20, borderTopRightRadius: 20, flexShrink: 1 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 20, paddingRight: 8, paddingVertical: 12 },
   input: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15, fontFamily: F[400], color: C.ink, backgroundColor: C.surface, borderWidth: 1, borderColor: C.edge, borderRadius: 14 },
   check: { flexDirection: 'row', gap: 12, minHeight: 44, paddingVertical: 10 },
-  box: { width: 22, height: 22, marginTop: 1, borderRadius: 5, borderWidth: 1.5, borderColor: '#9f97c2', alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
+  box: { width: 22, height: 22, marginTop: 1, borderRadius: 5, borderWidth: 1.5, borderColor: '#c3b8ea', alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
   radioRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46 },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#9f97c2' },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#c3b8ea' },
   chip: { minHeight: 44, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: C.edge, backgroundColor: C.surface, paddingHorizontal: 16 },
-  empty: { borderRadius: 24, backgroundColor: C.surface, paddingHorizontal: 24, paddingVertical: 40, gap: 8 },
+  empty: { borderRadius: 24, overflow: 'hidden', backgroundColor: HUES.plum.back, paddingHorizontal: 24, paddingVertical: 40, gap: 8 },
   notice: { borderRadius: 12, backgroundColor: C.main, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 16 },
 });

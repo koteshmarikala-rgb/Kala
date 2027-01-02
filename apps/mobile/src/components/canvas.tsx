@@ -1,10 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { AudioLines, Play, Plus, Trophy } from 'lucide-react-native';
+import { AudioLines, Heart, Play, Plus, Trophy } from 'lucide-react-native';
 import type { ChallengeCard, WorkCard } from '@kala/types';
 import { credit } from '@kala/business-logic';
 import { timing } from '../lib/app';
-import { C, TILES } from '../theme';
+import { C, HUES, TILES, type Hue } from '../theme';
+import { Block, Drift, Shape } from './blocks';
 import { Heading, T } from './text';
 import { Pool, Scrim } from './light';
 import { Button, Picture } from './ui';
@@ -74,15 +75,15 @@ function Inside({ piece: p, small, tall, plain }: { /** Without the mark for vid
 }
 
 /** One piece with its name on it, for canvases young enough to give each piece room. */
-function Lit({ piece, tall, big, fresh, style, onOpen }: { piece: Piece; tall: number; big?: boolean; fresh?: string; style?: StyleProp<ViewStyle>; onOpen: (p: Piece) => void }) {
+function Lit({ piece, tall, fresh, style, onOpen }: { piece: Piece; tall: number; fresh?: string; style?: StyleProp<ViewStyle>; onOpen: (p: Piece) => void }) {
   const w = piece.kind === 'work' ? piece.work : null;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={said(piece)} onPress={() => onOpen(piece)} style={({ pressed }) => [{ height: tall, borderRadius: big ? 28 : 20, overflow: 'hidden', opacity: pressed ? 0.8 : 1 }, style]}>
-      {w?.mediaKind === 'text' ? <View style={[s.fill, { backgroundColor: PAPER, padding: big ? 24 : 16 }]}><T head size={big ? 21 : 15} color={C.night} numberOfLines={Math.floor((tall - 90) / (big ? 32 : 21))} maxFontSizeMultiplier={1.1}>{w.body}</T></View>
+    <Pressable accessibilityRole="button" accessibilityLabel={said(piece)} onPress={() => onOpen(piece)} style={({ pressed }) => [{ height: tall, borderRadius: 20, overflow: 'hidden', opacity: pressed ? 0.8 : 1 }, style]}>
+      {w?.mediaKind === 'text' ? <View style={[s.fill, { backgroundColor: PAPER, padding: 16 }]}><T head size={15} color={C.night} numberOfLines={Math.floor((tall - 90) / 21)} maxFontSizeMultiplier={1.1}>{w.body}</T></View>
         : <Inside piece={piece} tall={tall} plain />}
-      {w && <>{w.mediaKind !== 'text' && <Scrim from={big ? 0.5 : 0.35} strong={0.9} color="#1a1433" />}<View style={{ position: 'absolute', left: big ? 20 : 14, right: big ? 20 : 12, bottom: big ? 18 : 12 }}>
-        {w.mediaKind !== 'text' && <T head size={big ? 27 : 18} color="#fff" numberOfLines={2} maxFontSizeMultiplier={1.15}>{w.title}</T>}<T size={big ? 15 : 13} color={w.mediaKind === 'text' ? '#4d4763' : C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{credit(w)}</T></View>{(w.mediaKind === 'video' || w.mediaKind === 'audio') && <View style={[s.badge, { bottom: undefined, top: big ? 16 : 10, right: big ? 16 : 10 }]}>{w.mediaKind === 'video' ? <Play size={15} color="#fff" fill="#fff" /> : <AudioLines size={17} color="#fff" />}</View>}</>}
-      {piece.id === fresh && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 5, borderColor: C.main, borderRadius: big ? 28 : 20 }]} />}
+      {w && <>{w.mediaKind !== 'text' && <Scrim from={0.35} strong={0.9} color="#1a1433" />}<View style={{ position: 'absolute', left: 14, right: 12, bottom: 12 }}>
+        {w.mediaKind !== 'text' && <T head size={18} color="#fff" numberOfLines={2} maxFontSizeMultiplier={1.15}>{w.title}</T>}<T size={13} color={w.mediaKind === 'text' ? '#4d4763' : C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{credit(w)}</T></View>{(w.mediaKind === 'video' || w.mediaKind === 'audio') && <View style={[s.badge, { bottom: undefined, top: 10, right: 10 }]}>{w.mediaKind === 'video' ? <Play size={15} color="#fff" fill="#fff" /> : <AudioLines size={17} color="#fff" />}</View>}</>}
+      {piece.id === fresh && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 5, borderColor: C.main, borderRadius: 20 }]} />}
     </Pressable>
   );
 }
@@ -90,26 +91,48 @@ const PAPER = '#fff6e2';
 /** The piece in the light, at the top of every canvas. */
 const star = (works: WorkCard[], fresh?: string) => works.find((w) => w.id === fresh) ?? works.find((w) => w.thumbUrl) ?? works[0];
 const tallFor = (w: WorkCard, room: number, high: number) => Math.round(Math.min(high * 0.47, Math.max(room * 0.95, room / (w.thumbUrl && w.height ? w.width / w.height : 1))));
-/** A full canvas: one piece in the light, and everyone else's around it. */
-export function Full({ pieces, wide, high, fresh, under, onOpen }: { /** Right under the first piece. */ under?: ReactNode; pieces: Piece[]; wide: number; high: number; fresh?: string; onOpen: (p: Piece) => void }) {
-  const first = star(pieces.flatMap((p) => (p.kind === 'work' ? [p.work] : [])), fresh);
-  if (!first) return <>{under}<Quilt pieces={pieces} wide={wide} onOpen={onOpen} /></>;
-  return <View style={{ gap: 10 }}><Lit big piece={{ id: first.id, kind: 'work', work: first }} tall={tallFor(first, wide - 24, high * 0.92)} fresh={fresh} onOpen={onOpen} style={{ marginHorizontal: 12 }} />{under}<Quilt pieces={pieces.filter((p) => p.id !== first.id)} wide={wide} onOpen={onOpen} /></View>;
+/** The first piece, in a frame on a block of gold. Its heart opens it, where a feeling can be given. */
+function Star({ work: w, tall, fresh, head, under, onOpen }: { work: WorkCard; tall: number; fresh?: string; head?: ReactNode; under?: ReactNode; onOpen: (p: Piece) => void }) {
+  const piece: Piece = { id: w.id, kind: 'work', work: w }, h = HUES.gold, words = w.mediaKind === 'text';
+  return (
+    <Block hue="gold" cuts={<Shape cut="corner" size={230} color={h.a} style={{ right: -46, top: -34 }} />} style={{ paddingTop: 18, paddingBottom: 20, gap: 14 }}>
+      {head}
+      <Pressable accessibilityRole="button" accessibilityLabel={said(piece)} onPress={() => onOpen(piece)} style={({ pressed }) => ({ marginHorizontal: 16, opacity: pressed ? 0.85 : 1 })}>
+        <View style={{ height: tall, borderRadius: 30, borderBottomRightRadius: 110, overflow: 'hidden', borderWidth: w.id === fresh ? 5 : 0, borderColor: HUES.red.back, backgroundColor: HUES.teal.back }}>{words ? <View style={{ flex: 1, padding: 24, paddingBottom: 60 }}><T head size={21} color="#fff" numberOfLines={Math.floor((tall - 90) / 35)} maxFontSizeMultiplier={1.1}>{w.body}</T></View> : <Inside piece={piece} tall={tall} plain />}{(w.mediaKind === 'video' || w.mediaKind === 'audio') && <View style={[s.badge, { bottom: undefined, top: 16, right: 16 }]}>{w.mediaKind === 'video' ? <Play size={15} color="#fff" fill="#fff" /> : <AudioLines size={17} color="#fff" />}</View>}</View>
+        <Drift ms={1100} to={{ size: 1.08 }} style={{ position: 'absolute', right: 0, top: tall - 56, width: 74, height: 74, borderRadius: 37, backgroundColor: HUES.red.back, alignItems: 'center', justifyContent: 'center' }}><Heart size={32} color={HUES.cream.back} fill={HUES.cream.back} /></Drift>
+        <View style={{ paddingTop: 10, paddingRight: 84 }}>{!words && <T head size={27} color={h.ink} numberOfLines={2} maxFontSizeMultiplier={1.15}>{w.title}</T>}<T size={15} w={500} color={h.soft} numberOfLines={1} maxFontSizeMultiplier={1.15}>{credit(w)}</T></View>
+      </Pressable>
+      {under}
+    </Block>
+  );
 }
-/** A canvas with only a few pieces: the newest in the light, the others beside each other, and room for one more. */
-export function Young({ works, wide, high, mayAdd, challenge, fresh, under, onOpen }: { /** Right under the first piece. */ under?: ReactNode; works: WorkCard[]; wide: number; /** The height of the screen. */ high: number; mayAdd: boolean; challenge?: ChallengeCard; fresh?: string; onOpen: (p: Piece) => void }) {
-  const first = star(works, fresh), rest: Piece[] = asPieces(works.filter((w) => w !== first)), room = wide - 24, half = (room - 10) / 2;
+const POEMS: Hue[] = ['teal', 'pink', 'blue'];
+/** Somebody's words, as large as a picture. */
+function Poem({ work: w, hue, onOpen }: { work: WorkCard; hue: Hue; onOpen: (p: Piece) => void }) {
+  const h = HUES[hue], piece: Piece = { id: w.id, kind: 'work', work: w };
+  return <Pressable accessibilityRole="button" accessibilityLabel={said(piece)} onPress={() => onOpen(piece)} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Block hue={hue} cuts={<Shape cut="eye" size={230} color={h.b} middle={h.a} style={{ right: -86, bottom: -92 }} />} style={{ padding: 22, paddingBottom: 26, gap: 10 }}><T head size={21} color={h.ink} numberOfLines={5} maxFontSizeMultiplier={1.15}>{w.body}</T><T size={15} w={500} color={h.soft} numberOfLines={1}>{credit(w)}</T></Block></Pressable>;
+}
+/** A full canvas: one piece in the light, and everyone else's around it. */
+export function Full({ pieces, wide, high, fresh, head, under, onOpen }: { /** Right under the first piece. */ under?: ReactNode; /** Above it. */ head?: ReactNode; pieces: Piece[]; wide: number; high: number; fresh?: string; onOpen: (p: Piece) => void }) {
+  const first = star(pieces.flatMap((p) => (p.kind === 'work' ? [p.work] : [])), fresh);
+  if (!first) return <>{head}{under}<Quilt pieces={pieces} wide={wide} onOpen={onOpen} /></>;
+  return <View><Star work={first} tall={tallFor(first, wide - 32, high * 0.86)} fresh={fresh} head={head} under={under} onOpen={onOpen} /><Quilt pieces={pieces.filter((p) => p.id !== first.id)} wide={wide} onOpen={onOpen} /></View>;
+}
+/** A canvas with only a few pieces: the newest in the light, pictures beside each other, words in blocks of their own, and room for one more. */
+export function Young({ works, wide, high, mayAdd, challenge, fresh, head, under, onOpen }: { /** Right under the first piece. */ under?: ReactNode; /** Above it. */ head?: ReactNode; works: WorkCard[]; wide: number; /** The height of the screen. */ high: number; mayAdd: boolean; challenge?: ChallengeCard; fresh?: string; onOpen: (p: Piece) => void }) {
+  const first = star(works, fresh), others = works.filter((w) => w !== first), poems = others.filter((w) => w.mediaKind === 'text'), rest: Piece[] = asPieces(others.filter((w) => w.mediaKind !== 'text')), room = wide - 24, half = (room - 10) / 2;
   if (!first) return <Stage first={mayAdd} wide={wide} high={high} onAdd={() => onOpen({ id: 'add', kind: 'add' })} under={under} />;
   if (challenge) rest.splice(1, 0, { id: `c-${challenge.id}`, kind: 'challenge', challenge });
   if (mayAdd) rest.push({ id: 'add', kind: 'add' });
-  const tall = tallFor(first, room, high);
-  return <View style={{ paddingHorizontal: 12, gap: 10 }}><Lit big piece={{ id: first.id, kind: 'work', work: first }} tall={tall} fresh={fresh} onOpen={onOpen} />{under && <View style={{ marginHorizontal: -12 }}>{under}</View>}
-    {rest.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{rest.map((p, i) => { const alone = i === rest.length - 1 && i % 2 === 0; return <Lit key={p.id} piece={p} tall={alone ? (p.kind === 'work' ? 200 : 112) : 190} fresh={fresh} onOpen={onOpen} style={{ width: alone ? room : half }} />; })}</View>}</View>;
+  return <View><Star work={first} tall={tallFor(first, wide - 32, high * 0.86)} fresh={fresh} head={head} under={under} onOpen={onOpen} />
+    {poems.map((w, i) => <Poem key={w.id} work={w} hue={POEMS[i % POEMS.length]!} onOpen={onOpen} />)}
+    {rest.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, padding: 12, paddingBottom: 0 }}>{rest.map((p, i) => { const alone = i === rest.length - 1 && i % 2 === 0; return <Lit key={p.id} piece={p} tall={alone ? (p.kind === 'work' ? 200 : 112) : 190} fresh={fresh} onOpen={onOpen} style={{ width: alone ? room : half }} />; })}</View>}</View>;
 }
 /** Before anyone has added anything: an empty stage with the light already on. */
 function Stage({ wide, high, under, onAdd, first }: { first: boolean; under?: ReactNode; wide: number; high: number; onAdd: () => void }) {
   return (
     <><View style={{ height: Math.max(430, high * 0.58), overflow: 'hidden', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 28, gap: 10 }}>
+      <Shape cut="quarter" size={130} color={HUES.red.back} style={{ left: -36, top: 40 }} /><Shape cut="ring" size={90} color={HUES.teal.b} middle={C.canvas} style={{ right: -26, top: 150 }} />
       <Pool wide={wide} tall={Math.max(430, high * 0.58) - 150} />
       <Heading center size={27}>The light is on</Heading>
       <Button big icon={Plus} label={first ? 'Add the first piece' : 'Add another piece'} onPress={onAdd} style={{ marginTop: 8, paddingHorizontal: 28 }} />

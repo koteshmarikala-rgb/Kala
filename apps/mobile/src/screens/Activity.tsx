@@ -65,7 +65,7 @@ const VIEWS = [['you', 'For you'], ['around', 'Others'], ['news', 'News']] as co
 /** Everything that happened: to you, in your theatres and city, and what KALA and your theatres announced. */
 export function Notifications({ route }: Partial<Props<'Notifications'>>) {
   const [view, setView] = useState(route?.params?.tab ?? 'you');
-  return <Page><Heading size={27} style={{ marginBottom: 6 }}>Activity</Heading><Tabs tabs={VIEWS} now={view} onChange={setView} />{view === 'you' ? <ForYou /> : view === 'around' ? <Around /> : <News />}</Page>;
+  return <Page><Title>Activity</Title><Tabs tabs={VIEWS} now={view} onChange={setView} />{view === 'you' ? <ForYou /> : view === 'around' ? <Around /> : <News />}</Page>;
 }
 
 const when = (at: string) => { const d = (new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000; return d < 1 ? 'Today' : d < 2 ? 'Yesterday' : d < 7 ? 'This week' : 'Earlier'; };

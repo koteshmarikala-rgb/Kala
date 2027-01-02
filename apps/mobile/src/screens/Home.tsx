@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Check, ChevronDown, ChevronRight, Download, Info, Layers, MessageCircle, Play, Search, Sparkles, Trophy, Users, X } from 'lucide-react-native';
+import { Bell, Check, ChevronDown, ChevronRight, Download, Info, Layers, MessageCircle, Play, Plus, Search, Sparkles, Trophy, Users, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { INTERESTS, type ChallengeCard, type NotificationView, type WorkCard } from '@kala/types';
+import { INTERESTS, type ChallengeCard, type NotificationView, type Theatre, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, flip, onStage, plural, useAct, useScreenQuery, useSession } from '../lib/app';
 import { newerVersion } from '../lib/backend';
 import { firstStepsHidden, hideFirstSteps } from '../lib/draft';
 import { useNav } from '../lib/nav';
-import { C } from '../theme';
+import { C, HUES } from '../theme';
+import { Block, Shape } from '../components/blocks';
 import { FirstSteps } from '../components/first';
 import { Arts, setArt, useArt } from '../components/arts';
 import { asPieces, canvases, Full, LEAST, Quilt, Young, type Piece } from '../components/canvas';
@@ -34,20 +35,23 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
   // Your own pieces have a row of their own, and the canvas is everybody else's.
   const own = (mineToo.data?.works ?? []).filter((w) => w.ownerId === me.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), others = (ws: WorkCard[]) => ws.filter((w) => w.ownerId !== me.id);
   const everywhere = home.data && [...new Map(others([...onStage(home.data), ...(found ?? [])]).map((w) => [w.id, w])).values()], works = id === ALL ? everywhere : theatre.data && others(theatre.data.works), today = works && canvases(art ? works.filter((w) => w.discipline === art) : works)[0];
+  // Clubs live inside theatres, so finding one starts at the member's own.
+  const clubs = mine.filter((t) => t.partOf), house = (mine.find((t) => !t.partOf) ?? clubs[0]?.partOf)?.id;
   const waiting = (b?.notifications ?? 0) + (me.isAdmin ? b?.reports ?? 0 : 0), letters = (b?.messages ?? 0) + (b?.requests ?? 0), choose = (to: string) => { setChoosing(false); onChoose(to); };
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingTop: inset.top + (Platform.OS === 'web' ? 10 : 6), paddingBottom: 12, paddingLeft: 16, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <View style={{ overflow: 'hidden', backgroundColor: HUES.red.back, paddingTop: inset.top + (Platform.OS === 'web' ? 10 : 6), paddingBottom: 10, paddingLeft: 16, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Shape cut="beam" size={130} color={HUES.red.b} style={{ left: -34, top: -24 }} /><Shape cut="ring" size={84} color="#ff7d66" middle={HUES.red.back} style={{ right: 124, top: -40 }} />
         <Pressable accessibilityRole="button" accessibilityLabel={`${card?.name ?? 'All of KALA'}. Choose another canvas`} onPress={() => setChoosing(true)} style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Heading size={21} numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ flexShrink: 1 }}>{card?.name ?? 'All of KALA'}</Heading><ChevronDown size={22} color={C.ink} /></View>
-          <T size={13} color={C.muted} numberOfLines={1} maxFontSizeMultiplier={1.15}>{today ? `${today.name}, ${plural(today.works.length, 'piece')}` : 'Today'}</T>
+          <T size={13} color={HUES.red.soft} numberOfLines={1} maxFontSizeMultiplier={1.15}>{today ? `${today.name}, ${plural(today.works.length, 'piece')}` : 'Today'}</T>
         </Pressable>
         <IconButton label={`Messages, ${letters} new`} icon={MessageCircle} badge={letters} onPress={() => nav.navigate('Messages')} />
         <IconButton label={`Activity, ${waiting} new`} icon={Bell} badge={waiting} onPress={() => nav.navigate('Notifications', { tab: 'you' })} />
         <Pressable accessibilityRole="button" accessibilityLabel="My page" onPress={() => nav.navigate('Me')} style={{ marginLeft: 6 }}><Avatar person={me} size={46} /></Pressable>
       </View>
       <Page bare key={fresh}>
-        <Load q={home}>{(h) => id === ALL ? <Canvases key={id} own={own} works={everywhere ?? []} challenge={h.challenges[0]} fresh={fresh} /> : <Load q={theatre}>{(t) => <Canvases key={id} own={own} works={others(t.works)} name={t.name} onAll={() => choose(ALL)} challenge={t.challenges.find((c) => c.state === 'open') ?? h.challenges[0]} theatre={t.id} fresh={fresh} />}</Load>}</Load>
+        <Load q={home}>{(h) => id === ALL ? <Canvases key={id} own={own} works={everywhere ?? []} challenge={h.challenges[0]} fresh={fresh} clubs={clubs} house={house} /> : <Load q={theatre}>{(t) => <Canvases key={id} own={own} clubs={clubs.filter((c) => c.partOf!.id === (t.partOf?.id ?? t.id))} works={others(t.works)} name={t.name} onAll={() => choose(ALL)} challenge={t.challenges.find((c) => c.state === 'open') ?? h.challenges[0]} theatre={t.id} house={t.partOf?.id ?? t.id} fresh={fresh} />}</Load>}</Load>
       </Page>
       {choosing && <Sheet title="Whose canvas?" onClose={() => setChoosing(false)}><View>
         {mine.map((t) => <Pressable key={t.id} accessibilityRole="button" accessibilityState={{ selected: t.id === id }} onPress={() => choose(t.id)} style={ROW}><Crest t={t} size={50} /><View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={1}>{t.name}</T><T size={13} color={C.muted}>{t.partOf ? `Club in ${t.partOf.name}` : plural(t.memberCount, 'member')}</T></View>{t.id === id && <Check size={24} color={C.main} />}</Pressable>)}
@@ -61,7 +65,7 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
 }
 const ROW = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70 } as const, DOT = { width: 50, height: 50, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' } as const;
 
-function Canvases({ works: everything, own, challenge, theatre, name, onAll, fresh }: { name?: string; /** Leaves a theatre's canvas for everybody's. */ onAll?: () => void; /** The member's own, from everywhere. */ own: WorkCard[]; fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; theatre?: string }) {
+function Canvases({ clubs, house, works: everything, own, challenge, theatre, name, onAll, fresh }: { name?: string; /** Leaves a theatre's canvas for everybody's. */ onAll?: () => void; /** The member's own, from everywhere. */ own: WorkCard[]; fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; theatre?: string; clubs: Theatre[]; /** The theatre whose clubs can be joined. */ house?: string }) {
   const { width, height } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), art = useArt(), works = art ? everything.filter((w) => w.discipline === art) : everything, all = canvases(works), inset = useSafeAreaInsets();
   // On a theatre's canvas, only its own.
   const { data: shows } = useScreenQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() }), show = shows?.find((s) => !theatre || s.theatre?.id === theatre);
@@ -69,15 +73,18 @@ function Canvases({ works: everything, own, challenge, theatre, name, onAll, fre
   const first = asPieces(all[0]?.works ?? []), young = all.length < 2 && works.length < LEAST && !(art && !works.length), mayAdd = !own.length, fits = challenge && (!art || !challenge.disciplines.length || challenge.disciplines.includes(art)) ? challenge : undefined;
   if (mayAdd) first.splice(Math.min(3, first.length), 0, { id: 'add', kind: 'add' }); // A space that's waiting, but never has to be filled.
   if (challenge && (!art || !challenge.disciplines.length || challenge.disciplines.includes(art))) first.splice(Math.min(8, first.length), 0, { id: `c-${challenge.id}`, kind: 'challenge', challenge });
+  const arts = (!!art || new Set(everything.map((w) => w.discipline)).size > 1) && <Arts has={everything.map((w) => w.discipline)} />;
+  const head = (own.length > 0 || arts) && <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38, paddingHorizontal: 16 }}><Heading size={21} color={C.night} style={{ flex: 1 }}>{own.length > 0 ? 'From everyone else' : 'On stage'}</Heading>{arts}</View>;
+  const quiet = (words: string, label: string, go: () => void) => <Block hue="gold" cuts={<Shape cut="corner" size={170} color={HUES.gold.a} style={{ right: -40, top: -40 }} />} style={{ paddingVertical: 20, gap: 14 }}>{head}<View style={{ paddingHorizontal: 16, gap: 14 }}><T size={15} w={500} color={C.night}>{words}</T><Button wide big look="night" label={label} onPress={go} /></View></Block>;
   return (
     <View style={{ paddingBottom: inset.bottom + 110 }}>
-      <Newer />
-      <Latest />
-      {own.length > 0 && <Mine works={own} fresh={fresh} />}
-      {(art || new Set(everything.map((w) => w.discipline)).size > 1) && <Arts has={everything.map((w) => w.discipline)} style={{ marginLeft: 16, marginBottom: 12 }} />}
-      {art && !works.length && <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T size={15} color={C.muted}>No {art.toLowerCase()} on this canvas yet.</T><Button look="quiet" label="Show all arts" onPress={() => setArt(null)} /></View>}
-      {onAll && !everything.length ? <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T color={C.muted}>Nobody else has shared in {name} yet.</T><Button wide big label="See everyone on KALA" onPress={onAll} /></View> : young ? <Young under={<FirstSteps />} works={works} wide={width} high={height} mayAdd={mayAdd} challenge={fits} fresh={fresh} onOpen={open} /> : <Full under={<FirstSteps />} pieces={first} wide={width} high={height} fresh={fresh} onOpen={open} />}
-      <View style={{ height: 18 }} />
+      <Block hue="red" cuts={own.length > 0 && <Shape cut="quarter" size={150} color={HUES.red.a} style={{ right: -30, bottom: -40 }} />}>
+        <Newer />
+        <Latest />
+        {own.length > 0 && <Mine works={own} fresh={fresh} />}
+      </Block>
+      {onAll && !everything.length ? quiet(`Nobody else has shared in ${name} yet.`, 'See everyone on KALA', onAll) : art && !works.length ? quiet(`No ${art.toLowerCase()} on this canvas yet.`, 'Show all arts', () => setArt(null)) : young ? <Young head={head} under={<FirstSteps />} works={works} wide={width} high={height} mayAdd={mayAdd} challenge={fits} fresh={fresh} onOpen={open} /> : <Full head={head} under={<FirstSteps />} pieces={first} wide={width} high={height} fresh={fresh} onOpen={open} />}
+      <Clubs clubs={clubs} house={house} />
       <AskInterests />
       {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}
       <More />
@@ -101,11 +108,10 @@ function AskInterests() {
 /** The member's own uploads, apart from everybody else's. */
 function Mine({ works, fresh }: { works: WorkCard[]; fresh?: string }) {
   const nav = useNav();
-  return <View style={{ marginBottom: 20 }}>
-    <Pressable accessibilityRole="link" accessibilityLabel="My uploads. See them all" onPress={() => nav.navigate('Me')} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16 }}><Heading size={21} style={{ flex: 1 }}>My uploads</Heading><T color={C.muted}>{plural(works.length, 'piece')}</T><ChevronRight size={20} color={C.muted} /></Pressable>
-    {works[0]!.id === fresh && <T accessibilityLiveRegion="polite" color={C.main} style={{ paddingHorizontal: 16, paddingBottom: 8 }}>Your piece is up.</T>}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>{works.slice(0, 12).map((w) => <Pressable key={w.id} accessibilityRole="link" accessibilityLabel={`${w.title}, yours`} onPress={() => nav.push('Work', { id: w.id })} style={{ width: 104, height: 104, borderRadius: 16, overflow: 'hidden', borderWidth: w.id === fresh ? 4 : 0, borderColor: C.main }}><Cover work={w} mini /></Pressable>)}</ScrollView>
-    <Heading size={21} style={{ marginTop: 20, paddingHorizontal: 16 }}>From everyone else</Heading>
+  return <View style={{ paddingBottom: 20 }}>
+    <Pressable accessibilityRole="link" accessibilityLabel="My uploads. See them all" onPress={() => nav.navigate('Me')} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16 }}><Heading size={21} style={{ flex: 1 }}>My uploads</Heading><T color={HUES.red.soft}>{plural(works.length, 'piece')}</T><ChevronRight size={20} color={HUES.red.soft} /></Pressable>
+    {works[0]!.id === fresh && <T accessibilityLiveRegion="polite" color="#fff" w={600} style={{ paddingHorizontal: 16, paddingBottom: 8 }}>Your piece is up.</T>}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>{works.slice(0, 12).map((w) => <Pressable key={w.id} accessibilityRole="link" accessibilityLabel={`${w.title}, yours`} onPress={() => nav.push('Work', { id: w.id })} style={{ width: 104, height: 104, borderRadius: 22, overflow: 'hidden', borderWidth: w.id === fresh ? 4 : 0, borderColor: C.main }}><Cover work={w} mini />{w.mediaKind === 'video' && <View style={{ position: 'absolute', right: 7, bottom: 7, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(18,14,36,0.8)', alignItems: 'center', justifyContent: 'center' }}><Play size={13} color="#fff" fill="#fff" /></View>}</Pressable>)}<Pressable accessibilityRole="button" accessibilityLabel="Add another piece" onPress={() => nav.navigate('Share')} style={({ pressed }) => ({ width: 104, height: 104, borderRadius: 22, backgroundColor: HUES.cream.back, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}><Plus size={32} color={HUES.red.back} /></Pressable></ScrollView>
   </View>;
 }
 /** One line for each of your works, however many people responded to it. */
@@ -131,9 +137,19 @@ function Latest() {
     <Pressable key={n.id} accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); act(() => api.markNotificationsRead()); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, backgroundColor: C.soft, padding: 12 }}>{n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<T size={15} numberOfLines={3} style={{ flex: 1 }}>{many ? <><T size={15} w={700}>{plural(n.actors.length, 'person', 'people')}</T> responded to {n.work!.title === 'Untitled' ? 'your piece' : `“${n.work!.title}”`}</> : s.text}</T><ChevronRight size={22} color={C.main} /></Pressable>); })}
     {news.length > 2 && <Button look="bare" wide label={`See all ${news.length}`} onPress={() => nav.navigate('Notifications', { tab: 'you' })} />}</View>;
 }
+/** The member's clubs, and the way to more. Events go here too, once there are any. */
+function Clubs({ clubs, house }: { clubs: Theatre[]; house?: string }) {
+  const nav = useNav(), h = HUES.pink, find = () => (house ? nav.push('Room', { id: house, room: 'clubs' }) : nav.navigate('AllTheatres'));
+  return (
+    <Block hue="pink" cuts={<Shape cut="door" size={120} color={h.b} style={{ right: 14, bottom: -34 }} />} style={{ paddingVertical: 20, gap: 14, marginBottom: 20 }}>
+      <Heading size={21} color={h.ink} style={{ paddingHorizontal: 16 }}>{clubs.length ? 'Your clubs' : 'Clubs'}</Heading>
+      {clubs.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}>{clubs.map((c) => <Pressable key={c.id} accessibilityRole="link" onPress={() => nav.push('Theatre', { id: c.id })} style={({ pressed }) => ({ width: 92, gap: 6, opacity: pressed ? 0.7 : 1 })}><Crest t={{ id: c.id, name: c.name, covers: [] }} size={92} /><T size={13} w={600} color={h.ink} numberOfLines={2}>{c.name}</T></Pressable>)}</ScrollView>}
+      <Button look="night" label={house ? 'Find or start a club' : 'Find a theatre first'} onPress={find} style={{ alignSelf: 'flex-start', marginLeft: 16 }} />
+    </Block>
+  );
+}
 /** The other ways to enjoy KALA, always in the same place. */
 function More() {
-  const nav = useNav(), ways: [string, Icon, string, () => void][] = [['Watch', Play, '#ff7d66', () => nav.navigate('Watch')], ['Challenges', Trophy, '#f6b022', () => nav.navigate('Challenges')], ['Collections', Layers, '#b79bff', () => nav.navigate('Discover', { tab: 'collections' })], ['People', Users, '#4fc9c0', () => nav.navigate('Meet')]];
-  return <View style={{ flexDirection: 'row', paddingHorizontal: 8, paddingTop: 6, paddingBottom: 14 }}>{ways.map(([label, I, tint, go]) => <Pressable key={label} accessibilityRole="button" onPress={go} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface }}><I size={25} color={tint} /></View><T size={13} w={500} color={C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</T></Pressable>)}</View>;
+  const nav = useNav(), ways: [string, Icon, string, ViewStyle, () => void][] = [['Watch', Play, '#ff7d66', { borderRadius: 20 }, () => nav.navigate('Watch')], ['Challenges', Trophy, '#f6b022', { borderTopLeftRadius: 32, borderTopRightRadius: 32, borderRadius: 10 }, () => nav.navigate('Challenges')], ['Collections', Layers, '#b79bff', { borderRadius: 32, borderTopLeftRadius: 10 }, () => nav.navigate('Discover', { tab: 'collections' })], ['People', Users, '#4fc9c0', { borderRadius: 32 }, () => nav.navigate('Meet')]];
+  return <View style={{ flexDirection: 'row', paddingHorizontal: 8, paddingTop: 6, paddingBottom: 14 }}>{ways.map(([label, I, tint, shape, go]) => <Pressable key={label} accessibilityRole="button" onPress={go} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}><View style={[{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center', backgroundColor: tint }, shape]}><I size={27} color={C.night} /></View><T size={13} w={500} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</T></Pressable>)}</View>;
 }
-
