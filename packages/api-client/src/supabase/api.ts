@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { KalaError, type ErrorCode, type Profile } from '@kala/types';
 import { HOUR, REPORT_RULES, SEVERITY_ORDER, checkFile, diversify, groupNotifications, guideProgress, suggest, type RawNotification } from '@kala/business-logic';
-import { TERMS_VERSION, appealWords, challengeFields, check, collectionFields, commentBody, complaintFields, connectionRequest, decisionWords, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, suspensionFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, appealWords, challengeFields, check, collectionFields, commentBody, complaintFields, connectionRequest, decisionWords, eventFields, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, suspensionFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import type { ChallengeFields, TheatreFields } from '@kala/schemas';
 import type { ArtistCard, HomeSections, NotificationView, ReportView, TheatreCard, WorkCard } from '@kala/types';
 import { PAGE_SIZE, type KalaApi, type Search, type WorkSearch } from '../contract';
@@ -195,6 +195,10 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
     updates: (theatre) => get('updates_from', { theatre: theatre ?? null }),
     async postUpdate(input, theatreId) { const f = check(updateFields, input); done(await db.from('updates').insert({ kind: f.kind, body: f.body, link: f.link, theatre_id: theatreId ?? null })); },
     async deleteUpdate(id) { done(await db.from('updates').delete().eq('id', id)); },
+    events: (theatre) => get('events', { theatre: theatre ?? null }),
+    saveEvent(theatre, input, event) { const f = check(eventFields, input); return call('save_event', { theatre, new_title: f.title, new_about: f.about, new_place: f.place, new_starts_at: f.startsAt, event: event ?? null }); },
+    callOffEvent: (event, off) => call('call_off_event', { event, off }),
+    setGoing: (event, on) => call('set_going', { event, on_: on }),
     cities: () => call('cities'),
     discoverArtists: (s) => artists(s),
     discoverWorks: (s) => works(s),

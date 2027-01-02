@@ -199,6 +199,31 @@ describe.skipIf(!url)('Supabase', () => {
     const theatre = (p: Person, name: string, more = {}) => p.api.createTheatre({ name: `${name} ${stamp}`, kind: 'university', about: '', city: '', visibility: 'public', needsInvite: false, ...more });
     const challenge = { title: 'Rain', brief: '', disciplines: [], openToAll: false, minutes: 10, needs: 'A phone', startsAt: soon(-1), endsAt: soon(24) };
 
+    it('shows events to those who can look, and never who is going', async () => {
+      const gia = await join('gia');
+      const t = await theatre(gia, 'Gather', { visibility: 'members' }), pub = await theatre(gia, 'Open house'), f = { title: ' Open mic ', about: '', place: 'Main gate', startsAt: soon(30) };
+      const club = await gia.api.createTheatre({ name: `Mic club ${stamp}`, kind: 'group', about: '', city: '', visibility: 'public', needsInvite: false }, pub);
+      const inside = await gia.api.saveEvent(t, f), e = await gia.api.saveEvent(club, f), ids = async (a: typeof gia.api, id?: string) => (await a.events(id)).map((x) => x.id);
+      expect([(await ids(gia.api)).includes(inside), (await ids(ben.api)).includes(inside), (await ids(visitor)).includes(inside), (await ids(visitor)).includes(e)]).toEqual([true, false, false, true]);
+      expect(await ids(ben.api, pub)).toEqual([e]); // A club's events show in its theatre.
+      expect(await code(ben.api.setGoing(inside, true))).toBe('not_available');
+      expect(await code(visitor.setGoing(e, true))).not.toBe('ok');
+      await ben.api.setGoing(e, true); await ben.api.setGoing(e, true);
+      const seen = (await cy.api.events(club))[0]!;
+      expect(seen).toMatchObject({ title: 'Open mic', goingCount: 1, going: false, canManage: false });
+      expect(JSON.stringify(seen)).not.toContain(ben.id);
+      for (const table of ['events', 'event_goers']) expect((await ben.db.from(table).select()).error).toBeTruthy();
+      expect([await code(ben.api.saveEvent(club, f)), await code(ben.api.saveEvent(club, f, e)), await code(ben.api.callOffEvent(e, true)), await code(gia.api.saveEvent(t, f, e))]).toEqual(['not_allowed', 'not_allowed', 'not_allowed', 'not_available']);
+      expect((await gia.db.rpc('save_event', { theatre: club, new_title: 'x', new_about: '', new_place: 'y', new_starts_at: soon(-2) })).error).toBeTruthy();
+      await gia.api.callOffEvent(e, true);
+      expect([(await ben.api.events(club))[0]?.calledOff, await ids(cy.api, club), await code(cy.api.setGoing(e, true))]).toEqual([true, [], 'not_available']);
+      await gia.api.callOffEvent(e, false); await ben.api.setGoing(e, false);
+      expect((await cy.api.events(club))[0]).toMatchObject({ calledOff: false, goingCount: 0 });
+      await gia.api.deleteTheatre(club);
+      expect(await ids(gia.api, club)).toEqual([]);
+      expect(JSON.parse(await gia.api.exportData())).toHaveProperty('eventsGoing');
+    });
+
     it('keeps everything in a members-only theatre inside, files included', async () => {
       const t = await theatre(ana, 'Closed', { visibility: 'members' }), id = await share(ana, 'x').then(() => ana.api.createWork({ title: 'Inside', description: '', discipline: 'Photography', tags: ['secrettag'], noAiTraining: true, ownershipConfirmed: true, file: jpg, thumb: jpg, width: 9, height: 9, theatreId: t }));
       await ana.api.createChallenge(challenge, t);
