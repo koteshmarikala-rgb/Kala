@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { Animated, Pressable, View, useWindowDimensions, type GestureResponderHandlers } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bookmark, Brush, ChevronDown, Ellipsis, Flag, Lock, Pencil, Pin, Send, Trash2, UserMinus, Users, UsersRound } from 'lucide-react-native';
+import { Bookmark, Brush, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Flag, Lock, Pencil, Pin, Send, Trash2, UserMinus, Users, UsersRound } from 'lucide-react-native';
 import { AI_LABELS, MOODS, type CommentView, type Discipline, type WorkCard, type WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { firstName } from '@kala/business-logic';
@@ -12,18 +13,20 @@ import { Arts, setArt, useArt } from '../components/arts';
 import { CollectionList, Picked, Rail, VoteButton, Wall, WorkLink, WorkTile } from '../components/cards';
 import { CollectSheet, ReportSheet, toFields, WordsInput, WorkInputs, type WorkDraft } from '../components/dialogs';
 import { Dial } from '../components/dial';
+import { useSlide } from '../components/slide';
 import { BAR, Bar, Beam, Shown } from '../components/shown';
 import { Glow } from '../components/light';
 import { Go, Heading, T } from '../components/text';
 import { PlaceInput } from '../components/places';
 import { MakersSheet, Names } from '../components/together';
-import { Avatar, Button, Check, Confirm, IconButton, Input, Load, Menu, Notice, Page, Row, Section, Sheet } from '../components/ui';
+import { Avatar, Button, Check, Confirm, IconButton, Input, Load, Menu, Notice, Page, Row, Section, Sheet, type Icon } from '../components/ui';
 import { Answers, Feel, Quiet } from '../components/views';
 
 /** On the dial, works that nobody has put a feeling to yet. */
 const UNFELT = 'New';
 type Sheets = 'collect' | 'report' | 'edit' | 'delete' | 'menu' | 'makers' | null;
-/** One work, alone in the light. The dial underneath finds another. */
+interface Beside { hand: GestureResponderHandlers; go: (by: number) => void; before: boolean; after: boolean }
+/** One work, alone in the light. A slide shows the one before or after it, and the dial underneath finds another. */
 export function Work({ route: { params }, navigation }: Props<'Work'>) {
   const { data: me } = useSession(), q = useScreenQuery({ queryKey: ['work', params.id, me?.id], queryFn: () => api.work(params.id) }), w = q.data;
   const { data: others } = useScreenQuery({ queryKey: ['d-works', me?.id, {}], queryFn: () => api.discoverWorks({}) });
@@ -34,6 +37,12 @@ export function Work({ route: { params }, navigation }: Props<'Work'>) {
   const within = moods && art ? all.filter((x) => x.discipline === art || x.id === w!.id) : all;
   const words = [...new Set(within.map(kind))].sort((a, b) => Number(a === UNFELT) - Number(b === UNFELT) || a.localeCompare(b)), now = w ? kind(w) : '';
   const show = (x?: WorkCard) => { if (x && x.id !== w!.id) navigation.setParams({ id: x.id, collect: undefined, comment: undefined }); };
+  // Sliding goes through the list this was opened from. Without one, through everything, newest first, so that older work comes next.
+  const line = params.among?.includes(params.id) ? params.among : all.map((x) => x.id), spot = line.indexOf(params.id), before = spot > 0 ? line[spot - 1] : undefined, after = spot < 0 ? undefined : line[spot + 1];
+  const { x, hand, go } = useSlide(params.id, before, after, (id) => navigation.setParams({ id, collect: undefined, comment: undefined }));
+  const store = useQueryClient(), shown = !!w;
+  // The ones beside it are fetched once this one is up, so that a slide doesn't wait.
+  useEffect(() => { if (shown) for (const id of [after, before]) if (id) store.prefetchQuery({ queryKey: ['work', id, me?.id], queryFn: () => api.work(id) }); }, [shown, before, after, me?.id, store]);
   const turn = (word: string) => {
     const same = within.filter((x) => kind(x) === word), next = same[(same.findIndex((x) => x.id === w!.id) + 1) % same.length];
     show(next);
@@ -51,14 +60,16 @@ export function Work({ route: { params }, navigation }: Props<'Work'>) {
   const dial = w && !ours && !(asking === w.id && w.feeling && !w.myView) && !w.askedToMake && <>{moods && <Arts has={all.map((x) => x.discipline)} onChoose={choose} style={{ alignSelf: 'center', marginVertical: 8 }} />}{words.length > 1 && <Dial moods={moods} words={words} now={now} onTurn={turn} />}</>;
   return (
     <View style={{ flex: 1, backgroundColor: C.canvas }}>
-      <Page key={params.id} bare><Load q={q}>{(x) => <Detail w={x} after={said ? dial : null} said={said} asking={asking === x.id} onAsk={(on) => setAsking(on ? x.id : '')} open={open} setOpen={setOpen} comment={params.comment} />}</Load></Page>
+      <Animated.View style={{ flex: 1, transform: [{ translateX: x }] }}><Page key={params.id} bare><Load q={q}>{(x) => <Detail w={x} beside={{ hand, go, before: !!before, after: !!after }} after={said ? dial : null} said={said} asking={asking === x.id} onAsk={(on) => setAsking(on ? x.id : '')} open={open} setOpen={setOpen} comment={params.comment} />}</Load></Page></Animated.View>
       <Bar>{w && <>{full && w.ownerId !== me?.id && <IconButton label={w.collected ? 'Kept in a collection' : 'Keep in a collection'} icon={Bookmark} color={w.collected ? C.main : C.ink} fill={w.collected ? C.main : undefined} onPress={() => gate(() => setOpen('collect'))} />}{full && !w.hidden && <IconButton label="Share" icon={Send} onPress={() => share('work', `/w/${w.id}`, w.title)} />}<IconButton label="Share, keep and more" icon={Ellipsis} onPress={() => setOpen('menu')} /></>}</Bar>
       {!said && dial}
     </View>
   );
 }
 
-function Detail({ w, after, said, asking, onAsk, open, setOpen, comment }: { w: WorkDetail; after?: ReactNode; /** The viewer has responded, so everything else may show. */ said: boolean; asking: boolean; onAsk: (on: boolean) => void; open: Sheets; setOpen: (s: Sheets) => void; comment?: boolean }) {
+/** Keeps its place at either end of the list, so that the title doesn't move. */
+const Step = ({ label, icon, on, onPress }: { label: string; icon: Icon; on: boolean; onPress: () => void }) => (on ? <IconButton label={label} icon={icon} onPress={onPress} /> : <View style={{ width: 44 }} />);
+function Detail({ w, beside, after, said, asking, onAsk, open, setOpen, comment }: { w: WorkDetail; beside: Beside; after?: ReactNode; /** The viewer has responded, so everything else may show. */ said: boolean; asking: boolean; onAsk: (on: boolean) => void; open: Sheets; setOpen: (s: Sheets) => void; comment?: boolean }) {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), nav = useNav(), share = useShare(), inset = useSafeAreaInsets(), { width, height } = useWindowDimensions();
   const [more, setMore] = useState(!!comment), close = () => setOpen(null), mine = w.ownerId === me?.id, ours = mine || w.isMaker, name = firstName(w.owner);
   const { data: pins } = useScreenQuery({ queryKey: ['spotlight', me?.id], queryFn: () => api.mySpotlight(), enabled: !!me?.onboarded }), pinned = !!pins?.includes(w.id);
@@ -71,8 +82,8 @@ function Detail({ w, after, said, asking, onAsk, open, setOpen, comment }: { w: 
       {w.mediaKind === 'text' && <Beam wide={width} />}
       <View style={{ paddingHorizontal: 16, paddingTop: inset.top + BAR, paddingBottom: inset.bottom + 30, gap: 16 }}>
         {w.hidden && <Notice>Moderators have hidden this work. Only its artist and KALA moderators can see it.</Notice>}
-        <View style={{ marginHorizontal: -16 }}><Shown w={w} url={w.mediaUrl} wide={width} tall={tall} onPlay={() => track('video_play', { discipline: w.discipline })} /></View>
-        <View style={{ gap: 2, marginTop: w.mediaKind === 'image' ? -14 : 0 }}><Heading center size={30} style={{ lineHeight: 36 }}>{w.title.replace(/ (\S{1,12})$/, '\u00a0$1')}</Heading><T center size={16} color={C.muted} style={{ lineHeight: 23 }}>by <Names w={w} me={me?.id} size={16} />, {ago(w.createdAt).replaceAll(' ', '\u00a0')}</T>{w.ai && w.ai !== 'none' && <T center size={16} w={600}>{AI_LABELS[w.ai]}</T>}</View>
+        <View {...beside.hand} style={{ marginHorizontal: -16 }}><Shown w={w} url={w.mediaUrl} wide={width} tall={tall} onPlay={() => track('video_play', { discipline: w.discipline })} /></View>
+        <View {...beside.hand} style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -8, marginTop: w.mediaKind === 'image' ? -14 : 0 }}>{(beside.before || beside.after) && <Step label="Previous work" icon={ChevronLeft} on={beside.before} onPress={() => beside.go(-1)} />}<View style={{ flex: 1, gap: 2 }}><Heading center size={30} style={{ lineHeight: 36 }}>{w.title.replace(/ (\S{1,12})$/, '\u00a0$1')}</Heading><T center size={16} color={C.muted} style={{ lineHeight: 23 }}>by <Names w={w} me={me?.id} size={16} />, {ago(w.createdAt).replaceAll(' ', '\u00a0')}</T>{w.ai && w.ai !== 'none' && <T center size={16} w={600}>{AI_LABELS[w.ai]}</T>}</View>{(beside.before || beside.after) && <Step label="Next work" icon={ChevronRight} on={beside.after} onPress={() => beside.go(1)} />}</View>
         {w.askedToMake && <View style={{ borderRadius: 20, backgroundColor: C.main, padding: 18, gap: 10 }}><T head size={22} color={C.night} style={{ lineHeight: 27 }}>Did you make this with {name}?</T><T color={C.night}>Say yes, and your name goes beside theirs. It shows on your page too, and you can take it off at any time.</T>
           <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="white" label="Yes, add my name" onPress={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')} style={{ flex: 1 }} /><Button big look="bare" color={C.night} label="No" onPress={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')} /></View></View>}
         {w.asked.length > 0 && <T accessibilityRole="button" color={C.muted} onPress={() => setOpen('makers')} style={{ marginTop: -8, paddingVertical: 6, textDecorationLine: 'underline' }}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</T>}
