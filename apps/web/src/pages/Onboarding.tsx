@@ -35,7 +35,7 @@ export function Onboarding() {
 
 function Steps({ me, onDone }: { me: Profile; onDone: () => void }) {
   const who = me.id, [f, setF] = useState<Draft>(() => loadDraft(who, me.displayName)), [own, setOwn] = useState(false), [count, setCount] = useState(false);
-  const [adult, setAdult] = useState(false), [terms, setTerms] = useState(false);
+  const [terms, setTerms] = useState(false);
   const { act } = useAct();
   const set = (p: Partial<Draft>) => setF((x) => ({ ...x, ...p }));
   // Lets someone close the app halfway and pick up where they stopped.
@@ -44,11 +44,11 @@ function Steps({ me, onDone }: { me: Profile; onDone: () => void }) {
 
   const wellFormed = usernameRule.safeParse(f.username).success;
   const { data: free } = useQuery({ queryKey: ['username', f.username], queryFn: () => api.usernameAvailable(f.username), enabled: wellFormed });
-  const ready = [!!f.roles, f.disciplines.length > 0, !!f.displayName.trim() && wellFormed && free === true && adult && terms][f.step];
+  const ready = [!!f.roles, f.disciplines.length > 0, !!f.displayName.trim() && wellFormed && free === true && terms][f.step];
   const finish = async () => {
     const { step: _s, who: _w, roles, ...rest } = f;
     const p = await act(async () => {
-      const joined = await api.completeOnboarding({ ...rest, stageRoles: roles!, bio: '', city: '', showCity: true, adult: true, terms: true });
+      const joined = await api.completeOnboarding({ ...rest, stageRoles: roles!, bio: '', city: '', showCity: true, terms: true });
       onDone(); // Before the session refreshes, or the page would leave for Home without the last step.
       return joined;
     });
@@ -73,7 +73,6 @@ function Steps({ me, onDone }: { me: Profile; onDone: () => void }) {
         <Field label="Name">{(id) => <input id={id} className="field" autoComplete="name" maxLength={60} value={f.displayName} onChange={(e) => set({ displayName: e.target.value, ...(own ? {} : { username: usernameFrom(e.target.value) }) })} />}</Field>
         <Field label="Username" hint={<span aria-live="polite" className={wellFormed && free === false ? 'text-danger' : free && wellFormed ? 'text-green' : ''}>{nameHint}</span>}>{(id) => <input id={id} className="field" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={20} value={f.username} onChange={(e) => { setOwn(true); set({ username: e.target.value.toLowerCase().trim() }); }} />}</Field>
         <div className="space-y-2">
-          <Check checked={adult} onChange={setAdult}>I’m 18 or older.</Check>
           <Check checked={terms} onChange={setTerms}>I accept the <Link to="/legal/terms" className="text-green underline">Terms</Link>, the <Link to="/legal/privacy" className="text-green underline">Privacy notice</Link> and the <Link to="/legal/guidelines" className="text-green underline">Community Guidelines</Link>.</Check>
           <Check checked={count} onChange={setCount}>Optional: {USAGE_WORDING}</Check>
         </div>

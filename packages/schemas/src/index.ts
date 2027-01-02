@@ -24,7 +24,8 @@ export const onboarding = profileFields.omit({ link: true }).extend({
   /** Artist, viewer or both. The phone app's older versions send `role` instead. */
   stageRoles: stageRoles.optional(),
   role: z.enum(Object.keys(ROLES) as [Role, ...Role[]]).optional(),
-  adult: z.literal(true, { error: 'KALA is for people aged 18 and over.' }),
+  /** No longer asked when joining. Older phone apps still send it. */
+  adult: z.literal(true).optional(),
   terms: z.literal(true, { error: 'Please accept the Terms and Community Guidelines.' }),
 }).transform((f) => ({ ...f, role: f.role ?? (!f.stageRoles || f.stageRoles.includes('performer') ? 'artist' as const : 'enthusiast' as const) }));
 export type OnboardingInput = z.input<typeof onboarding>;
