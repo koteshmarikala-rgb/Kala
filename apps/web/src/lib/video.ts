@@ -15,6 +15,12 @@ async function convert(file: Blob, type: string, options: Parameters<typeof Conv
   return new Blob([target.buffer!], { type });
 }
 
+/** Many phones film in HEVC, which some browsers can't read. Without this check the video would come out with sound and no picture. */
+export async function checkReadable(file: Blob) {
+  const track = await new Input({ source: new BlobSource(file), formats: ALL_FORMATS }).getPrimaryVideoTrack();
+  if (track && !(await track.canDecode())) throw new KalaError('invalid', 'This browser can’t read the way this video was filmed. Share it from the KALA app on your phone, or try another browser.');
+}
+
 /** Makes a video small enough to play on a phone connection, in this browser, so the original never leaves the device. */
 export async function shrink(file: Blob, seconds: number, onProgress?: (part: number) => void): Promise<Blob> {
   const track = await new Input({ source: new BlobSource(file), formats: ALL_FORMATS }).getPrimaryVideoTrack();
