@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
 private const val SOUND = 128_000L
 
 /** How large the picture is at each try, and how the phone should keep to the size. */
-private val TRIES = listOf(1.0 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR, 0.75 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR, 0.5 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR, 0.5 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+private val TRIES = listOf(1.0 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR, 0.75 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR, 0.5 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR, 0.35 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
 
 /**
  * Phones often go over the rate that's asked for, so each try asks for less, by as much as the one before was over: that's `share`.

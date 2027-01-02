@@ -55,13 +55,14 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            bash apps/mobile/scripts/try-android.sh kala.apk shots; app=$?; cd apps/mobile/android && ./gradlew :kala-video:connectedDebugAndroidTest --no-daemon -PreactNativeArchitectures=x86_64; video=$?; adb logcat -d -s KalaVideo; [ $app = 0 ] && [ $video = 0 ]
+            bash apps/mobile/scripts/try-android.sh kala.apk shots; app=$?; [ $app = 0 ] && touch app-opened; cd apps/mobile/android && ./gradlew :kala-video:connectedDebugAndroidTest --no-daemon -PreactNativeArchitectures=x86_64; video=$?; adb logcat -d -s KalaVideo; [ $app = 0 ] && [ $video = 0 ]
       - name: Publish the Android file and pictures
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release view "$RELEASE" >/dev/null 2>&1 || gh release create "$RELEASE" --prerelease --target "$GITHUB_SHA" --title "KALA for Android, $RELEASE" --notes "For trying KALA on an Android phone before it is in the Play Store."
-          if [ "${{ job.status }}" = success ]; then gh release upload "$RELEASE" kala.apk --clobber; fi
+          # A version still being checked can be tried once it has opened on the virtual phone. The one people install must pass everything.
+          if [ "${{ job.status }}" = success ] || { [ "$RELEASE" = app-next ] && [ -f app-opened ]; }; then gh release upload "$RELEASE" kala.apk --clobber; fi
           # The app shows a notice when this number is higher than its own. Only versions from main count.
           if [ "${{ job.status }}" = success ] && [ "$GITHUB_REF" = refs/heads/main ]; then echo "$GITHUB_RUN_NUMBER" > version.txt; gh release upload app-test version.txt --clobber; fi
           ls shots/* >/dev/null 2>&1 && gh release upload "$RELEASE" shots/* --clobber || true
