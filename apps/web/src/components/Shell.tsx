@@ -49,7 +49,7 @@ export function Shell({ embedded }: { embedded?: boolean }) {
       {demo && <DemoBar demo={demo} />}
       <header className="sticky top-0 z-30 border-b border-ink/9 bg-canvas/92 shadow-[0_4px_18px_rgb(32_32_31/0.035)] backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-2 px-4 sm:px-6">
-          <Link to="/" aria-label="KALA home" className={`mr-auto flex min-h-11 shrink-0 items-center ${member ? 'md:mr-2 lg:mr-6' : ''}`}><Logo square className={`size-10 rounded-[9px] ${me?.isAdmin ? 'lg:hidden' : member ? 'min-[360px]:max-md:hidden lg:hidden' : 'hidden'}`} /><Logo className={`h-8 w-32 rounded-[7px] ${me?.isAdmin ? 'max-lg:hidden' : member ? 'max-[359px]:hidden md:max-lg:hidden' : ''}`} /></Link>
+          <Link to="/" aria-label="KALA home" className={`mr-auto flex min-h-11 shrink-0 items-center ${member ? 'md:mr-2 lg:mr-6' : ''}`}><Logo square className={`size-10 ${me?.isAdmin ? 'lg:hidden' : member ? 'min-[360px]:max-md:hidden lg:hidden' : 'hidden'}`} /><Logo className={`h-8 w-[136px] ${me?.isAdmin ? 'max-lg:hidden' : member ? 'max-[359px]:hidden md:max-lg:hidden' : ''}`} /></Link>
           {member ? (
             <>
               <nav aria-label="Main" className="mr-auto hidden items-center gap-1 md:flex">
@@ -71,7 +71,7 @@ export function Shell({ embedded }: { embedded?: boolean }) {
       </header>
       <main id="main"><Outlet /></main>
       {!writing && <footer className="border-t border-line px-4 py-8 text-center text-base text-muted">
-        <Logo className="mx-auto mb-4 h-7 w-28 rounded-md" />
+        <Logo className="mx-auto mb-4 h-7" />
         <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5">{[['guidelines', 'Community Guidelines'], ['terms', 'Terms'], ['privacy', 'Privacy'], ['ai', 'AI and your work'], ['grievance', 'Raise a concern']].map(([p, l]) => <Link key={p} to={`/legal/${p}`} className="flex min-h-11 items-center hover:text-ink">{l}</Link>)}</nav>
       </footer>}
       {member && (

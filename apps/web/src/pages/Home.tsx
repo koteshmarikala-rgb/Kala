@@ -165,7 +165,7 @@ function TheWall({ h }: { h: HomeSections }) {
   const now = views.find((v) => v.name === chosen) ?? views[0];
   if (!now) return (
     <section className="mb-14 grid overflow-hidden rounded-2xl bg-surface sm:grid-cols-[220px_1fr]">
-      <Tile letter={1} className="w-full max-sm:h-44 max-sm:bg-[#231b52] sm:h-full sm:bg-[#231b52]" />
+      <Tile letter={1} className="w-full max-sm:h-44 max-sm:bg-[#3a2a78] sm:h-full sm:bg-[#3a2a78]" />
       <div className="p-6 sm:p-9"><h2 className="text-xl sm:text-2xl leading-tight">The stage is ready</h2>
         <div className="mt-5 flex flex-wrap gap-2"><ButtonLink to="/upload">Share the first work</ButtonLink><ButtonLink to={h.theatres[0] ? `/theatres/${h.theatres[0].id}` : '/theatres'} look="quiet">{h.theatres[0] ? 'Invite people to your theatre' : 'Open a theatre'}</ButtonLink></div></div>
     </section>

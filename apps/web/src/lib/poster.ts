@@ -4,6 +4,9 @@ export const POSTER = { indigo: '#231b52', cream: '#fff3df', marigold: '#f6b022'
 export const font = (weight: number, size: number) => `${weight} ${size}px "Manrope Variable", "Noto Sans Telugu Variable", "Noto Sans Devanagari Variable", sans-serif`;
 const titleFont = (size: number) => `400 ${size}px "Tiro Telugu", "Tiro Devanagari Hindi", Georgia, serif`;
 
+/** The name across the top, with room around its tiles. */
+export const drawLogo = (g: CanvasRenderingContext2D, logo: CanvasImageSource, page: number, edge = 80) => g.drawImage(logo, edge, edge, page - edge * 2, (page - edge * 2) / 4.24);
+
 /** Breaks text into lines, shrinking it until it fits the space. */
 export function fit(g: CanvasRenderingContext2D, text: string, width: number, most: number, from: number, least = 40, face = titleFont) {
   for (let size = from; ; size -= 4) {
@@ -38,7 +41,7 @@ export function usePoster(paint: (g: CanvasRenderingContext2D, logo: HTMLImageEl
     let gone = false;
     (async () => {
       const svg = logo.current!.querySelector('svg')!.cloneNode(true) as SVGElement;
-      svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', '1240'); svg.setAttribute('height', '310');
+      svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', '1272'); svg.setAttribute('height', '300');
       // Each script's letters are a file of their own, fetched only for words that need them.
       await Promise.all([titleFont(40), ...[400, 500, 600].map((w) => font(w, 40))].map((f) => document.fonts.load(f, `Kala ${words}`))).catch(() => {});
       const mark = await picture(`data:image/svg+xml,${encodeURIComponent(svg.outerHTML)}`);

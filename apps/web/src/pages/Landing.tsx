@@ -76,7 +76,7 @@ export function Landing() {
             ? <div aria-hidden className="grid h-[380px] grid-cols-3 gap-3 overflow-hidden sm:gap-4 lg:-mr-16 lg:h-[620px]">
               {[0, 1, 2].map((col) => <div key={col} className={`space-y-3 sm:space-y-4 ${col === 1 ? '-mt-14' : ''}`}>{hung.filter((_, i) => i % 3 === col).slice(0, 5).map((w) => <Link tabIndex={-1} key={w.id} to={`/w/${w.id}`} className="block overflow-hidden rounded-[4px]"><Cover work={w} /></Link>)}</div>)}
             </div>
-            : <div className="pb-12 lg:py-16"><Logo square className="mx-auto w-full max-w-[460px] rounded-[28px] shadow-[0_30px_70px_-20px_rgb(0_0_0/0.55)]" /></div>}
+            : <div className="pb-12 lg:py-16"><Logo square className="mx-auto w-full max-w-[460px] drop-shadow-[0_24px_32px_rgb(0_0_0/0.35)]" /></div>}
         </div>
       </section>
       <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6">

@@ -3,7 +3,7 @@ import { AI_LABELS, type WorkCard } from '@kala/types';
 import { credit } from '@kala/business-logic';
 import { track } from '@kala/analytics';
 import { isSingleFile, sharedLink, useAct, useShare } from '../lib/api';
-import { download, fit, font, picture, POSTER, usePoster } from '../lib/poster';
+import { download, drawLogo, fit, font, picture, POSTER, usePoster } from '../lib/poster';
 import { Button, Dialog } from './ui';
 import { Logo } from './Logo';
 
@@ -12,7 +12,7 @@ const EDGE = 80, TOP = 350, ROOM = 960; // Where the work hangs.
 
 async function draw(g: CanvasRenderingContext2D, logo: CanvasImageSource, w: WorkCard) {
   g.fillStyle = POSTER.indigo; g.fillRect(0, 0, W, H);
-  g.drawImage(logo, 0, 0, W, W / 4);
+  drawLogo(g, logo, W);
   g.textAlign = 'left';
   let bottom = TOP + ROOM;
   if (w.thumbUrl) {

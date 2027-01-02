@@ -26,7 +26,7 @@ function useGuide() {
 }
 
 const PICTURE: Record<GuideStep, 0 | 1 | 2 | 3> = { share: 0, mean: 2, feel: 3, say: 2, theatre: 1, meet: 0, reply: 2 };
-const GROUND = ['#e5432d', '#231b52', '#f6b022', '#0b7f7a']; // The logo tiles' own backgrounds, for the space around them.
+const GROUND = ['#e5432d', '#3a2a78', '#f6b022', '#0b7f7a']; // The logo tiles' own backgrounds, for the space around them.
 const GO: Record<GuideStep, string> = { share: 'Share something', mean: 'Write what it means', feel: 'Show me one', say: 'Go to the work', theatre: 'See the theatres', meet: 'See their page', reply: 'Read what they saw' };
 const linkTo = (s: GuideStep, { at }: GuideProgress) => s === 'share' ? '/upload' : s === 'theatre' ? '/theatres' : s === 'meet' ? `/u/${at.meet}` : `/w/${at[s]}`;
 
@@ -50,7 +50,7 @@ export function GuideCard() {
           <p className="text-marigold">{steps.length > 1 ? `Step ${steps.findIndex((s) => s.step === current) + 1} of ${steps.length}` : 'Your first step'}</p>
           <button type="button" aria-label="Put the guide away" title="Put the guide away" onClick={() => g.set({ hidden: true })} className="-my-2 -mr-2 flex size-11 items-center justify-center rounded-full hover:bg-white/10"><X size={22} /></button>
         </div>
-        <div className="mt-1 flex items-center gap-4"><Tile letter={PICTURE[current]} className="size-14 shrink-0 rounded-xl sm:hidden" /><h2 className="min-w-0 text-xl leading-tight sm:text-3xl">{GUIDE[current].title}<Tip about={GUIDE[current].title}>{GUIDE[current].text}</Tip></h2></div>
+        <div className="mt-1 flex items-center gap-4"><Tile letter={PICTURE[current]} className="size-14 shrink-0 sm:hidden" /><h2 className="min-w-0 text-xl leading-tight sm:text-3xl">{GUIDE[current].title}<Tip about={GUIDE[current].title}>{GUIDE[current].text}</Tip></h2></div>
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <ButtonLink to={linkTo(current, p)} className="!bg-marigold !text-ink hover:!bg-[#f2d58d]" onClick={(e) => {
             // Home already has a work to look at, just below.

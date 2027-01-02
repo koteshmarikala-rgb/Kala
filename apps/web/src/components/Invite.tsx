@@ -3,7 +3,7 @@ import { encode } from 'uqr';
 import type { TheatreCard } from '@kala/types';
 import { track } from '@kala/analytics';
 import { isSingleFile, sharedLink, useAct, useShare } from '../lib/api';
-import { download, fit, font, POSTER, usePoster } from '../lib/poster';
+import { download, drawLogo, fit, font, POSTER, usePoster } from '../lib/poster';
 import { Button, Dialog } from './ui';
 import { Logo } from './Logo';
 
@@ -11,7 +11,7 @@ const W = 1240, H = 1754; // A4 at 150 dots an inch.
 
 function draw(g: CanvasRenderingContext2D, logo: CanvasImageSource, name: string, link: string) {
   g.fillStyle = POSTER.indigo; g.fillRect(0, 0, W, H);
-  g.drawImage(logo, 0, 0, W, W / 4);
+  drawLogo(g, logo, W);
   g.textAlign = 'center';
   const title = fit(g, name, W - 160, 2, 120), top = 480;
   g.fillStyle = POSTER.cream;

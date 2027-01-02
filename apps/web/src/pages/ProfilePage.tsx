@@ -39,7 +39,7 @@ function Detail({ p }: { p: ProfileDetail }) {
         <div>
           <h1 className="text-2xl sm:text-4xl leading-tight break-words">{p.displayName}</h1>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted"><span>@{p.username}</span>{p.role === 'organisation' && <span>Art organisation</span>}{p.city && <span>{p.city}</span>}</p>
-          <ul aria-label="Roles" className="mt-4 flex flex-wrap gap-2">{roles.map(([letter, label]) => <li key={label} className="inline-flex items-center gap-2 rounded-full bg-surface py-1 pr-4 pl-1 font-medium"><Tile letter={letter} className="size-8 rounded-full" />{label}</li>)}</ul>
+          <ul aria-label="Roles" className="mt-4 flex flex-wrap gap-2">{roles.map(([letter, label]) => <li key={label} className="inline-flex items-center gap-2 rounded-full bg-surface py-1 pr-4 pl-1 font-medium"><Tile letter={letter} className="size-8" />{label}</li>)}</ul>
           {p.bio && <p className="mt-4 max-w-2xl text-base sm:text-lg break-words whitespace-pre-line">{p.bio}</p>}
           <p className="mt-3 max-w-2xl"><span className="text-muted">Loves </span>{[...p.disciplines, ...p.interests].slice(0, 9).join(', ').toLowerCase()}</p>
           {p.link && <a href={p.link} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-flex min-h-11 items-center break-all text-green underline">{p.link.replace(/^https?:\/\//, '')}</a>}

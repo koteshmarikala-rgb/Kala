@@ -18,7 +18,7 @@ const Remove = ({ u }: { u: Update }) => {
 export const Updates = ({ updates, inside }: { updates: Update[]; inside?: boolean }) => (
   <ul className="divide-y divide-line">{updates.map((u) => (
     <li key={u.id} className="flex gap-4 py-4 first:pt-0 last:pb-0">
-      {u.theatre ? <Avatar person={u.author} size={44} /> : <Tile letter={1} className="size-11 shrink-0 rounded-xl" />}
+      {u.theatre ? <Avatar person={u.author} size={44} /> : <Tile letter={1} className="size-11 shrink-0" />}
       <div className="min-w-0 flex-1">
         <p className="text-base text-muted">{u.theatre && !inside ? <Link to={`/theatres/${u.theatre.id}`} className="font-semibold text-ink hover:underline">{u.theatre.name}</Link> : <span className="font-semibold text-ink">{u.theatre ? u.author.displayName : 'KALA'}</span>}, {ago(u.createdAt)}</p>
         <p className="mt-1 text-lg leading-snug break-words whitespace-pre-line">{u.body}</p>
