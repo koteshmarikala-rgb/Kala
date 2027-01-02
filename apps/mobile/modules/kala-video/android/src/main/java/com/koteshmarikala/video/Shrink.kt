@@ -1,10 +1,12 @@
 package com.koteshmarikala.video
 
 import android.content.Context
+import android.media.MediaCodecInfo
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -27,9 +29,13 @@ import kotlin.math.roundToInt
 
 private const val SOUND = 128_000L
 
+/** Phones may go over the size that's asked for, to keep a busy picture clear. Each try is stricter than the one before. */
+private val TRIES = listOf(1.0 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR, 0.75 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR, 0.5 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR, 0.5 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+
 /** Makes an MP4 of at most `targetBytes`, no side longer than `longest`. Call it away from the main thread. One of `done` and `failed` is called, on the main thread. */
 @OptIn(UnstableApi::class)
-fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress: (Double) -> Unit, done: (File) -> Unit, failed: (Exception) -> Unit) {
+fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress: (Double) -> Unit, done: (File) -> Unit, failed: (Exception) -> Unit, turn: Int = 0) {
+  val (size, mode) = TRIES[turn]
   val main = Handler(Looper.getMainLooper())
   val about = MediaMetadataRetriever()
   val width: Int
@@ -42,17 +48,25 @@ fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress
     val h = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
     if (w == 0L || h == 0L) throw IllegalArgumentException("no picture")
     val turned = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0L
-    val k = min(1.0, longest.toDouble() / max(w, h))
+    val k = min(1.0, longest.toDouble() / max(w, h)) * size
     fun even(n: Long) = max(2, (n * k / 2).roundToInt() * 2)
     width = even(if (turned) h else w)
     height = even(if (turned) w else h)
     val seconds = max(1.0, number(MediaMetadataRetriever.METADATA_KEY_DURATION) / 1000.0)
-    bitrate = min(2_500_000.0, targetBytes * 8 * 0.85 / seconds - SOUND).roundToInt()
+    bitrate = min(2_500_000.0, targetBytes * 8 * 0.85 / seconds - SOUND).roundToInt().coerceAtLeast(150_000)
   } catch (e: Exception) {
     main.post { failed(e) }
     return
   } finally {
     about.release()
+  }
+
+  // False when this was the last try.
+  fun again(why: String): Boolean {
+    Log.i("KalaVideo", "Try ${turn + 1}, $width x $height at $bitrate: $why")
+    if (turn == TRIES.lastIndex) return false
+    Thread { shrink(context, uri, targetBytes, longest, progress, done, failed, turn + 1) }.start()
+    return true
   }
 
   val out = File.createTempFile("kala", ".mp4", context.cacheDir)
@@ -61,10 +75,17 @@ fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress
     val transformer = Transformer.Builder(context)
       .setVideoMimeType(MimeTypes.VIDEO_H264)
       .setAudioMimeType(MimeTypes.AUDIO_AAC)
-      .setEncoderFactory(DefaultEncoderFactory.Builder(context).setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).build()).build())
+      .setEncoderFactory(DefaultEncoderFactory.Builder(context).setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).setBitrateMode(mode).build()).build())
       .addListener(object : Transformer.Listener {
-        override fun onCompleted(composition: Composition, exportResult: ExportResult) { going = false; done(out) }
-        override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) { going = false; out.delete(); failed(exportException) }
+        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+          going = false
+          if (out.length() > targetBytes && again("${out.length()} bytes, more than $targetBytes")) out.delete() else done(out)
+        }
+        override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+          going = false
+          out.delete()
+          if (!again(exportException.errorCodeName)) failed(exportException)
+        }
       })
       .build()
     val item = EditedMediaItem.Builder(MediaItem.fromUri(uri))
@@ -75,7 +96,7 @@ fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress
       transformer.start(Composition.Builder(EditedMediaItemSequence.Builder(item).build()).setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build(), out.path)
     } catch (e: Exception) {
       out.delete()
-      failed(e)
+      if (!again(e.toString())) failed(e)
       return@post
     }
     val holder = ProgressHolder()

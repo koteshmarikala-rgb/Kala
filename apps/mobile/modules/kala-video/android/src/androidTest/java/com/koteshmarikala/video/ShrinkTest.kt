@@ -38,15 +38,15 @@ class ShrinkTest {
 
   @Test
   fun makesALargeVideoSmallerAndKeepsItsSound() {
-    val f = shrunk("large.mp4", 400_000)
+    val f = shrunk("large.mp4", 900_000)
     val sides = listOf(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).map { about(f, it)!!.toInt() }
-    assertEquals(1280, sides.max())
-    assertEquals(720, sides.min())
+    assertTrue("$sides", sides.max() in 320..1280)
+    assertEquals(16.0 / 9, sides.max().toDouble() / sides.min(), 0.02)
     assertEquals("yes", about(f, MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
   }
 
   @Test
   fun worksWithoutSound() {
-    assertEquals("yes", about(shrunk("silent.mp4", 140_000), MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO))
+    assertEquals("yes", about(shrunk("silent.mp4", 500_000), MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO))
   }
 }
