@@ -1,10 +1,10 @@
 import type {
   FileKind, GuideProgress,
-  Arrival, ArtistCard, ChoiceKind, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ComplaintStatus, ConnectionView, Conversation, ConversationCard, Desk, Feeling, Happenings, HomeSections, LaunchNumbers, LoggedDecision, MemberState, NotificationKind,
+  Arrival, ArtistCard, ChoiceKind, ChallengeCard, ChallengeDetail, CollectionCard, CollectionDetail, ComplaintStatus, ConnectionView, Conversation, ConversationCard, Desk, EventCard, Feeling, Happenings, HomeSections, LaunchNumbers, LoggedDecision, MemberState, NotificationKind,
   NotificationView, Profile, ProfileDetail, ReportTarget, PlaceCard, PlaceDetail, ReportView, ShowcaseCard, ShowcaseDetail, Standing, Suggestion, TheatreCard, TheatreDetail, TheatreRole, Update, UseNumbers, VideoCard, Win, WorkCard, WorkDetail,
 } from '@kala/types';
 import type {
-  ChallengeFields, CollectionFields, ComplaintFields, ConnectionRequest, NewWorkFields, OnboardingInput, ProfileUpdate, PlaceFields, ReportFields, ShowcaseFields, SuspensionFields, TheatreFields, UpdateFields, WorkFields,
+  ChallengeFields, CollectionFields, ComplaintFields, ConnectionRequest, EventFields, NewWorkFields, OnboardingInput, ProfileUpdate, PlaceFields, ReportFields, ShowcaseFields, SuspensionFields, TheatreFields, UpdateFields, WorkFields,
 } from '@kala/schemas';
 
 /** Send either a file or, for a written piece, `body`. */
@@ -81,6 +81,13 @@ export interface KalaApi {
   /** For a theatre's directors. Without a theatre it's from KALA, and only moderators can. */
   postUpdate(f: UpdateFields, theatreId?: string): Promise<void>;
   deleteUpdate(id: string): Promise<void>;
+  /** What's coming up, soonest first: in one theatre and its clubs, or everywhere the caller can look. */
+  events(theatreId?: string): Promise<EventCard[]>;
+  /** Directors only. With `id` it changes an event that's there. */
+  saveEvent(theatreId: string, f: EventFields, id?: string): Promise<string>;
+  /** Called off, it stays in sight for those who were going. `off` false brings it back. */
+  callOffEvent(id: string, off: boolean): Promise<void>;
+  setGoing(id: string, going: boolean): Promise<void>;
   cities(): Promise<string[]>;
   discoverArtists(s: Search): Promise<ArtistCard[]>;
   discoverWorks(s: WorkSearch): Promise<WorkCard[]>;

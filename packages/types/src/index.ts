@@ -500,6 +500,20 @@ export interface Update {
   theatre: { id: string; name: string } | null;
   canDelete: boolean;
 }
+/** Something at a time and a place, in a theatre or a club. Only how many are going is ever shown, never who. */
+export interface EventCard {
+  id: string;
+  theatre: { id: string; name: string };
+  title: string;
+  about: string;
+  place: string;
+  startsAt: string;
+  calledOff: boolean;
+  membersOnly: boolean;
+  goingCount: number;
+  going: boolean;
+  canManage: boolean;
+}
 /** Something that happened in a theatre or nearby. */
 export interface Happening {
   id: string;

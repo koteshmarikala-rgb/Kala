@@ -129,6 +129,13 @@ const MESSAGES: [from: string, to: string, hours: number, text: string][] = [
 
 export function seed(now: number): Data {
   const ago = (ms: number) => new Date(now - ms).toISOString();
+  /** The next such weekday, 0 for Sunday, at least half a day from now. */
+  const next = (weekday: number, hour: number) => {
+    const d = new Date(now);
+    d.setHours(hour, 0, 0, 0);
+    while (d.getDay() !== weekday || d.getTime() < now + 12 * HOUR) d.setDate(d.getDate() + 1);
+    return d.toISOString();
+  };
   const profile = (id: string, displayName: string, more: Partial<Data['profiles'][number]>): Data['profiles'][number] => ({
     id, email: `${id}@example.com`, username: id, displayName, role: 'artist', bio: '', city: '', showCity: true, showTheatres: false, link: '', disciplines: [], interests: [], avatar: null,
     isFounding: false, isAdmin: false, onboarded: true, termsAcceptedAt: ago(30 * DAY), termsVersion: TERMS_VERSION, mutedNotifications: [], createdAt: ago(30 * DAY), ...more,
@@ -204,6 +211,13 @@ export function seed(now: number): Data {
     ],
     hideAtOnce: true, choices: [], suspensions: [], actions: [], appeals: [], removed: [], use: {},
     complaints: [{ id: 'k1', number: 1001, kind: 'copyright', name: 'Sunil Verma', email: 'sunil@example.com', link: '', details: 'One of the posters on KALA uses a photograph I took in 2019. I’d like my name on it, or for it to come down.', createdAt: ago(20 * HOUR), answeredAt: null, answer: '' }],
+    events: [
+      { id: 'e1', theatreId: 'musi-dance', by: 'kavya', title: 'Friday dance, any style', about: 'Come to move or come to watch. No experience needed.', place: 'Open-air theatre, Musi University', startsAt: next(5, 17), calledOff: false },
+      { id: 'e2', theatreId: 'drums', by: 'vikram', title: 'Drums at sunrise', about: 'Spare drums for anyone who comes without one.', place: 'Lakeside steps, near the boat house', startsAt: next(0, 7), calledOff: false },
+      { id: 'e3', theatreId: 'musi-film', by: 'ravi', title: 'First cut night', about: 'We watch this month’s film together and say what we saw.', place: 'Room 12, Arts block', startsAt: next(3, 18), calledOff: false },
+      { id: 'e4', theatreId: 'musi', by: 'kavya', title: 'Poems under the banyan', about: 'Bring a poem in any language, yours or not.', place: 'The banyan by the main gate', startsAt: next(6, 16), calledOff: false },
+    ],
+    goers: 'ananya>e1 vikram>e1 arjun>e1 studio>e2 ravi>e2 arjun>e3 ravi>e4 vikram>e4'.split(' ').map((x) => { const [a, b] = x.split('>') as [string, string]; return { a, b, at: ago(5 * HOUR) }; }),
     updates: [
       { id: 'u1', theatreId: 'musi', authorId: 'kavya', kind: 'update', body: 'The dance club meets this Friday at 5 in the open-air theatre. Come to move or come to watch, no experience needed.', link: '', createdAt: ago(5 * HOUR) },
       { id: 'u2', theatreId: null, authorId: 'kala_team', kind: 'update', body: 'You can now answer any work with one of your own. Look for “Interpret this” under a photo, a song or a poem.', link: '', createdAt: ago(2 * DAY) },

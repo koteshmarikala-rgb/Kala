@@ -1,11 +1,11 @@
-import {
+import { type EventCard,
   BADGES, KalaError, type Badge, type ChoiceKind, type Arrival, type ArtistCard, type GroupNumbers, type Happening, type LaunchNumbers, type Challenge, type ChallengeCard, type CollectionCard, type Collection, type CommentView, type Decision, type ReportReason, type ReportTarget, type StageRole, type Standing, type ConnectionState, type Feeling, type NotificationKind,
   type Message, type Place, type PlaceCard, type Profile, type ShowcaseCard, type TheatreCard, type Update, type Win, type WorkCard,
 } from '@kala/types';
 import {
   DAY, HOUR, LIMITS, REPORT_RULES, SEVERITY_ORDER, checkFile, dayNumber, diversify, groupNotifications, guideProgress, indiaDay, scoreArtist, scoreWork, suggest, type Taste,
 } from '@kala/business-logic';
-import { TERMS_VERSION, appealWords, challengeFields, check, collectionFields, commentBody, complaintFields, connectionRequest, decisionWords, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, suspensionFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
+import { TERMS_VERSION, appealWords, challengeFields, check, collectionFields, commentBody, complaintFields, connectionRequest, decisionWords, eventFields, messageBody, newWork, onboarding, profileUpdate, placeFields, reportFields, showcaseFields, suspensionFields, theatreFields, updateFields, username, workFields } from '@kala/schemas';
 import { PAGE_SIZE, type KalaApi, type Search, type WorkSearch } from '../contract';
 import type { ActionRow, ConnectionRow, Data, MessageRow, ProfileRow, Store, WorkRow } from './store';
 import { seed } from './seed';
@@ -484,6 +484,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         madeTogether: d.makers.filter((m) => m.a === p.id && m.accepted).map((m) => d.works.find((w) => w.id === m.b)?.title),
         feelings: d.likes.filter((l) => l.a === p.id).map((l) => ({ work: d.works.find((w) => w.id === l.b)?.title, feeling: l.feeling ?? null, at: l.at })),
         votes: d.votes.filter((v) => v.a === p.id).map((v) => ({ challenge: d.challenges.find((c) => c.id === v.challengeId)?.title, work: d.works.find((w) => w.id === v.b)?.title, votedAt: v.at })),
+        eventsAdded: d.events.filter((e) => e.by === p.id).map((e) => ({ title: e.title, about: e.about, place: e.place, startsAt: e.startsAt })),
+        eventsGoing: d.goers.filter((g) => g.a === p.id).map((g) => ({ title: d.events.find((e) => e.id === g.b)?.title, at: g.at })),
         decisions: standingOf(p.id), complaints: d.complaints.filter((c) => c.email.toLowerCase() === p.email).map((c) => ({ number: c.number, details: c.details, sentAt: c.createdAt, answer: c.answer })),
         daysVisited: d.visits[p.id] ?? [], arrivedFrom: d.arrivals[p.id] ?? null,
       }, null, 2);
@@ -507,7 +509,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         makers: d.makers.filter((m) => m.a !== id), likes: without(d.likes), votes: d.votes.filter((v) => v.a !== id), spotlight: d.spotlight.filter((s) => s.a !== id), members: d.members.filter((m) => m.a !== id), follows: without(d.follows), blocks: without(d.blocks), dismissed: without(d.dismissed),
         connections: d.connections.filter((c) => c.from !== id && c.to !== id),
         messages: d.messages.filter((m) => m.from !== id && m.to !== id),
-        notifications: d.notifications.filter((n) => n.userId !== id && n.actorId !== id), updates: d.updates.filter((u) => u.authorId !== id),
+        notifications: d.notifications.filter((n) => n.userId !== id && n.actorId !== id), updates: d.updates.filter((u) => u.authorId !== id), goers: d.goers.filter((g) => g.a !== id),
         reports: d.reports.filter((r) => r.reporterId !== id && r.ownerId !== id), suspensions: d.suspensions.filter((s) => s.personId !== id), choices: d.choices.filter((c) => c.userId !== id), appeals: d.appeals.filter((a) => a.personId !== id),
         profiles: d.profiles.filter((p) => p.id !== id),
       } satisfies Partial<Data>);
@@ -573,6 +575,35 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       if (f.kind === 'news' && id) throw new KalaError('invalid', 'Please check what you entered.');
       limit(d.updates.filter((u) => u.authorId === p.id && age(u.createdAt) < DAY).length, LIMITS.updatesPerDay, 'posts today');
       d.updates.push({ id: uid(), theatreId: id ?? null, authorId: p.id, ...f, createdAt: iso() });
+    }),
+    events: read((id?: string) => {
+      const inside = (t: string) => t === id || d.theatres.find((x) => x.id === t)?.partOf === id, goes = (e: string) => d.goers.some((g) => g.b === e && g.a === d.me);
+      return d.events.filter((e) => (!id || inside(e.theatreId)) && canWatch(e.theatreId) && age(e.startsAt) < 3 * HOUR && (!e.calledOff || directs(e.theatreId) || goes(e.id)))
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 60).map(({ theatreId, by: _by, ...e }): EventCard => {
+          const t = d.theatres.find((x) => x.id === theatreId)!;
+          return { ...e, theatre: { id: t.id, name: t.name }, membersOnly: t.visibility === 'members', goingCount: d.goers.filter((g) => g.b === e.id).length, going: goes(e.id), canManage: directs(theatreId) };
+        });
+    }),
+    saveEvent: write((theatreId: string, input, id?: string) => {
+      const p = id ? need() : needPosting(), f = check(eventFields, input);
+      runs(seenTheatre(theatreId).id);
+      if (id) {
+        const e = d.events.find((x) => x.id === id && x.theatreId === theatreId);
+        if (!e) throw new KalaError('not_available', 'This event isn’t available.');
+        Object.assign(e, f);
+        return id;
+      }
+      const made = uid();
+      d.events.push({ id: made, theatreId, by: p.id, ...f, calledOff: false });
+      return made;
+    }),
+    callOffEvent: write((id: string, off: boolean) => { const e = d.events.find((x) => x.id === id); if (!e) throw new KalaError('not_available', 'This event isn’t available.'); runs(e.theatreId); e.calledOff = off; }),
+    setGoing: write((id: string, on: boolean) => {
+      const p = need(), e = d.events.find((x) => x.id === id);
+      d.goers = d.goers.filter((g) => !(g.a === p.id && g.b === id));
+      if (!on) return;
+      if (!e || e.calledOff || !canWatch(e.theatreId)) throw new KalaError('not_available', 'This event isn’t available.');
+      d.goers.push({ a: p.id, b: id, at: iso() });
     }),
     deleteUpdate: write((id: string) => { const u = d.updates.find((x) => x.id === id); if (u) { runs(u.theatreId); d.updates = d.updates.filter((x) => x !== u); } }),
     cities: read(() => [...new Set(d.profiles.filter((p) => p.onboarded && canSee(p.id)).map(publicCity).filter(Boolean))].sort()),
@@ -793,6 +824,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       for (const c of d.theatres) if (c.partOf === id) release(c);
       d.members = d.members.filter((m) => m.b !== id);
       d.updates = d.updates.filter((u) => u.theatreId !== id);
+      d.events = d.events.filter((e) => e.theatreId !== id);
       d.reports = d.reports.filter((r) => r.targetId !== id);
     }),
     joinTheatre: write((id: string, code?: string) => {
