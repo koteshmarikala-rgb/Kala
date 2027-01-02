@@ -28,11 +28,11 @@ async function save(from: string | ImageRef, w: number, h: number, max: number, 
 async function image(a: ImagePicker.ImagePickerAsset): Promise<Prepared> {
   const clear = a.mimeType === 'image/png' || a.mimeType === 'image/webp' || a.mimeType === 'image/gif'; // These can have see-through parts, which JPEG would fill in.
   try {
-    const thumb = await save(a.uri, a.width, a.height, 900, clear);
     // An animated GIF would stop moving if it were saved again.
-    if (a.mimeType === 'image/gif') { const gif = await fileAt(a.uri, 'image/gif'); checkFile(gif); const file = blobOf(cleanGif(await bytesOf(gif, 'image')), 'image/gif'); return { file, kind: 'image', thumb: thumb.blob, width: a.width, height: a.height, uri: a.uri }; }
+    if (a.mimeType === 'image/gif') { const thumb = await save(a.uri, a.width, a.height, 900, clear), gif = await fileAt(a.uri, 'image/gif'); checkFile(gif); const file = blobOf(cleanGif(await bytesOf(gif, 'image')), 'image/gif'); return { file, kind: 'image', thumb: thumb.blob, width: a.width, height: a.height, uri: a.uri }; }
     const full = await save(a.uri, a.width, a.height, 2400, clear);
     checkFile(full.blob);
+    const thumb = await save(full.uri, full.width, full.height, 900, clear); // From the smaller copy, because opening a phone's own photo is the slow part.
     return { file: full.blob, kind: 'image', thumb: thumb.blob, width: full.width, height: full.height, uri: full.uri };
   } catch (e) { throw e instanceof KalaError ? e : unreadable(e); }
 }

@@ -37,6 +37,7 @@ import { Connections, Notifications } from './screens/Activity';
 import { Legal, Moderation, Settings } from './screens/Settings';
 import { Share } from './screens/Share';
 import { FirstNext } from './components/first';
+import { Sending } from './components/sending';
 import { Decisions, Suspended } from './screens/Standing';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -97,7 +98,7 @@ export function App() {
   if (!ready && !failed) return null;
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={client}><ActProvider><StatusBar style="light" /><View style={{ flex: 1 }}>{Guide && <Guide />}<View style={{ flex: 1 }}><Main /><FirstNext /></View></View></ActProvider></QueryClientProvider>
+      <QueryClientProvider client={client}><ActProvider><StatusBar style="light" /><View style={{ flex: 1 }}>{Guide && <Guide />}<View style={{ flex: 1 }}><Main /><FirstNext /><Sending /></View></View></ActProvider></QueryClientProvider>
     </SafeAreaProvider>
   );
 }

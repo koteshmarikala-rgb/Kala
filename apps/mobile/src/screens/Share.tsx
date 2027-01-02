@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Pressable, View } from 'react-native';
 import { Camera, Image as ImageIcon, Images, Music, PenLine, SlidersHorizontal } from 'lucide-react-native';
-import type { ChallengeDetail, Discipline, MediaKind, Profile, WorkDetail } from '@kala/types';
+import { KalaError, type ChallengeDetail, type Discipline, type MediaKind, type Profile, type WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, messageOf, timing, useAct, useScreenQuery, useSession } from '../lib/app';
 import { choose, type Prepared, type Source } from '../lib/media';
 import { samplePiece } from '../lib/backend';
+import { follow, Upload } from '../lib/sending';
+import { reportError } from '../lib/usage';
 import { useNav, type Props } from '../lib/nav';
 import { C } from '../theme';
 import { WorkLink } from '../components/cards';
@@ -47,6 +50,8 @@ function guess(kind: MediaKind, me: Profile | null | undefined, only?: Disciplin
 const named = (d: WorkDraft, written: boolean) => d.title.trim() || (written ? d.body.trim().split('\n')[0]!.slice(0, 60) : '') || 'Untitled';
 
 const SOURCES = [['library', 'Photo or video', Images, '#bf3420'], ['camera', 'Take a photo', Camera, '#5b3a86'], ['audio', 'Audio file', Music, '#2c4a8a']] as const;
+/** How long someone waits on this page before the rest goes on without them, in milliseconds. */
+const PATIENCE = 900;
 /** An answer to a members-only work starts out in the same theatre. */
 function Form({ challenge, original, theatreId, placeId, first, friend }: { placeId?: string; first?: boolean; /** Starts chosen, by username. */ friend?: string; challenge?: ChallengeDetail; original?: WorkDetail; theatreId?: string }) {
   const only = challenge?.disciplines.length ? challenge.disciplines : undefined;
@@ -55,7 +60,7 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
   const [media, setMedia] = useState<Prepared | null>(null), [written, setWritten] = useState(false);
   const [part, setPart] = useState(0), [more, setMore] = useState(!!friend), [busy, setBusy] = useState<'file' | 'publish' | null>(null), [error, setError] = useState('');
   const [place, setWhere] = useState(theatreId), [membersOnly, setMembersOnly] = useState(!!original?.membersOnly);
-  const { act } = useAct(), nav = useNav(), { data: me } = useSession();
+  const { say } = useAct(), client = useQueryClient(), nav = useNav(), { data: me } = useSession();
   const { data: all } = useScreenQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
   const mine = all?.filter((t) => t.role) ?? [], where = place ?? (original ? '' : (mine.find((t) => !t.partOf && t.visibility === 'public')?.id ?? '')), theatre = mine.find((t) => t.id === where); // Your own theatre first, so that posting once is enough.
   // A challenge's entries belong to the challenge's theatre.
@@ -64,7 +69,10 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
   const shut = challenge ? all?.find((t) => t.id === challenge.theatreId)?.visibility === 'members' : theatre && (membersOnly || theatre.visibility === 'members'), seen = shut ? `Only members of ${challenge?.theatre?.name ?? theatre?.name} will see it` : 'Everyone can see it';
   const [withIds, setWithIds] = useState<string[] | null>(null), { data: known } = useScreenQuery({ queryKey: ['connections', me?.id], queryFn: () => api.connections() });
   const friends = known?.connected.map((c) => c.person) ?? [], chosen = withIds ?? friends.filter((p) => p.username === friend).map((p) => p.id);
-  const take = (p: Prepared) => { setMedia(p); set({ discipline: guess(p.kind, me, only) }); };
+  // It goes up while they write, and is taken back when they choose something else or leave.
+  const up = useRef<Upload | null>(null), kept = useRef(false), left = useRef(false);
+  useEffect(() => () => { left.current = true; if (!kept.current) up.current?.drop(); }, []);
+  const take = (p: Prepared) => { up.current?.drop(); up.current = new Upload(p); setMedia(p); set({ discipline: guess(p.kind, me, only) }); };
   const pick = async (from: Source) => {
     setBusy('file'); setError('');
     try { const p = await choose(from, setPart); if (p) take(p); } catch (e) { setError(messageOf(e)); }
@@ -75,20 +83,30 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
     if (!written && !media) return setError('Choose a file first.');
     if (written && !draft.body.trim()) return setError('Write something first.');
     setError('');
-    const { file, thumb, width, height, seconds, kind } = written || !media ? { file: null, thumb: null, width: 800, height: 800, seconds: undefined, kind: 'text' } : media;
+    const { width, height, seconds, kind } = written || !media ? { width: 800, height: 800, seconds: undefined, kind: 'text' } : media, upload = written ? null : up.current;
     const fields = toFields({ ...draft, title: named(draft, written) }, written);
-    setBusy('publish');
-    const id = await act(() => api.createWork({ ...fields, ownershipConfirmed: true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, withIds: chosen, ...(spot ? { placeId: spot.id } : {}), file, thumb, width, height, seconds }),
-      challenge ? 'You’re in. Now see what everyone else made.' : original ? `Your answer is up. ${original.owner.displayName} is told.` : undefined);
+    const run = async () => api.createWork({ ...fields, ownershipConfirmed: true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, withIds: chosen, ...(spot ? { placeId: spot.id } : {}), file: null, thumb: null, sent: await upload?.ready(), width, height, seconds });
+    const done = (id: string, late?: boolean) => {
+      upload?.shared();
+      client.invalidateQueries(); // Nobody waits for this: the pages fill in by themselves.
+      const words = challenge ? 'You’re in. Now see what everyone else made.' : original ? `Your answer is up. ${original.owner.displayName} is told.` : late ? 'Your piece is up.' : '';
+      if (words) say(words);
+      track('work_upload', { media_kind: kind, discipline: fields.discipline, tags_count: fields.tags.length });
+      if (chosen.length) track('maker_ask', { from: 'upload' });
+      if (challenge) track('challenge_enter', { media_kind: kind });
+      if (original) track('interpretation_create', { media_kind: kind });
+      return id;
+    };
+    const wrong = (e: unknown) => { if (!(e instanceof KalaError)) { console.warn(e); reportError(e); } return messageOf(e); };
+    setBusy('publish'); kept.current = true;
+    const going = run(), quick = await Promise.race([going.catch((e) => ({ problem: wrong(e) })), new Promise<null>((ok) => { setTimeout(ok, PATIENCE, null); })]);
     setBusy(null);
-    if (!id) return; // The form stays filled, so trying again is one tap.
-    track('work_upload', { media_kind: kind, discipline: fields.discipline, tags_count: fields.tags.length });
-    if (chosen.length) track('maker_ask', { from: 'upload' });
-    if (challenge) track('challenge_enter', { media_kind: kind });
-    if (original) track('interpretation_create', { media_kind: kind });
+    if (quick && typeof quick === 'object') { kept.current = false; if (left.current) upload?.drop(); return setError(quick.problem); } // The form stays filled, so trying again is one tap.
+    const id = quick ? done(quick) : null;
+    if (!id) follow({ title: fields.title, uri: media?.kind === 'image' ? media.uri : undefined, going, run, done: (x) => { done(x, true); }, drop: () => upload?.drop(), messageOf: wrong }); // It finishes while they go on.
     if (challenge) nav.popTo('Challenge', { id: challenge.id });
-    else if (original) nav.replace('Work', { id });
-    else { setArt(null); nav.popTo('Start', { fresh: id, theatre: theatre?.id ?? 'all' }); } // On the whole canvas, so that the new piece is there.
+    else if (original) { if (id) nav.replace('Work', { id }); else nav.popTo('Work', { id: original.id }); }
+    else { setArt(null); nav.popTo('Start', { ...(id ? { fresh: id } : {}), theatre: theatre?.id ?? 'all' }); } // On the whole canvas, so that the new piece is there.
   };
   return (
     <View style={{ gap: 16 }}>
@@ -102,7 +120,7 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
         {media.kind === 'video' && <Video key={media.uri} uri={media.uri} poster={null} width={media.width} height={media.height} title="your video" />}
         {media.kind === 'audio' && <><T w={600} numberOfLines={1}>{media.name}</T><Sound key={media.uri} uri={media.uri} title="your audio" /></>}
       </>}
-      <Button look="bare" wide label="Choose something else" onPress={() => { setMedia(null); write(false); }} style={{ marginVertical: -14 }} />
+      <Button look="bare" wide label="Choose something else" onPress={() => { up.current?.drop(); up.current = null; setMedia(null); write(false); }} style={{ marginVertical: -14 }} />
       <FirstInputs draft={draft} set={set} />
       {more ? <>
       {challenge ? challenge.theatre && <T color={C.muted}>Shown in {challenge.theatre.name}, to {all?.find((t) => t.id === challenge.theatreId)?.visibility === 'members' ? 'its members only' : 'everyone'}.</T> : mine.length > 0 && <View>

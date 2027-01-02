@@ -37,7 +37,7 @@ export function Onboarding({ who, name, onDone }: { who: string; name: string; o
 }
 
 function Steps({ who, saved, onDone }: { who: string; saved: Draft; onDone: (makes: boolean | null) => void }) {
-  const [f, setF] = useState(saved), [adult, setAdult] = useState(false), [terms, setTerms] = useState(false), [count, setCount] = useState(false), [busy, setBusy] = useState(false);
+  const [f, setF] = useState(saved), [terms, setTerms] = useState(false), [count, setCount] = useState(false), [busy, setBusy] = useState(false);
   const { act } = useAct(), nav = useNav(), inset = useSafeAreaInsets(), scroll = useRef<ScrollViewInstance>(null);
   const set = (p: Partial<Draft>) => setF((x) => ({ ...x, ...p }));
   // Lets someone close the app halfway and pick up where they stopped.
@@ -46,7 +46,7 @@ function Steps({ who, saved, onDone }: { who: string; saved: Draft; onDone: (mak
 
   const wellFormed = usernameRule.safeParse(f.username).success;
   const { data: free } = useQuery({ queryKey: ['username', f.username], queryFn: () => api.usernameAvailable(f.username), enabled: wellFormed });
-  const makes = !!f.roles?.includes('performer'), ready = [!!f.roles, f.disciplines.length > 0, !!f.displayName.trim() && wellFormed && free === true && adult && terms][f.step];
+  const makes = !!f.roles?.includes('performer'), ready = [!!f.roles, f.disciplines.length > 0, !!f.displayName.trim() && wellFormed && free === true && terms][f.step];
   const finish = async () => {
     const { step: _s, own: _o, roles, ...rest } = f;
     setBusy(true);
@@ -72,14 +72,13 @@ function Steps({ who, saved, onDone }: { who: string; saved: Draft; onDone: (mak
             <View style={{ flex: 1, padding: 20, justifyContent: 'flex-end', gap: 2 }}><T head size={21} color="#fff">{label}</T></View>
             <View style={{ width: 132, alignItems: 'center', justifyContent: 'center' }}>{tiles.length > 1 ? <View style={{ flexDirection: 'row', borderRadius: 14, overflow: 'hidden', marginRight: 14 }}>{tiles.map((x) => <Tile key={x} letter={x} size={57} />)}</View> : <View style={{ borderRadius: 20, overflow: 'hidden', marginRight: 14 }}><Tile letter={tiles[0]!} size={100} /></View>}</View>
           </Pressable>); })}</View></>}
-        {f.step === 1 && <><Title sub="One is enough.">{makes ? 'What do you make?' : 'What do you love?'}</Title><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{DISCIPLINES.map((d) => { const on = f.disciplines.includes(d), [I, tint] = ARTS[d]; return (
+        {f.step === 1 && <><Title sub="Pick one or more.">{makes ? 'What do you make?' : 'What do you love?'}</Title><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{DISCIPLINES.map((d) => { const on = f.disciplines.includes(d), [I, tint] = ARTS[d]; return (
           <Pressable key={d} accessibilityRole="checkbox" accessibilityLabel={d} accessibilityState={{ checked: on }} onPress={() => set({ disciplines: flip(f.disciplines, d) })} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, height: 100, borderRadius: 20, padding: 14, justifyContent: 'space-between', backgroundColor: on ? tint : C.surface, opacity: pressed ? 0.8 : 1 })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><I size={26} color={on ? C.night : tint} />{on && <Tick size={22} color={C.night} />}</View><T size={15} w={600} color={on ? C.night : C.ink} numberOfLines={2} maxFontSizeMultiplier={1.1} style={{ lineHeight: 19 }}>{d}</T></Pressable>); })}</View></>}
         {f.step === LAST && <><Title>What’s your name?</Title><View style={{ gap: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 24, backgroundColor: C.soft, padding: 16 }}><View style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: C.main }}><T head size={30} color={C.night} maxFontSizeMultiplier={1}>{[...(f.displayName.trim() || '?')][0]!.toUpperCase()}</T></View><View style={{ flex: 1 }}><T head size={21} numberOfLines={1}>{f.displayName.trim() || 'Your name'}</T><T size={13} color={C.muted} numberOfLines={1}>{makes ? 'Artist' : 'Viewer'}{f.disciplines.length > 0 && `, ${f.disciplines.slice(0, 2).join(', ').toLowerCase()}`}</T></View></View>
           <Field label="Name"><Input accessibilityLabel="Name" autoComplete="name" maxLength={60} value={f.displayName} onChangeText={(displayName) => set({ displayName, ...(f.own ? {} : { username: usernameFrom(displayName) }) })} /></Field>
           <Field label="Username" hint={<T size={13} accessibilityLiveRegion="polite" color={wellFormed && free === false ? C.danger : wellFormed && free ? C.main : C.muted} style={{ marginTop: 6 }}>{nameHint}</T>}><Input accessibilityLabel="Username" autoCapitalize="none" autoCorrect={false} autoComplete="off" maxLength={20} value={f.username} onChangeText={(v) => set({ username: v.toLowerCase().trim(), own: true })} /></Field>
-          <View style={{ borderRadius: 20, backgroundColor: C.surface, paddingHorizontal: 14, paddingVertical: 10, gap: 4 }}><Check on={adult} onChange={setAdult}>I’m 18 or older.</Check>
-          <Check on={terms} onChange={setTerms}>I accept the <Go onPress={() => nav.navigate('Legal', { page: 'terms' })}>Terms</Go>, the <Go onPress={() => nav.navigate('Legal', { page: 'privacy' })}>Privacy notice</Go> and the <Go onPress={() => nav.navigate('Legal', { page: 'guidelines' })}>Community Guidelines</Go>.</Check>
+          <View style={{ borderRadius: 20, backgroundColor: C.surface, paddingHorizontal: 14, paddingVertical: 10, gap: 4 }}><Check on={terms} onChange={setTerms}>I accept the <Go onPress={() => nav.navigate('Legal', { page: 'terms' })}>Terms</Go>, the <Go onPress={() => nav.navigate('Legal', { page: 'privacy' })}>Privacy notice</Go> and the <Go onPress={() => nav.navigate('Legal', { page: 'guidelines' })}>Community Guidelines</Go>.</Check>
           <Check on={count} onChange={setCount}>{`Optional: ${USAGE_WORDING}`}</Check></View>
         </View></>}
       </ScrollView>
