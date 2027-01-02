@@ -5,6 +5,7 @@ import { ImagePlus } from 'lucide-react';
 import type { ChallengeDetail, TheatreCard, WorkDetail } from '@kala/types';
 import { track } from '@kala/analytics';
 import { api, messageOf, plural, timing, useAct, useSession } from '../lib/api';
+import { useAhead } from '../lib/ahead';
 import { prepare, type Prepared } from '../lib/media';
 import { toFields, useWorkDraft, WordsInput, WorkInputs } from '../components/WorkForm';
 import { usePlace } from '../components/PlacePick';
@@ -49,8 +50,9 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
   const only = challenge?.disciplines.length ? challenge.disciplines : undefined;
   const { draft, set } = useWorkDraft({ title: '', description: '', discipline: only?.length === 1 ? only[0]! : '', tags: '', noAiTraining: true, ai: 'none', body: '', meaning: '', wantsFeedback: false });
   const [media, setMedia] = useState<Prepared | null>(null), [written, setWritten] = useState(false);
-  const [own, setOwn] = useState(false), [busy, setBusy] = useState(false), [part, setPart] = useState(0), [error, setError] = useState(''), [over, setOver] = useState(false);
+  const [own, setOwn] = useState(false), [busy, setBusy] = useState<'' | 'preparing' | 'sharing'>(''), [part, setPart] = useState(0), [error, setError] = useState(''), [over, setOver] = useState(false);
   const [where, setWhere] = useState(theatreId), [membersOnly, setMembersOnly] = useState(!!original?.membersOnly);
+  const ahead = useAhead();
   const { act } = useAct(), navigate = useNavigate(), { data: me } = useSession();
   const { data: all } = useQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
   // A conversation can lead straight here, as ?with=their-username.
@@ -61,9 +63,9 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
   const place = usePlace(challenge ? challenge.theatreId : theatre?.id);
   const choose = async (file?: File) => {
     if (!file) return;
-    setBusy(true); setError(''); setPart(0);
-    try { const p = await prepare(file, setPart); if (media) URL.revokeObjectURL(media.previewUrl); setMedia(p); } catch (e) { setError(messageOf(e)); }
-    setBusy(false); setPart(0);
+    setBusy('preparing'); setError(''); setPart(0);
+    try { const p = await prepare(file, setPart); if (media) URL.revokeObjectURL(media.previewUrl); setMedia(p); ahead.choose(p); } catch (e) { setError(messageOf(e)); }
+    setBusy(''); setPart(0);
   };
   const write = (on: boolean) => {
     setWritten(on); setError('');
@@ -76,11 +78,13 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
     // A name can come later, so sharing never stops at an empty box.
     const title = draft.title.trim() || (written ? draft.body.trim().split('\n')[0]!.slice(0, 60) : '') || 'Untitled';
     const fields = toFields({ ...draft, title }, written);
-    setBusy(true);
-    const id = await act(async () => api.createWork({ ...fields, placeId: await place.resolve(), ownershipConfirmed: own as true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, withIds: chosen, ...m }),
-      challenge ? 'You’re in. Now see what everyone else made.' : original ? `Your interpretation is up. ${original.owner.displayName} is told.` : 'Your work is up.');
-    setBusy(false);
+    setBusy('sharing');
+    const sending = !written && media ? ahead.file(media) : null;
+    const id = await act(async () => api.createWork({ ...fields, sent: await sending, placeId: await place.resolve(), ownershipConfirmed: own as true, challengeId: challenge?.id, interpretsId: original?.id, theatreId: challenge ? null : theatre?.id, membersOnly: !!theatre && membersOnly, withIds: chosen, ...m }),
+      challenge ? 'You’re in. Now see what everyone else made.' : original ? `Your interpretation is up. ${original.owner.displayName} is told.` : 'Your work is up.', true);
+    setBusy('');
     if (!id) return; // The form stays filled, so trying again is one tap.
+    if (sending) ahead.used(); else ahead.clear();
     track('work_upload', { media_kind: kind, discipline: fields.discipline, tags_count: fields.tags.length });
     if (chosen.length) track('maker_ask', { from: 'upload' });
     if (challenge) track('challenge_enter', { media_kind: kind });
@@ -120,7 +124,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
           <div className="flex flex-wrap gap-2 pb-4">{friends.map((p) => { const on = chosen.includes(p.id); return <Chip key={p.id} on={on} onClick={() => (on || chosen.length < 5) && setWithIds(on ? chosen.filter((x) => x !== p.id) : [...chosen, p.id])}>{p.displayName}</Chip>; })}</div>
         </details>}
         <Check checked={own} onChange={setOwn}>I made this work, or I have the right to share it.</Check>
-        <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Preparing…' : 'Publish'}</Button>
+        <Button type="submit" className="w-full" disabled={!!busy}>{busy === 'preparing' ? 'Preparing…' : busy ? 'Sharing…' : 'Publish'}</Button>
       </div>
     </form>
   );

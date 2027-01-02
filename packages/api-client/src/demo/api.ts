@@ -370,6 +370,7 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
     const a = need().id, rest = rows.filter((r) => !(r.a === a && r.b === b));
     return on ? [...rest, { a, b, at: iso() } as T] : rest;
   };
+  const ahead = new Map<string, { file: Blob; thumb: Blob | null }>(); // Sent, but not part of a work yet.
   const putFile = (f: Blob) => { const id = uid(); d.files[id] = f; return `file:${id}`; };
   const notSelf = (id: string) => { if (id === need().id) throw new KalaError('not_allowed', 'You can’t do that with your own profile.'); return seenPerson(id); };
   const addItem = (collectionId: string, workId: string) => {
@@ -618,7 +619,14 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
         moreByOwner: works().filter((x) => x.ownerId === w.ownerId && x.id !== id).sort(by((x) => x.createdAt)).slice(0, 4).map((x) => toWork(x)),
       };
     }),
-    createWork: write(({ file, thumb, width, height, seconds, withIds = [], ...fields }) => {
+    async sendFile({ file, thumb, seconds }) {
+      const kind = checkFile(file, seconds), id = (needPosting(), uid());
+      ahead.set(id, { file, thumb });
+      return { id, kind, mediaPath: id, thumbPath: thumb && `${id}-thumb` };
+    },
+    async dropFile({ id }) { ahead.delete(id); },
+    createWork: write(({ width, height, seconds, sent, withIds = [], ...input }) => {
+      const { file, thumb, ...fields } = { ...input, ...(sent && ahead.get(sent.id)) };
       const p = needPosting();
       limit(d.works.filter((w) => w.ownerId === p.id && age(w.createdAt) < DAY).length, LIMITS.uploadsPerDay, 'uploads today');
       const f = check(newWork, fields), mediaKind = file ? checkFile(file, seconds) : 'text';
@@ -636,7 +644,8 @@ export function createDemoApi(store: Store, now: () => number = Date.now): DemoA
       const original = f.interpretsId ? works().find((w) => w.id === f.interpretsId) : undefined;
       if (f.interpretsId && !original) throw new KalaError('not_available', 'The work you’re interpreting isn’t available.');
       if (original?.ownerId === p.id) throw new KalaError('not_allowed', 'Interpretations are for other people’s work.');
-      const id = uid();
+      const id = sent?.id ?? uid();
+      ahead.delete(id);
       d.works.push({ id, ownerId: p.id, ...f, theatreId, membersOnly, body: file ? '' : f.body!, mediaKind, width, height, hidden: false, picked: false, createdAt: iso(), media: file && putFile(file), thumb: thumb && putFile(thumb) });
       if (original) notify(original.ownerId, 'interpretation', { workId: id, text: original.title });
       for (const who of withIds) try { askMaker(d.works.at(-1)!, who); } catch { /* the work is up either way */ }
