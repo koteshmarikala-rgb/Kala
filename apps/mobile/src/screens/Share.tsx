@@ -106,7 +106,7 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
     if (!id) follow({ title: fields.title, uri: media?.kind === 'image' ? media.uri : undefined, going, run, done: (x) => { done(x, true); }, drop: () => upload?.drop(), messageOf: wrong }); // It finishes while they go on.
     if (challenge) nav.popTo('Challenge', { id: challenge.id });
     else if (original) { if (id) nav.replace('Work', { id }); else nav.popTo('Work', { id: original.id }); }
-    else { setArt(null); nav.popTo('Start', { ...(id ? { fresh: id } : {}), theatre: theatre?.id ?? 'all' }); } // On the whole canvas, so that the new piece is there.
+    else { setArt(null); nav.popTo('Start', { ...(id ? { fresh: id } : {}), theatre: 'all' }); } // On the whole canvas, so that the new piece is there.
   };
   return (
     <View style={{ gap: 16 }}>
