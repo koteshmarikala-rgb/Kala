@@ -46,7 +46,7 @@ for n in re.findall(r'<node [^>]*>', open('/tmp/ui.xml', encoding='utf8').read()
     if re.search(r'content-desc=\"(Video|Media|Photo) (taken|item)?', n) :
         a, b, c, d = map(int, re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n).groups()); print((a + c) // 2, (b + d) // 2); break")
   [ -n "${x:-}" ] && adb shell input tap "$x" "$y" || { echo "No video in the gallery:"; grep -o 'content-desc="[^"]*"' /tmp/ui.xml | sort -u | head -40; }
-  for _ in $(seq 20); do sleep 3; if say "Choose something else"; then shot "6-$2"; echo "$2: ready to share"; return; fi; if say "be opened. It may" || say "still too large"; then break; fi; done
+  for _ in $(seq 90); do sleep 3; if say "Choose something else"; then shot "6-$2"; echo "$2: ready to share"; return; fi; if say "be opened. It may" || say "still too large"; then break; fi; done
   shot "6-$2"; echo "$2: NOT ready to share"; missing=1
 }
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -54,6 +54,8 @@ video "$here/modules/kala-video/android/src/androidTest/assets/large.mp4" h264
 video "$here/modules/kala-video/android/src/androidTest/assets/hevc.mp4" hevc
 # No phone can read this kind (4:4:4 colour), so it has to go as it is.
 video "$here/modules/kala-video/android/src/androidTest/assets/unusual.mp4" unusual
+# A trailer from a video editor: three quarters of a minute, upright, and just under the largest size. It is made here because it is too large to keep.
+[ -f /tmp/trailer.mp4 ] && video /tmp/trailer.mp4 trailer
 adb logcat -d | grep "KALA media\|KalaVideo" | cut -c1-300 | tail -40
 adb logcat -d > /tmp/log.txt; grep -E "ReactNativeJS|FATAL|AndroidRuntime" /tmp/log.txt | tail -60 | tee "$out/android-log.txt"
 if grep -q "FATAL EXCEPTION" /tmp/log.txt || [ -z "$(adb shell pidof $id)" ] || [ $missing = 1 ]; then echo "The app didn't hold up."; exit 1; fi

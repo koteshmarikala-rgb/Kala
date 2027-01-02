@@ -42,6 +42,12 @@ jobs:
           ./gradlew :kala-video:assembleDebugAndroidTest --no-daemon -PreactNativeArchitectures=x86_64
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/kala.apk"
           ls -la "$GITHUB_WORKSPACE/kala.apk"
+      - name: Make a long test video
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg >/dev/null
+          ffmpeg -v error -f lavfi -i testsrc2=s=1080x1920:r=30:d=45 -f lavfi -i sine=440:d=45 -vf noise=alls=12:allf=t -c:v libx264 -preset ultrafast -b:v 8900k -maxrate 9000k -bufsize 9000k -pix_fmt yuv420p -c:a aac -ac 2 -b:a 256k -movflags +faststart /tmp/plain.mp4
+          python3 apps/mobile/scripts/add-credentials.py /tmp/plain.mp4 /tmp/trailer.mp4
+          ls -la /tmp/trailer.mp4
       - name: Let the virtual phone use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
