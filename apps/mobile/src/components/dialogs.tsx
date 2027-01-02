@@ -19,7 +19,7 @@ export function CollectionForm({ initial, theatreId = '', submit, onSubmit }: { 
     <Field label="Name"><Input accessibilityLabel="Name" autoFocus maxLength={80} placeholder="Things that sound like rain" value={f.title} onChangeText={(title) => setF({ ...f, title })} /></Field>
     <Field label="What ties it together (optional)"><Input accessibilityLabel="What ties it together" rows={2} maxLength={500} value={f.description} onChangeText={(description) => setF({ ...f, description })} /></Field>
     {!initial && mine.length > 0 && <Field label="Who puts it together?"><Select label="Who puts it together?" value={where} options={[['', 'Only me'], ...mine.map((t) => [t.id, `Everyone in ${t.name}`] as const)]} onChange={setWhere} /></Field>}
-    {shared ? theatre && <T color={C.deep}>Every member can add works. {theatre.visibility === 'members' ? 'Only members can see it.' : 'Anyone can see it.'}</T> : <Check on={f.isPublic} onChange={(isPublic) => setF({ ...f, isPublic })}>Public. Anyone with the link can see it, and it helps KALA introduce you.</Check>}
+    {shared ? theatre && <T color={C.deep}>Every member can add works. {theatre.visibility === 'members' ? 'Only members can see it.' : 'Anyone can see it.'}</T> : <Check on={f.isPublic} onChange={(isPublic) => setF({ ...f, isPublic })}>Anyone can see it</Check>}
     <Button wide busy={busy} label={submit} onPress={async () => { setBusy(true); await onSubmit({ ...f, theatreId: where || null }); setBusy(false); }} />
   </>;
 }
@@ -65,7 +65,7 @@ export function ConnectSheet({ person, source, onClose }: { person: Profile; sou
   );
 }
 
-export function ReportSheet({ type, id, what, hint, onClose }: { type: ReportTarget; id: string; what: string; hint?: string; onClose: () => void }) {
+export function ReportSheet({ type, id, what, hint, tip, onClose }: { type: ReportTarget; id: string; what: string; hint?: string; tip?: string; onClose: () => void }) {
   const { act } = useAct();
   const [reason, setReason] = useState<ReportReason | null>(null), [note, setNote] = useState(''), [busy, setBusy] = useState(false);
   const send = async () => {
@@ -76,8 +76,8 @@ export function ReportSheet({ type, id, what, hint, onClose }: { type: ReportTar
     if (ok) { track('report_submit', { reason, target_type: type }); onClose(); }
   };
   return (
-    <Sheet title={`Report ${what}`} onClose={onClose}>
-      <T color={C.muted}>Reports are private. The person you report isn’t told who sent it.{hint && ` ${hint}`}</T>
+    <Sheet title={`Report ${what}`} tip={tip} onClose={onClose}>
+      <T color={C.muted}>They aren’t told who sent this.{hint && ` ${hint}`}</T>
       <View>{Object.entries(REPORT_REASONS).map(([k, label]) => <Radio key={k} label={label} on={reason === k} onPress={() => setReason(k as ReportReason)} />)}</View>
       <Field label="Anything that helps us check (optional)"><Input accessibilityLabel="Anything that helps us check" rows={3} maxLength={1000} value={note} onChangeText={setNote} /></Field>
       <Button wide busy={busy} disabled={!reason} label="Send report" onPress={send} />
@@ -108,8 +108,8 @@ export function ChallengeForm({ initial, theatre, submit, onSubmit }: { initial?
     <Day label="First day" value={f.first} onChange={(first) => set({ first, last: f.last < first ? first : f.last })} />
     <Day label="Last day" value={f.last} onChange={(last) => set({ last: last < f.first ? f.first : last })} />
     <Field label="How long does it take? (optional)"><Select label="How long does it take?" value={f.minutes ? String(f.minutes) : ''} options={[['', 'Don’t say'], ...TIMES.map(([m, label]) => [String(m), label] as const)]} onChange={(m) => set({ minutes: m ? Number(m) : null })} /></Field>
-    <Field label="What’s enough? (optional)" hint="The less people need, the easier it is to join in."><Input accessibilityLabel="What’s enough?" maxLength={80} placeholder="A phone camera is enough" value={f.needs} onChangeText={(needs) => set({ needs })} /></Field>
-    {theatre && <Check on={f.openToAll} onChange={(openToAll) => set({ openToAll })}>{`Let people outside ${theatre.name} take part, if they can see the theatre`}</Check>}
+    <Field label="What’s enough? (optional)" tip="The less people need, the easier it is to join in."><Input accessibilityLabel="What’s enough?" maxLength={80} placeholder="A phone camera is enough" value={f.needs} onChangeText={(needs) => set({ needs })} /></Field>
+    {theatre && <Check on={f.openToAll} onChange={(openToAll) => set({ openToAll })}>{`Open to people outside ${theatre.name}`}</Check>}
     <Field label="Art forms, or none to welcome all"><Chips>{DISCIPLINES.map((d) => <Chip key={d} label={d} on={f.disciplines.includes(d)} onPress={() => set({ disciplines: flip(f.disciplines, d) })} />)}</Chips></Field>
     <Button wide busy={busy} label={submit} onPress={save} />
   </>;
@@ -136,17 +136,17 @@ export const toFields = ({ body, ai, ...d }: WorkDraft, written: boolean): WorkF
   ({ ...d, ...(ai ? { ai } : {}), discipline: d.discipline as Discipline, tags: d.tags.split(',').map((t) => t.trim()).filter((t) => t.replace('#', '')), ...(written ? { body } : {}) });
 type Inputs = { draft: WorkDraft; set: (p: Partial<WorkDraft>) => void };
 export const WordsInput = ({ draft, set }: Inputs) => <Field label="Your words"><Input accessibilityLabel="Your words" rows={10} maxLength={10000} placeholder="A poem, a story, a scene, a few lines" value={draft.body} onChangeText={(body) => set({ body })} style={{ fontSize: 19 }} /></Field>;
-const Title = ({ draft, set, optional }: Inputs & { optional?: boolean }) => <Field label={optional ? 'Title (optional)' : 'Title'}><Input accessibilityLabel="Title" maxLength={120} value={draft.title} onChangeText={(title) => set({ title })} /></Field>;
-const Means = ({ draft, set }: Inputs) => <Field label="What does it mean to you? (optional)" hint="People say what they felt first. Then they read this."><Input accessibilityLabel="What does it mean to you?" rows={2} maxLength={1000} placeholder="A line or two is enough" value={draft.meaning} onChangeText={(meaning) => set({ meaning })} /></Field>;
+const Title = ({ draft, set, optional }: Inputs & { optional?: boolean }) => <Field label="Title"><Input accessibilityLabel="Title" placeholder={optional ? 'Optional' : undefined} maxLength={120} value={draft.title} onChangeText={(title) => set({ title })} /></Field>;
+const Means = ({ draft, set }: Inputs) => <Field label="What does it mean to you?" tip="People say what they felt first. Then they read this."><Input accessibilityLabel="What does it mean to you?" rows={2} maxLength={1000} placeholder="Optional" value={draft.meaning} onChangeText={(meaning) => set({ meaning })} /></Field>;
 /** Asked every time, because people who look want to know. */
-const Made = ({ draft, set }: Inputs) => <Field label="How was it made?" hint="Shown with your work. Fixing light, colour or sound doesn’t count as AI help."><Chips>{(Object.keys(AI_USES) as AiUse[]).map((k) => <Chip key={k} label={AI_USES[k]} on={draft.ai === k} onPress={() => set({ ai: k })} />)}</Chips></Field>;
+const Made = ({ draft, set }: Inputs) => <Field label="How was it made?" tip="Shown with your work. Fixing light, colour or sound doesn’t count as AI help."><Chips>{(Object.keys(AI_USES) as AiUse[]).map((k) => <Chip key={k} label={AI_USES[k]} on={draft.ai === k} onPress={() => set({ ai: k })} />)}</Chips></Field>;
 /** For a new piece. The title and the meaning can come later. */
 export const FirstInputs = (p: Inputs) => <><Title {...p} optional /><Means {...p} /><Made {...p} /></>;
 /** Everything that has a sensible answer already. `only` limits the art forms, for a challenge that asks for certain ones. */
 export const MoreInputs = ({ draft, set, only }: Inputs & { only?: Discipline[] }) => <>
   <Field label="Art form"><Select label="Art form" value={draft.discipline} options={(only ?? DISCIPLINES).map((d) => [d, d] as const)} onChange={(discipline) => set({ discipline })} /></Field>
-  <Field label="The story behind it (optional)"><Input accessibilityLabel="The story behind it" rows={3} maxLength={2000} value={draft.description} onChangeText={(description) => set({ description })} /></Field>
-  <Field label="Tags" hint="Separate with commas, up to 10. Tags are how people with the same taste find you."><Input accessibilityLabel="Tags" autoCapitalize="none" value={draft.tags} onChangeText={(tags) => set({ tags })} placeholder="monsoon, street photography" /></Field>
+  <Field label="The story behind it"><Input accessibilityLabel="The story behind it" placeholder="Optional" rows={3} maxLength={2000} value={draft.description} onChangeText={(description) => set({ description })} /></Field>
+  <Field label="Tags" tip="Separate with commas, up to 10. Tags are how people with the same taste find you."><Input accessibilityLabel="Tags" autoCapitalize="none" value={draft.tags} onChangeText={(tags) => set({ tags })} placeholder="monsoon, street photography" /></Field>
   <Check on={draft.wantsFeedback} onChange={(wantsFeedback) => set({ wantsFeedback })}>I’d welcome suggestions on this one</Check>
   <Check on={draft.noAiTraining} onChange={(noAiTraining) => set({ noAiTraining })}>Mark this work “No AI training”</Check>
 </>;

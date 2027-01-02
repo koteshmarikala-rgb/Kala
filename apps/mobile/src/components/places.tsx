@@ -73,7 +73,7 @@ export function PlaceForm({ theatreId, place, onDone, onClose }: { theatreId: st
   };
   return (
     <Sheet title={place ? 'Rename this place' : 'Add a place'} onClose={onClose}>
-      <Field label="What do people call it?" hint={place ? undefined : 'Somewhere people make or show things. Not a home, or anywhere private.'}><Input accessibilityLabel="Name of the place" autoFocus maxLength={LONGEST} placeholder="Open-air theatre" value={name} onChangeText={setName} /></Field>
+      <Field label="What do people call it?" hint={place ? undefined : 'Not a home, or anywhere private.'} tip={place ? undefined : 'Somewhere people make or show things, such as the canteen or the open-air theatre.'}><Input accessibilityLabel="Name of the place" autoFocus maxLength={LONGEST} placeholder="Open-air theatre" value={name} onChangeText={setName} /></Field>
       <Button wide big busy={busy} disabled={!name.trim()} label={place ? 'Save' : 'Put it on the map'} onPress={save} />
     </Sheet>
   );
@@ -84,7 +84,7 @@ export function PlaceInput({ theatreId, value, onChange }: { theatreId: string; 
   const { data: all, isError } = usePlaces(theatreId), [adding, setAdding] = useState(false);
   if (!all || isError) return null;
   return (
-    <Field label="Where was it made? (optional)" hint="It shows on the map at that place. KALA never uses your phone’s location.">
+    <Field label="Where was it made? (optional)" tip="It shows on the map at that place. KALA never uses your phone’s location.">
       <Chips>{all.map((p) => <Chip key={p.id} label={p.name} on={value === p.id} onPress={() => onChange(value === p.id ? null : p.id)} />)}<Chip label="Add a place" on={false} onPress={() => setAdding(true)} /></Chips>
       {adding && <PlaceForm theatreId={theatreId} onDone={onChange} onClose={() => setAdding(false)} />}
     </Field>

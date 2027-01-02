@@ -78,8 +78,8 @@ export function PostUpdate({ kind, theatre, onClose }: { kind: UpdateFields['kin
   return (
     <Sheet title={news ? 'Share arts news' : theatre ? `News for ${theatre.name}` : 'News from KALA'} onClose={onClose}>
       {news && address}
-      {news ? <Field label="Headline" hint="Write it in a few words of your own. Readers go to the website for the rest."><Input accessibilityLabel="Headline" maxLength={200} value={body} onChangeText={setBody} /></Field>
-        : <Field label="What’s the news?" hint={theatre ? 'A meeting, a show, a thank-you. Members see it on their homepage.' : 'Every member sees it on their homepage.'}><Input accessibilityLabel="What’s the news?" autoFocus rows={5} maxLength={1000} value={body} onChangeText={setBody} /></Field>}
+      {news ? <Field label="Headline" tip="Write it in a few words of your own. Readers go to the website for the rest."><Input accessibilityLabel="Headline" maxLength={200} value={body} onChangeText={setBody} /></Field>
+        : <Field label="What’s the news?" tip={theatre ? 'A meeting, a show, a thank-you. Members see it on their homepage.' : 'Every member sees it on their homepage.'}><Input accessibilityLabel="What’s the news?" autoFocus rows={5} maxLength={1000} value={body} onChangeText={setBody} /></Field>}
       {!news && address}
       <Button wide busy={busy} disabled={!body.trim()} label="Post" onPress={post} />
     </Sheet>

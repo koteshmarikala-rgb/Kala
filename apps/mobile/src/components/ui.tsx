@@ -3,7 +3,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, Re
 import { Image, type ImageContentFit, type ImageStyle } from 'expo-image';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { Check as Tick, ChevronDown, ChevronRight, X } from 'lucide-react-native';
+import { Check as Tick, ChevronDown, ChevronRight, Info, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Profile } from '@kala/types';
 import { messageOf, Toast } from '../lib/app';
@@ -54,15 +54,34 @@ export const Pill = ({ children, bg = C.main, color = C.night, icon: I }: { chil
 );
 export const Founding = () => <Pill>Founding member</Pill>;
 
+/** An "i" that opens an explanation in a small pop-up. Never opens by itself. What people must know before they act stays on the page. */
+export function Tip({ title, children, color = C.muted }: { title: string; children: string; color?: string }) {
+  const [open, setOpen] = useState(false), close = () => setOpen(false);
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={`What’s this? ${title}`} hitSlop={6} onPress={() => setOpen(true)} style={({ pressed }) => ({ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}><Info size={20} color={color} /></Pressable>
+      {open && <Modal transparent visible animationType="fade" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }}>
+          <Pressable accessibilityLabel="Close" onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,5,20,0.75)' }]} />
+          <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 360, maxHeight: '80%', borderRadius: 28, backgroundColor: '#fff', padding: 22, gap: 14 }}>
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}><Heading size={23} color={C.night} style={{ lineHeight: 28 }}>{title}</Heading><T size={17} color="#4d4763">{children}</T></ScrollView>
+            <Button big wide label="Got it" onPress={close} />
+          </View>
+        </View>
+      </Modal>}
+    </>
+  );
+}
+
 /** A panel that slides up from the bottom. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, tip, onClose, children }: { title: string; tip?: string; onClose: () => void; children: ReactNode }) {
   const inset = useSafeAreaInsets();
   return (
     <Modal transparent visible animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,5,20,0.7)' }]} />
         <View accessibilityViewIsModal style={[s.sheet, { marginTop: inset.top + 24 }]}>
-          <View style={s.sheetHead}><Heading size={22} style={{ flex: 1 }}>{title}</Heading><IconButton label="Close" icon={X} onPress={onClose} /></View>
+          <View style={s.sheetHead}><View style={[s.tipped, { flex: 1 }]}><Heading size={22} style={{ flexShrink: 1 }}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View><IconButton label="Close" icon={X} onPress={onClose} /></View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: inset.bottom + 20, gap: 16 }}>{children}</ScrollView>
         </View>
         <Toast />
@@ -84,8 +103,8 @@ export const Confirm = ({ title, children, action, onYes, onClose }: { title: st
   <Sheet title={title} onClose={onClose}><T color={C.muted}>{children}</T><Button look="danger" wide label={action} onPress={onYes} /><Button look="bare" wide label="Cancel" onPress={onClose} /></Sheet>
 );
 
-export const Field = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => (
-  <View><T w={500} style={{ marginBottom: 6 }}>{label}</T>{children}{hint ? typeof hint === 'string' ? <T size={14} color={C.muted} style={{ marginTop: 6 }}>{hint}</T> : hint : null}</View>
+export const Field = ({ label, hint, tip, children }: { label: string; /** What people must know, always in sight. */ hint?: ReactNode; /** Anything else, behind an "i". */ tip?: string; children: ReactNode }) => (
+  <View><View style={[s.tipped, { marginBottom: tip ? 0 : 6 }]}><T w={500} style={{ flexShrink: 1 }}>{label}</T>{!!tip && <Tip title={label.replace(' (optional)', '')}>{tip}</Tip>}</View>{children}{hint ? typeof hint === 'string' ? <T size={14} color={C.muted} style={{ marginTop: 6 }}>{hint}</T> : hint : null}</View>
 );
 export function Input({ rows, style, ...p }: TextInputProps & { rows?: number; style?: StyleProp<TextStyle> }) {
   const [on, setOn] = useState(false);
@@ -120,8 +139,8 @@ export function Select<V extends string>({ label, value, options, onChange, plac
   );
 }
 
-export const Empty = ({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) => (
-  <View style={s.empty}><Heading size={23} center>{title}</Heading>{!!children && <T center color={C.deep}>{children}</T>}{action && <View style={{ marginTop: 8, alignItems: 'center' }}>{action}</View>}</View>
+export const Empty = ({ title, tip, children, action }: { title: string; tip?: string; children?: ReactNode; action?: ReactNode }) => (
+  <View style={s.empty}><View style={[s.tipped, { justifyContent: 'center' }]}><Heading size={23} center style={{ flexShrink: 1 }}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View>{!!children && <T center color={C.deep}>{children}</T>}{action && <View style={{ marginTop: 8, alignItems: 'center' }}>{action}</View>}</View>
 );
 /** Loading, error and ready states for anything fetched. */
 export function Load<X>({ q, children }: { q: UseQueryResult<X>; children: (data: X) => ReactNode }) {
@@ -143,7 +162,7 @@ export function Page({ children, top, foot, bare, back = C.canvas }: { children:
     </KeyboardAvoidingView>
   );
 }
-export const Title = ({ children, sub }: { children: string; sub?: string }) => <View style={{ marginBottom: 20 }}><Heading size={34}>{children}</Heading>{!!sub && <T size={17} color={C.muted} style={{ marginTop: 8 }}>{sub}</T>}</View>;
+export const Title = ({ children, sub, tip }: { children: string; sub?: string; tip?: string }) => <View style={{ marginBottom: 20 }}><View style={s.tipped}><Heading size={34} style={{ flexShrink: 1 }}>{children}</Heading>{!!tip && <Tip title={children}>{tip}</Tip>}</View>{!!sub && <T size={17} color={C.muted} style={{ marginTop: 8 }}>{sub}</T>}</View>;
 /** A section with nothing in it isn't shown. */
 export const Section = ({ title, show, more, children }: { title: string; show: number; more?: () => void; children: ReactNode }) => show ? (
   <View style={{ marginBottom: 40 }}>
@@ -160,14 +179,15 @@ export const Way = ({ label, sub, icon: I, back, onPress }: { label: string; sub
 );
 
 /** One of a few big choices, two beside each other. */
-export const Tile2 = ({ label, sub, icon: I, tint, full, onPress }: { label: string; sub?: string; icon: Icon; tint: string; /** Filled with its colour, for the choices a page is about. */ full?: boolean; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : label} onPress={onPress} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: full ? 150 : 112, borderRadius: 22, padding: 16, gap: 10, justifyContent: 'space-between', backgroundColor: full ? tint : C.surface, opacity: pressed ? 0.75 : 1 })}><I size={full ? 38 : 27} color={full ? '#fff' : tint} /><View><T head size={full ? 22 : 19} numberOfLines={2} maxFontSizeMultiplier={1.2}>{label}</T>{!!sub && <T size={14} color={full ? '#fff' : C.muted} numberOfLines={1} maxFontSizeMultiplier={1.2}>{sub}</T>}</View></Pressable>
+export const Tile2 = ({ label, sub, count, icon: I, tint, full, onPress }: { label: string; sub?: string; /** How many are inside. Nothing shows for none. */ count?: number; icon: Icon; tint: string; /** Filled with its colour, for the choices a page is about. */ full?: boolean; onPress: () => void }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : count ? `${label}, ${count}` : label} onPress={onPress} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: full ? 150 : 112, borderRadius: 22, padding: 16, gap: 10, justifyContent: 'space-between', backgroundColor: full ? tint : C.surface, opacity: pressed ? 0.75 : 1 })}><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><I size={full ? 38 : 27} color={full ? '#fff' : tint} />{!!count && <T head size={22} color={C.deep} maxFontSizeMultiplier={1.2}>{count.toLocaleString('en-IN')}</T>}</View><View><T head size={full ? 22 : 19} numberOfLines={2} maxFontSizeMultiplier={1.2}>{label}</T>{!!sub && <T size={14} color={full ? '#fff' : C.muted} numberOfLines={1} maxFontSizeMultiplier={1.2}>{sub}</T>}</View></Pressable>
 );
 /** A few `Tile2`s. */
 export const Tiles = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{children}</View>;
 
 const s = StyleSheet.create({
   centre: { alignItems: 'center', justifyContent: 'center' },
+  tipped: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   button: { minHeight: 46, paddingHorizontal: 20, borderRadius: 28, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 1, right: 0, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 4, backgroundColor: C.terracotta, alignItems: 'center', justifyContent: 'center' },

@@ -84,7 +84,7 @@ function Detail({ w, beside, after, said, asking, onAsk, open, setOpen, comment 
         {w.hidden && <Notice>Moderators have hidden this work. Only its artist and KALA moderators can see it.</Notice>}
         <View {...beside.hand} style={{ marginHorizontal: -16 }}><Shown w={w} url={w.mediaUrl} wide={width} tall={tall} onPlay={() => track('video_play', { discipline: w.discipline })} /></View>
         <View {...beside.hand} style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -8, marginTop: w.mediaKind === 'image' ? -14 : 0 }}>{(beside.before || beside.after) && <Step label="Previous work" icon={ChevronLeft} on={beside.before} onPress={() => beside.go(-1)} />}<View style={{ flex: 1, gap: 2 }}><Heading center size={30} style={{ lineHeight: 36 }}>{w.title.replace(/ (\S{1,12})$/, '\u00a0$1')}</Heading><T center size={16} color={C.muted} style={{ lineHeight: 23 }}>by <Names w={w} me={me?.id} size={16} />, {ago(w.createdAt).replaceAll(' ', '\u00a0')}</T>{w.ai && w.ai !== 'none' && <T center size={16} w={600}>{AI_LABELS[w.ai]}</T>}</View>{(beside.before || beside.after) && <Step label="Next work" icon={ChevronRight} on={beside.after} onPress={() => beside.go(1)} />}</View>
-        {w.askedToMake && <View style={{ borderRadius: 20, backgroundColor: C.main, padding: 18, gap: 10 }}><T head size={22} color={C.night} style={{ lineHeight: 27 }}>Did you make this with {name}?</T><T color={C.night}>Say yes, and your name goes beside theirs. It shows on your page too, and you can take it off at any time.</T>
+        {w.askedToMake && <View style={{ borderRadius: 20, backgroundColor: C.main, padding: 18, gap: 10 }}><T head size={22} color={C.night} style={{ lineHeight: 27 }}>Did you make this with {name}?</T><T color={C.night}>Your name goes beside theirs, and it shows on your page too.</T>
           <View style={{ flexDirection: 'row', gap: 10 }}><Button big look="white" label="Yes, add my name" onPress={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')} style={{ flex: 1 }} /><Button big look="bare" color={C.night} label="No" onPress={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')} /></View></View>}
         {w.asked.length > 0 && <T accessibilityRole="button" color={C.muted} onPress={() => setOpen('makers')} style={{ marginTop: -8, paddingVertical: 6, textDecorationLine: 'underline' }}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</T>}
         {ours ? <><Answers w={w} /><Meaning w={w} name={mine ? undefined : name} onEdit={() => setOpen('edit')} /></> : !w.askedToMake && <Feel w={w} asking={asking} onAsk={onAsk} />}
@@ -131,7 +131,7 @@ function Detail({ w, beside, after, said, asking, onAsk, open, setOpen, comment 
 
 /** What the artist said it means. */
 const Meaning = ({ w, name, onEdit }: { w: WorkDetail; /** The owner's, for someone who made it with them. */ name?: string; onEdit: () => void }) =>
-  name ? !!w.meaning && <Quiet><T size={15} w={600} color={C.muted}>What it means to {name}</T><T head size={20} style={{ lineHeight: 27 }}>{w.meaning}</T></Quiet> : <Pressable accessibilityRole="button" onPress={onEdit}><Quiet><T size={15} w={600} color={C.muted}>What it means to you</T>{w.meaning ? <T head size={20} style={{ lineHeight: 27 }}>{w.meaning}</T> : <T color={C.main} w={600}>Add it. People read it after they’ve said what they saw.</T>}</Quiet></Pressable>;
+  name ? !!w.meaning && <Quiet><T size={15} w={600} color={C.muted}>What it means to {name}</T><T head size={20} style={{ lineHeight: 27 }}>{w.meaning}</T></Quiet> : <Pressable accessibilityRole="button" onPress={onEdit}><Quiet><T size={15} w={600} color={C.muted}>What it means to you</T>{w.meaning ? <T head size={20} style={{ lineHeight: 27 }}>{w.meaning}</T> : <T color={C.main} w={600}>Add it</T>}</Quiet></Pressable>;
 
 function EditWork({ w, onClose }: { w: WorkDetail; onClose: () => void }) {
   const { act } = useAct(), [busy, setBusy] = useState(false), [membersOnly, setMembersOnly] = useState(w.membersOnly), [placeId, setPlaceId] = useState(w.place?.id ?? null);
@@ -177,7 +177,7 @@ function Comments({ w, now }: { w: WorkDetail; now?: boolean }) {
   const { data: me } = useSession();
   return (
   <View style={{ marginTop: 8, borderTopWidth: 1, borderColor: C.line, paddingTop: 22 }}>
-    <Heading size={21}>{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</Heading>{w.wantsFeedback && w.ownerId !== me?.id && !w.isMaker && <T color={C.deep} style={{ marginTop: 6 }}>{firstName(w.owner)} would welcome suggestions. Say what works first.</T>}<CommentBox workId={w.id} now={now} invited={w.wantsFeedback && w.ownerId !== me?.id && !w.isMaker} />
+    <Heading size={21}>{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</Heading>{w.wantsFeedback && w.ownerId !== me?.id && !w.isMaker && <T color={C.deep} style={{ marginTop: 6 }}>{firstName(w.owner)} would welcome suggestions.</T>}<CommentBox workId={w.id} now={now} invited={w.wantsFeedback && w.ownerId !== me?.id && !w.isMaker} />
     {w.comments.map((c) => <One key={c.id} c={c} w={w} />)}
   </View>
   );

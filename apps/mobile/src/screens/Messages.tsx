@@ -23,7 +23,7 @@ export function Messages() {
       {!!badges?.requests && <Pressable accessibilityRole="link" onPress={() => nav.navigate('Connections')} style={{ borderRadius: 22, backgroundColor: C.main, padding: 18, marginBottom: 12 }}><T head size={20} color={C.night}>{plural(badges.requests, 'person wants', 'people want')} to connect with you</T></Pressable>}
       <Load q={q}>{(cards) => {
         const shown = cards.filter((c) => `${c.person.displayName} ${c.person.username}`.toLocaleLowerCase().includes(term));
-        if (!cards.length) return <Empty title="No conversations yet" action={<Button label="Find people" onPress={() => nav.navigate('Discover', { tab: 'artists' })} />}>You can write to people once you’re connected.</Empty>;
+        if (!cards.length) return <Empty title="No conversations yet" action={<Button label="Find people" onPress={() => nav.navigate('Discover', { tab: 'artists' })} />} tip="You can write to people once you’re connected." />;
         return <>
           {cards.length > 5 && <Input accessibilityLabel="Search people" placeholder="Search people" autoCorrect={false} value={find} onChangeText={setFind} />}
           {shown.map((c) => (
@@ -77,9 +77,9 @@ export function Conversation({ route: { params: { username } }, navigation }: Pr
               </View>
             </View>
           );
-        }} /> : <View style={{ flex: 1, padding: 32, justifyContent: 'center' }}><T size={17} center color={C.muted}>{canSend ? `You’re connected with ${person.displayName}. Say what you’d like to make, or what you liked in their work.` : 'No messages here.'}</T></View>}
+        }} /> : <View style={{ flex: 1, padding: 32, justifyContent: 'center' }}><T size={17} center color={C.muted}>{canSend ? `Say hello to ${person.displayName}` : 'No messages here.'}</T></View>}
       <View style={{ borderTopWidth: 1, borderColor: C.line, paddingBottom: inset.bottom }}>{canSend ? <Compose to={person} /> : <T center color={C.muted} style={{ padding: 18 }}>You can write to each other when you’re connected. <Go onPress={() => nav.push('Profile', { username })}>See their profile</Go></T>}</View>
-      {reporting && <ReportSheet type="message" id={reporting.id} what="this message" hint="Moderators will see this one message, not the rest of your conversation. To stop hearing from someone, block them on their profile." onClose={() => setReporting(null)} />}
+      {reporting && <ReportSheet type="message" id={reporting.id} what="this message" hint="Moderators will see this one message, not the rest." tip="To stop hearing from someone, block them on their profile." onClose={() => setReporting(null)} />}
     </KeyboardAvoidingView>
   );
 }

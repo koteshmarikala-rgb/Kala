@@ -20,7 +20,7 @@ export function MyCollections() {
   return (
     <>
       <Button wide look="soft" icon={Plus} label="New collection" onPress={() => setCreating(true)} style={{ marginBottom: 24 }} />
-      <Load q={q}>{(cs) => cs.length ? <CollectionList cs={cs} owner={false} /> : <Empty title="Make your first collection" action={<Button label="Browse works" onPress={() => nav.navigate('Discover', { tab: 'works' })} />}>Find a few works you love, then put them in order.</Empty>}</Load>
+      <Load q={q}>{(cs) => cs.length ? <CollectionList cs={cs} owner={false} /> : <Empty title="Make your first collection" action={<Button label="Browse works" onPress={() => nav.navigate('Discover', { tab: 'works' })} />} tip="Find a few works you love, then put them in order." />}</Load>
       {creating && <Sheet title="New collection" onClose={() => setCreating(false)}><CollectionForm submit="Create collection" onSubmit={async (f) => { const id = await act(() => api.createCollection(f)); if (id) { track('collection_create', { source: 'page' }); setCreating(false); nav.push('Collection', { id }); } }} /></Sheet>}
     </>
   );
@@ -52,8 +52,7 @@ function Detail({ c, mine, me, admin, visitor }: { c: CollectionDetail; mine: bo
         {mine && <><IconButton label="Edit collection" icon={Pencil} onPress={() => setOpen('edit')} /><IconButton label="Delete collection" icon={Trash2} onPress={() => setOpen('delete')} /></>}
         {admin && c.isPublic && <Button look="soft" icon={Star} label={c.featured ? 'Stop featuring' : 'Feature'} onPress={() => act(() => api.setFeatured(c.id, !c.featured), c.featured ? 'No longer featured.' : 'Now featured.')} />}
       </Row>
-      {!order.length && <Empty title="Nothing here yet" action={mine && !c.theatre ? <Button label="Find works to add" onPress={() => nav.navigate('Discover', { tab: 'works' })} /> : undefined}>{c.theatre && c.canAdd && 'Add the first work, and others will follow.'}</Empty>}
-      {mine && order.length > 1 && <T color={C.muted} style={{ marginBottom: 14 }}>Use the arrows to rank. {c.theatre ? 'The first one leads.' : 'Your favourite goes first.'}</T>}
+      {!order.length && <Empty title="Nothing here yet" action={mine && !c.theatre ? <Button label="Find works to add" onPress={() => nav.navigate('Discover', { tab: 'works' })} /> : undefined} />}
       <View style={{ gap: 12 }}>{order.map((w, i) => (
         <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, padding: 12 }}>
           <T size={i ? 24 : 40} w={600} center color={i ? C.ink : C.main} maxFontSizeMultiplier={1.1} style={{ width: i > 8 ? 34 : 28 }}>{i + 1}</T>
