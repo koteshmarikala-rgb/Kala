@@ -38,6 +38,9 @@ adb shell input keyevent 4; sleep 2; tap "Find a theatre"; sleep 1; adb shell in
 adb shell input swipe 500 1500 500 1100; sleep 1; shot 3b-scrolled
 adb shell am start -W -a android.intent.action.VIEW -d "kala://watch" $id; sleep 6; shot 4-watch
 adb shell am start -W -a android.intent.action.VIEW -d "kala://signin?error_code=otp_expired" $id; sleep 2; shot 5-expired-link
+# The opening picture, and the icon among the phone's other apps.
+adb shell am force-stop $id; adb shell am start -n $id/.MainActivity >/dev/null; for i in 1 2 3; do shot 8-opening-$i; done
+adb shell input keyevent 3; sleep 3; adb shell input swipe 540 1900 540 500 200; sleep 3; shot 8-icon
 # Many people set larger letters on their phone.
 adb shell settings put system font_scale 1.3; adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity; sleep 12; shot 7-large-welcome
 adb shell am start -W -a android.intent.action.VIEW -d "kala://theatres" $id; sleep 6; shot 7-large-theatres
