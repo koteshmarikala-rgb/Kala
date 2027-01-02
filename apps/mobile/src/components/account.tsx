@@ -12,7 +12,7 @@ export function YourData() {
   const { act, say } = useAct(), [copy, setCopy] = useState(''), [deleting, setDeleting] = useState(false);
   return (
     <View style={{ gap: 10 }}>
-      <Heading size={22}>Your data and account</Heading>
+      <Heading size={18}>Your data and account</Heading>
       <Button look="quiet" label="Get a copy of my data" onPress={async () => { const t = await act(() => api.exportData()); if (t) setCopy(t); }} />
       <Button look="quiet" label="Sign out" onPress={() => act(() => api.signOut(), 'You’re signed out.')} />
       <Button look="bare" color={C.danger} label="Delete my account" onPress={() => setDeleting(true)} />

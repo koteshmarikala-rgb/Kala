@@ -24,14 +24,14 @@ export function Me({ route }: Props<'Me'>) {
 }
 
 const ICONS: Record<Badge, Icon> = { founding: Star, front_row: Armchair, curator: Layers, interpreter: Brush, debut: Mic };
-const Count = ({ n, of }: { n: number; of: string }) => <View style={{ flex: 1, alignItems: 'center' }}><T head size={25}>{n.toLocaleString('en-IN')}</T><T size={15} color={C.muted}>{of}</T></View>;
+const Count = ({ n, of }: { n: number; of: string }) => <View style={{ flex: 1, alignItems: 'center' }}><T head size={21}>{n.toLocaleString('en-IN')}</T><T size={13} color={C.muted}>{of}</T></View>;
 type View3 = 'works' | 'collections' | 'about';
 function Detail({ p, asked }: { p: ProfileDetail; asked?: 'works' | 'collections' }) {
   const { act } = useAct(), gate = useGate(), nav = useNav(), { data: me } = useSession(), looks = !p.stageRoles.includes('performer'); // Here to look and collect, so collections come first.
   const [open, setOpen] = useState<'connect' | 'report' | 'block' | 'menu' | 'badges' | null>(null), close = () => setOpen(null), [tab, setTab] = useState<View3>(asked ?? (looks || !p.works.length && p.collections.length ? 'collections' : 'works'));
   useEffect(() => { if (asked) setTab(asked); }, [asked]);
   const names = p.mutuals.slice(0, 3).map((m) => m.displayName).join(', '), extra = p.mutuals.length - 3;
-  const roles = [...p.stageRoles.map((r) => STAGE_ROLES[r]), ...(p.theatres.some((t) => t.role === 'director') && (!p.isMe || p.showTheatres) ? ['Director'] : [])], heading = (text: string) => <T size={20} w={600} style={{ marginTop: 26, marginBottom: 10 }}>{text}</T>;
+  const roles = [...p.stageRoles.map((r) => STAGE_ROLES[r]), ...(p.theatres.some((t) => t.role === 'director') && (!p.isMe || p.showTheatres) ? ['Director'] : [])], heading = (text: string) => <T size={18} w={600} style={{ marginTop: 26, marginBottom: 10 }}>{text}</T>;
   // Their own work is behind their name.
   const cover = [...p.spotlight, ...p.works].find((w) => w.thumbUrl)?.thumbUrl;
   return (
@@ -39,9 +39,9 @@ function Detail({ p, asked }: { p: ProfileDetail; asked?: 'works' | 'collections
       <View style={{ alignItems: 'center', gap: 6, marginBottom: 18 }}>
         <View style={{ height: 200, alignSelf: 'stretch', marginHorizontal: -16, marginTop: -20, overflow: 'hidden' }}>{cover ? <Picture uri={cover} style={{ width: '100%', height: 200 }} /> : <View style={{ flex: 1, backgroundColor: tintOf(p.id)[0], opacity: 0.55 }} />}<Scrim from={0.2} /></View>
         <View style={{ marginTop: -92, borderRadius: 66, borderWidth: 5, borderColor: C.canvas }}><Avatar person={p} size={120} /></View>
-        <Heading center size={34} style={{ marginTop: 4, lineHeight: 38 }}>{p.displayName}</Heading>
+        <Heading center size={27} style={{ marginTop: 4, lineHeight: 31 }}>{p.displayName}</Heading>
         <T center color={C.muted}>{[p.role === 'organisation' ? 'Art organisation' : '', ...roles, p.city].filter(Boolean).join(', ')}</T>
-        {!!p.bio && <T center size={17} style={{ marginTop: 4 }}>{p.bio}</T>}
+        {!!p.bio && <T center size={15} style={{ marginTop: 4 }}>{p.bio}</T>}
         {p.mutuals.length > 0 && <T center color={C.main}>You both know {names}{extra > 0 && ` and ${extra} more`}</T>}
         {!p.isMe && !!p.reasons[0] && <T center color={C.main}>{p.reasons[0]}</T>}
         {p.isMe && <View style={{ flexDirection: 'row', alignSelf: 'stretch', marginVertical: 10, borderRadius: 22, backgroundColor: C.surface, paddingVertical: 14 }}><Count n={p.connectionCount} of={p.connectionCount === 1 ? 'connection' : 'connections'} /><Count n={p.followerCount} of={p.followerCount === 1 ? 'follower' : 'followers'} /><Count n={p.followingCount} of="following" /><View style={{ position: 'absolute', right: 2, top: 0 }}><Tip title="Your numbers">Only you see these three numbers. Other people don’t.</Tip></View></View>}
@@ -56,7 +56,7 @@ function Detail({ p, asked }: { p: ProfileDetail; asked?: 'works' | 'collections
       </View>
       <Tabs tabs={[['works', 'Works'], ['collections', 'Collections'], ['about', 'About']]} now={tab} onChange={setTab} />
       {tab === 'works' && <>
-        {p.spotlight.length > 0 && <View style={{ marginBottom: 28 }}><Heading size={23} style={{ marginBottom: 12 }}>Spotlight</Heading><Rail width={270}>{p.spotlight.map((w) => <WorkTile key={w.id} work={w} height={270} among={[...p.spotlight, ...p.works.filter((x) => !p.spotlight.some((y) => y.id === x.id))]} />)}</Rail></View>}
+        {p.spotlight.length > 0 && <View style={{ marginBottom: 28 }}><Heading size={21} style={{ marginBottom: 12 }}>Spotlight</Heading><Rail width={270}>{p.spotlight.map((w) => <WorkTile key={w.id} work={w} height={270} among={[...p.spotlight, ...p.works.filter((x) => !p.spotlight.some((y) => y.id === x.id))]} />)}</Rail></View>}
         {p.works.length ? <Wall works={p.works} /> : <Empty title={p.isMe ? 'Share your first work' : 'Nothing shared yet'} action={p.isMe ? <Button label="Share something" onPress={() => nav.navigate('Share')} /> : undefined} />}
       </>}
       {tab === 'collections' && (p.isMe ? <MyCollections /> : p.collections.length ? <CollectionList cs={p.collections} owner={false} /> : <Empty title="No collections yet" />)}

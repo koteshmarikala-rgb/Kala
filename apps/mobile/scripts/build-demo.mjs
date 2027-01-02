@@ -11,7 +11,7 @@ const js = files.filter((f) => f.endsWith('.js'));
 if (js.length !== 1) throw new Error(`Expected one script, found ${js.length}.`);
 const code = readFileSync(join(out, 'site', js[0]), 'utf8').replaceAll('</script', '<\\/script');
 // A page on its own can't fetch the typeface, so it's written into the page.
-const fonts = files.filter((f) => f.endsWith('.ttf')).map((f) => `@font-face{font-family:${/(?:DMSans|AnekTelugu)_\d+[A-Za-z]+/.exec(f)[0]};src:url(data:font/ttf;base64,${readFileSync(join(out, 'site', f)).toString('base64')})}`).join('');
+const fonts = files.filter((f) => f.endsWith('.ttf')).map((f) => `@font-face{font-family:${/(?:Manrope|TiroTelugu)_\d+[A-Za-z]+/.exec(f)[0]};src:url(data:font/ttf;base64,${readFileSync(join(out, 'site', f)).toString('base64')})}`).join('');
 // Sample photos and clips, and who made them.
 const data = (f) => `data:${{ jpg: 'image/jpeg', mp4: 'video/mp4', webm: 'video/webm' }[f.split('.').at(-1)]};base64,${readFileSync(join('preview', f)).toString('base64')}`;
 const photos = Object.fromEntries(readdirSync('preview').filter((f) => /\.(jpg|mp4|webm)$/.test(f)).map((f) => [f.replace('.jpg', ''), data(f)]));

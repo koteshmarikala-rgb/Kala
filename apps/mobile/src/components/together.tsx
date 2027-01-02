@@ -33,7 +33,7 @@ export function MakersSheet({ w, onClose }: { w: WorkDetail; onClose: () => void
   const there = new Set([...w.makers, ...w.asked].map((p) => p.id)), free = c?.connected.map((x) => x.person).filter((p) => !there.has(p.id)) ?? [], full = there.size >= MOST_MAKERS;
   const ask = async (p: Profile) => { if (await act(async () => { await api.askMaker(w.id, p.id); return true; }, `${p.displayName} is asked.`)) track('maker_ask', { from: 'work' }); };
   const row = (p: Profile, note: string, label: string, onPress: () => void) => (
-    <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 }}><Avatar person={p} size={46} /><View style={{ flex: 1 }}><T w={600} numberOfLines={1}>{p.displayName}</T>{!!note && <T size={15} color={C.muted}>{note}</T>}</View><Button look={note ? 'quiet' : 'soft'} label={label} accessibilityLabel={`${label}: ${p.displayName}`} onPress={onPress} /></View>);
+    <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 }}><Avatar person={p} size={46} /><View style={{ flex: 1 }}><T w={600} numberOfLines={1}>{p.displayName}</T>{!!note && <T size={13} color={C.muted}>{note}</T>}</View><Button look={note ? 'quiet' : 'soft'} label={label} accessibilityLabel={`${label}: ${p.displayName}`} onPress={onPress} /></View>);
   return (
     <Sheet title="Who made this with you?" tip="Their name goes beside yours, and the work shows on their page too. They’re asked first. Only you can edit or delete it." onClose={onClose}>
       <View>
@@ -69,7 +69,7 @@ export function ShowcaseTile({ s, inside }: { s: ShowcaseCard; /** On its theatr
   return (
     <Pressable accessibilityRole="link" accessibilityLabel={`Showcase: ${s.title}. ${showDates(s)}`} onPress={() => nav.push('Showcase', { id: s.id })} style={({ pressed }) => [hang, { borderRadius: 20, overflow: 'hidden', backgroundColor: C.surface, opacity: pressed ? 0.8 : 1 }]}>
       {s.covers.length > 0 && <View style={{ height: 170, flexDirection: 'row', gap: 3 }}>{s.covers.map((u, i) => <Picture key={i} uri={u} style={{ flex: i ? 1 : 1.6, height: 170 }} />)}</View>}
-      <View style={{ padding: 16, gap: 3 }}><T size={15} w={600} color={C.main}>{s.state === 'open' ? 'Showcase. ' : ''}{showDates(s)}</T><T head size={24} style={{ lineHeight: 29 }}>{s.title}</T><T color={C.muted}>{plural(s.count, 'work')}{s.theatre && !inside && `, at ${s.theatre.name}`}</T></View>
+      <View style={{ padding: 16, gap: 3 }}><T size={13} w={600} color={C.main}>{s.state === 'open' ? 'Showcase. ' : ''}{showDates(s)}</T><T head size={21} style={{ lineHeight: 26 }}>{s.title}</T><T color={C.muted}>{plural(s.count, 'work')}{s.theatre && !inside && `, at ${s.theatre.name}`}</T></View>
     </Pressable>
   );
 }
@@ -94,7 +94,7 @@ export function ShowcaseForm({ theatreId, initial, chosen = [], title = '', onCl
     <Sheet title={initial ? 'Edit showcase' : 'New showcase'} onClose={onClose}>
       <Field label="Name"><Input accessibilityLabel="Name" maxLength={80} placeholder="One rain, many hands" value={f.title} onChangeText={(x) => set({ title: x })} /></Field>
       <Field label="Introduction (optional)" tip="The first thing people read as they walk in."><Input accessibilityLabel="Introduction" rows={3} maxLength={1000} value={f.statement} onChangeText={(statement) => set({ statement })} /></Field>
-      <T head size={20}>{rooms.length ? 'In this order' : 'Choose the works'}</T>
+      <T head size={18}>{rooms.length ? 'In this order' : 'Choose the works'}</T>
       {rooms.map(({ work: w, label }, i) => (
         <View key={w.id} style={{ flexDirection: 'row', gap: 12, borderRadius: 14, backgroundColor: C.soft, padding: 10 }}>
           <View style={{ width: 72, height: 72, borderRadius: 8, overflow: 'hidden' }}><Cover work={w} mini /></View>

@@ -19,7 +19,7 @@ function Card({ d }: { d: Decision }) {
   const send = async () => { setBusy(true); if (await act(async () => { await api.appeal(d.id, words); return true; }, 'Sent. A moderator will look again.')) setOpen(false); setBusy(false); };
   return (
     <View style={{ borderRadius: 20, backgroundColor: C.surface, padding: 18, gap: 10 }}>
-      <View><Heading size={21} style={{ lineHeight: 27 }}>{titled(d)}</Heading><T color={C.muted}>{REPORT_REASONS[d.reason]}, {ago(d.createdAt)}</T></View>
+      <View><Heading size={18} style={{ lineHeight: 24 }}>{titled(d)}</Heading><T color={C.muted}>{REPORT_REASONS[d.reason]}, {ago(d.createdAt)}</T></View>
       {d.appeal ? <View style={{ borderLeftWidth: 3, borderColor: C.main, paddingLeft: 14, gap: 10 }}>
         <T><T w={600}>You wrote: </T>{d.appeal.statement}</T>
         {d.appeal.decidedAt ? <T><T w={600}>{d.appeal.restored ? 'KALA changed its decision: ' : 'KALA kept its decision: '}</T>{d.appeal.answer}</T> : <T color={C.muted}>A moderator is looking again. The answer will be here.</T>}

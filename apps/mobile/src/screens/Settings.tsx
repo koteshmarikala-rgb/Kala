@@ -14,13 +14,13 @@ import { Complaint, FollowComplaint } from '../components/complaint';
 import { Go, Heading, T } from '../components/text';
 import { Avatar, Button, Check, Chip, Chips, Empty, Field, Input, Load, Notice, Page, Picture, Pill, Row, Sheet, Tip, Title } from '../components/ui';
 
-const Part = ({ title, tip, children }: { title: string; tip?: string; children: ReactNode }) => <View style={{ marginTop: 36 }}><View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}><Heading size={23}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View>{children}</View>;
+const Part = ({ title, tip, children }: { title: string; tip?: string; children: ReactNode }) => <View style={{ marginTop: 36 }}><View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}><Heading size={21}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View>{children}</View>;
 
 /** A long list of choices, behind one line that says what's chosen. */
 function Fold({ label, chosen, children }: { label: string; chosen: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${chosen}`} onPress={() => setOpen(true)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 70, borderRadius: 20, backgroundColor: C.surface, paddingHorizontal: 16, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}><View style={{ flex: 1 }}><T w={600}>{label}</T><T size={15} color={C.muted} numberOfLines={1}>{chosen}</T></View><ChevronRight size={22} color={C.muted} /></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${chosen}`} onPress={() => setOpen(true)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 70, borderRadius: 20, backgroundColor: C.surface, paddingHorizontal: 16, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}><View style={{ flex: 1 }}><T w={600}>{label}</T><T size={13} color={C.muted} numberOfLines={1}>{chosen}</T></View><ChevronRight size={22} color={C.muted} /></Pressable>
     {open && <Sheet title={label} onClose={() => setOpen(false)}>{children}<Button big wide label="Done" onPress={() => setOpen(false)} /></Sheet>}
   </>;
 }
@@ -92,5 +92,5 @@ export function Moderation() {
 
 export function Legal({ route: { params } }: Props<'Legal'>) {
   const { title, body } = LEGAL_TEXT[params.page as keyof typeof LEGAL_TEXT] ?? LEGAL_TEXT.guidelines;
-  return <Page><Title>{title}</Title><Notice>Draft. A lawyer still needs to review this before KALA opens to the public.</Notice><View style={{ gap: 14 }}>{body.map((b) => <View key={b} style={{ flexDirection: 'row', gap: 12 }}><T size={17} color={C.main}>•</T><T size={17} style={{ flex: 1 }}>{b}</T></View>)}</View>{params.page === 'grievance' && <><Part title="Send a complaint"><Complaint /></Part><Part title="See the answer to one"><FollowComplaint /></Part></>}</Page>;
+  return <Page><Title>{title}</Title><Notice>Draft. A lawyer still needs to review this before KALA opens to the public.</Notice><View style={{ gap: 14 }}>{body.map((b) => <View key={b} style={{ flexDirection: 'row', gap: 12 }}><T size={15} color={C.main}>•</T><T size={15} style={{ flex: 1 }}>{b}</T></View>)}</View>{params.page === 'grievance' && <><Part title="Send a complaint"><Complaint /></Part><Part title="See the answer to one"><FollowComplaint /></Part></>}</Page>;
 }

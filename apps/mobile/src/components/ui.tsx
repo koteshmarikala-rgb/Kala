@@ -24,9 +24,9 @@ export function Button({ label, look = 'primary', icon: I, after: A, busy, wide,
   const l = LOOK[look], fg = color ?? l.fg;
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled || !!busy, busy: !!busy }} disabled={disabled || busy} {...p}
-      style={({ pressed }) => [s.button, { backgroundColor: l.bg, borderColor: l.edge, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, wide && { alignSelf: 'stretch' }, big && { minHeight: 56 }, style]}>
+      style={({ pressed }) => [s.button, { backgroundColor: l.bg, borderColor: l.edge, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, wide && { alignSelf: 'stretch' }, big && { minHeight: 56, paddingHorizontal: 14 }, style]}>
       {busy ? <ActivityIndicator color={fg} /> : I && <I size={18} color={fg} />}
-      <T size={big ? 18 : 16} w={600} color={fg} numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ flexShrink: 1 }}>{label}</T>{A && <A size={20} color={fg} />}
+      <T size={big ? 18 : 15} w={600} color={fg} numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ flexShrink: 1 }}>{label}</T>{A && <A size={20} color={fg} />}
     </Pressable>
   );
 }
@@ -50,7 +50,7 @@ export function Avatar({ person, size = 40 }: { person: Profile; size?: number }
   return <View style={[round, s.centre, { backgroundColor: tint }]}><T size={size * 0.42} w={600} color="#fff" maxFontSizeMultiplier={1}>{[...(person.displayName || '?')][0]}</T></View>;
 }
 export const Pill = ({ children, bg = C.main, color = C.night, icon: I }: { children: string; bg?: string; color?: string; icon?: Icon }) => (
-  <View style={[s.pill, { backgroundColor: bg }]}>{I && <I size={13} color={color} />}<T size={14} w={500} color={color} numberOfLines={1} style={{ flexShrink: 1 }}>{children}</T></View>
+  <View style={[s.pill, { backgroundColor: bg }]}>{I && <I size={13} color={color} />}<T size={13} w={500} color={color} numberOfLines={1} style={{ flexShrink: 1 }}>{children}</T></View>
 );
 export const Founding = () => <Pill>Founding member</Pill>;
 
@@ -64,7 +64,7 @@ export function Tip({ title, children, color = C.muted }: { title: string; child
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }}>
           <Pressable accessibilityLabel="Close" onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,5,20,0.75)' }]} />
           <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 360, maxHeight: '80%', borderRadius: 28, backgroundColor: '#fff', padding: 22, gap: 14 }}>
-            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}><Heading size={23} color={C.night} style={{ lineHeight: 28 }}>{title}</Heading><T size={17} color="#4d4763">{children}</T></ScrollView>
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}><Heading size={21} color={C.night} style={{ lineHeight: 26 }}>{title}</Heading><T size={15} color="#4d4763">{children}</T></ScrollView>
             <Button big wide label="Got it" onPress={close} />
           </View>
         </View>
@@ -81,7 +81,7 @@ export function Sheet({ title, tip, onClose, children }: { title: string; tip?: 
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,5,20,0.7)' }]} />
         <View accessibilityViewIsModal style={[s.sheet, { marginTop: inset.top + 24 }]}>
-          <View style={s.sheetHead}><View style={[s.tipped, { flex: 1 }]}><Heading size={22} style={{ flexShrink: 1 }}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View><IconButton label="Close" icon={X} onPress={onClose} /></View>
+          <View style={s.sheetHead}><View style={[s.tipped, { flex: 1 }]}><Heading size={18} style={{ flexShrink: 1 }}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View><IconButton label="Close" icon={X} onPress={onClose} /></View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: inset.bottom + 20, gap: 16 }}>{children}</ScrollView>
         </View>
         <Toast />
@@ -97,14 +97,14 @@ export function Menu({ title, items, onClose }: { title: string; items: { label:
 /** Two to four views of one page, side by side. */
 export function Tabs<K extends string>({ tabs, now, onChange }: { tabs: readonly (readonly [K, string])[]; now: K; onChange: (k: K) => void }) {
   return <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderRadius: 27, padding: 4, backgroundColor: '#30285c', marginBottom: 20 }}>{tabs.map(([k, label]) => (
-    <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: now === k }} onPress={() => onChange(k)} style={{ flexGrow: 1, minHeight: 46, paddingHorizontal: 8, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: now === k ? '#fff' : 'transparent' }}><T size={15} w={600} color={now === k ? C.night : '#d8d1ea'} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</T></Pressable>))}</View>;
+    <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: now === k }} onPress={() => onChange(k)} style={{ flexGrow: 1, minHeight: 46, paddingHorizontal: 8, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: now === k ? '#fff' : 'transparent' }}><T size={13} w={600} color={now === k ? C.night : '#d8d1ea'} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</T></Pressable>))}</View>;
 }
 export const Confirm = ({ title, children, action, onYes, onClose }: { title: string; children: ReactNode; action: string; onYes: () => void; onClose: () => void }) => (
   <Sheet title={title} onClose={onClose}><T color={C.muted}>{children}</T><Button look="danger" wide label={action} onPress={onYes} /><Button look="bare" wide label="Cancel" onPress={onClose} /></Sheet>
 );
 
 export const Field = ({ label, hint, tip, children }: { label: string; /** What people must know, always in sight. */ hint?: ReactNode; /** Anything else, behind an "i". */ tip?: string; children: ReactNode }) => (
-  <View><View style={[s.tipped, { marginBottom: tip ? 0 : 6 }]}><T w={500} style={{ flexShrink: 1 }}>{label}</T>{!!tip && <Tip title={label.replace(' (optional)', '')}>{tip}</Tip>}</View>{children}{hint ? typeof hint === 'string' ? <T size={14} color={C.muted} style={{ marginTop: 6 }}>{hint}</T> : hint : null}</View>
+  <View><View style={[s.tipped, { marginBottom: tip ? 0 : 6 }]}><T w={500} style={{ flexShrink: 1 }}>{label}</T>{!!tip && <Tip title={label.replace(' (optional)', '')}>{tip}</Tip>}</View>{children}{hint ? typeof hint === 'string' ? <T size={13} color={C.muted} style={{ marginTop: 6 }}>{hint}</T> : hint : null}</View>
 );
 export function Input({ rows, style, ...p }: TextInputProps & { rows?: number; style?: StyleProp<TextStyle> }) {
   const [on, setOn] = useState(false);
@@ -140,7 +140,7 @@ export function Select<V extends string>({ label, value, options, onChange, plac
 }
 
 export const Empty = ({ title, tip, children, action }: { title: string; tip?: string; children?: ReactNode; action?: ReactNode }) => (
-  <View style={s.empty}><View style={[s.tipped, { justifyContent: 'center' }]}><Heading size={23} center style={{ flexShrink: 1 }}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View>{!!children && <T center color={C.deep}>{children}</T>}{action && <View style={{ marginTop: 8, alignItems: 'center' }}>{action}</View>}</View>
+  <View style={s.empty}><View style={[s.tipped, { justifyContent: 'center' }]}><Heading size={21} center style={{ flexShrink: 1 }}>{title}</Heading>{!!tip && <Tip title={title}>{tip}</Tip>}</View>{!!children && <T center color={C.deep}>{children}</T>}{action && <View style={{ marginTop: 8, alignItems: 'center' }}>{action}</View>}</View>
 );
 /** Loading, error and ready states for anything fetched. */
 export function Load<X>({ q, children }: { q: UseQueryResult<X>; children: (data: X) => ReactNode }) {
@@ -162,11 +162,11 @@ export function Page({ children, top, foot, bare, back = C.canvas }: { children:
     </KeyboardAvoidingView>
   );
 }
-export const Title = ({ children, sub, tip }: { children: string; sub?: string; tip?: string }) => <View style={{ marginBottom: 20 }}><View style={s.tipped}><Heading size={34} style={{ flexShrink: 1 }}>{children}</Heading>{!!tip && <Tip title={children}>{tip}</Tip>}</View>{!!sub && <T size={17} color={C.muted} style={{ marginTop: 8 }}>{sub}</T>}</View>;
+export const Title = ({ children, sub, tip }: { children: string; sub?: string; tip?: string }) => <View style={{ marginBottom: 20 }}><View style={s.tipped}><Heading size={27} style={{ flexShrink: 1 }}>{children}</Heading>{!!tip && <Tip title={children}>{tip}</Tip>}</View>{!!sub && <T size={15} color={C.muted} style={{ marginTop: 8 }}>{sub}</T>}</View>;
 /** A section with nothing in it isn't shown. */
 export const Section = ({ title, show, more, children }: { title: string; show: number; more?: () => void; children: ReactNode }) => show ? (
   <View style={{ marginBottom: 40 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, marginBottom: 16 }}><Heading size={25} style={{ flex: 1 }}>{title}</Heading>{more && <T accessibilityRole="link" accessibilityLabel={`See all, ${title}`} suppressHighlighting onPress={more} w={500} color={C.main} style={{ textDecorationLine: 'underline', paddingVertical: 8 }}>See all</T>}</View>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, marginBottom: 16 }}><Heading size={21} style={{ flex: 1 }}>{title}</Heading>{more && <T accessibilityRole="link" accessibilityLabel={`See all, ${title}`} suppressHighlighting onPress={more} w={500} color={C.main} style={{ textDecorationLine: 'underline', paddingVertical: 8 }}>See all</T>}</View>
     {children}
   </View>
 ) : null;
@@ -175,12 +175,12 @@ export const Notice = ({ children }: { children: string }) => <View accessibilit
 
 /** A big, plain choice: a coloured square and a few words. */
 export const Way = ({ label, sub, icon: I, back, onPress }: { label: string; sub?: string; icon: Icon; back: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 16, backgroundColor: C.surface, padding: 14, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: back }}><I size={27} color="#fff" /></View><View style={{ flex: 1 }}><T size={19} w={600}>{label}</T>{!!sub && <T size={15} color={C.muted}>{sub}</T>}</View><ChevronRight size={22} color={C.muted} /></Pressable>
+  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 16, backgroundColor: C.surface, padding: 14, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: back }}><I size={27} color="#fff" /></View><View style={{ flex: 1 }}><T size={18} w={600}>{label}</T>{!!sub && <T size={13} color={C.muted}>{sub}</T>}</View><ChevronRight size={22} color={C.muted} /></Pressable>
 );
 
 /** One of a few big choices, two beside each other. */
 export const Tile2 = ({ label, sub, count, icon: I, tint, full, onPress }: { label: string; sub?: string; /** How many are inside. Nothing shows for none. */ count?: number; icon: Icon; tint: string; /** Filled with its colour, for the choices a page is about. */ full?: boolean; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : count ? `${label}, ${count}` : label} onPress={onPress} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: full ? 150 : 112, borderRadius: 22, padding: 16, gap: 10, justifyContent: 'space-between', backgroundColor: full ? tint : C.surface, opacity: pressed ? 0.75 : 1 })}><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><I size={full ? 38 : 27} color={full ? '#fff' : tint} />{!!count && <T head size={22} color={C.deep} maxFontSizeMultiplier={1.2}>{count.toLocaleString('en-IN')}</T>}</View><View><T head size={full ? 22 : 19} numberOfLines={2} maxFontSizeMultiplier={1.2}>{label}</T>{!!sub && <T size={14} color={full ? '#fff' : C.muted} numberOfLines={1} maxFontSizeMultiplier={1.2}>{sub}</T>}</View></Pressable>
+  <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${label}. ${sub}` : count ? `${label}, ${count}` : label} onPress={onPress} style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: full ? 150 : 112, borderRadius: 22, padding: 16, gap: 10, justifyContent: 'space-between', backgroundColor: full ? tint : C.surface, opacity: pressed ? 0.75 : 1 })}><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><I size={full ? 38 : 27} color={full ? '#fff' : tint} />{!!count && <T head size={18} color={C.deep} maxFontSizeMultiplier={1.2}>{count.toLocaleString('en-IN')}</T>}</View><View><T head size={18} numberOfLines={2} maxFontSizeMultiplier={1.2}>{label}</T>{!!sub && <T size={13} color={full ? '#fff' : C.muted} numberOfLines={1} maxFontSizeMultiplier={1.2}>{sub}</T>}</View></Pressable>
 );
 /** A few `Tile2`s. */
 export const Tiles = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{children}</View>;
@@ -194,7 +194,7 @@ const s = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: '100%', gap: 4, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 2 },
   sheet: { backgroundColor: '#1a1538', borderTopLeftRadius: 20, borderTopRightRadius: 20, flexShrink: 1 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 20, paddingRight: 8, paddingVertical: 12 },
-  input: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, fontFamily: F[400], color: C.ink, backgroundColor: C.surface, borderWidth: 1, borderColor: C.edge, borderRadius: 14 },
+  input: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15, fontFamily: F[400], color: C.ink, backgroundColor: C.surface, borderWidth: 1, borderColor: C.edge, borderRadius: 14 },
   check: { flexDirection: 'row', gap: 12, minHeight: 44, paddingVertical: 10 },
   box: { width: 22, height: 22, marginTop: 1, borderRadius: 5, borderWidth: 1.5, borderColor: '#9f97c2', alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
   radioRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46 },

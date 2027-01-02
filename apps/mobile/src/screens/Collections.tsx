@@ -42,7 +42,7 @@ function Detail({ c, mine, me, admin, visitor }: { c: CollectionDetail; mine: bo
   return (
     <>
       {visitor && <Banner text="Collect works like these and meet the people who made them." action="Join KALA" onPress={() => nav.navigate('SignIn')} style={{ marginBottom: 24 }} />}
-      <Heading size={34}>{c.title}</Heading>{!!c.description && <T size={17} color={C.muted} style={{ marginTop: 8 }}>{c.description}</T>}
+      <Heading size={27}>{c.title}</Heading>{!!c.description && <T size={15} color={C.muted} style={{ marginTop: 8 }}>{c.description}</T>}
       {c.theatre ? <T style={{ marginTop: 14 }}>Put together by everyone in <Go onPress={() => nav.push('Theatre', { id: c.theatre!.id })}>{c.theatre.name}</Go></T> : <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username: c.owner.username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 }}><Avatar person={c.owner} size={36} /><T w={500}>{c.owner.displayName}</T></Pressable>}
       <Row style={{ marginTop: 10, gap: 6 }}>{!c.isPublic && <Lock size={15} color={C.muted} />}<T color={C.muted}>{plural(c.count, 'work')}{!c.isPublic && (c.theatre ? ', members only' : ', private')}{c.featured && ', featured by KALA'}</T></Row>
       {c.theatre && c.canAdd && <Button wide big icon={Plus} label="Add a work" onPress={() => setOpen('add')} style={{ marginTop: 16 }} />}
@@ -55,9 +55,9 @@ function Detail({ c, mine, me, admin, visitor }: { c: CollectionDetail; mine: bo
       {!order.length && <Empty title="Nothing here yet" action={mine && !c.theatre ? <Button label="Find works to add" onPress={() => nav.navigate('Discover', { tab: 'works' })} /> : undefined} />}
       <View style={{ gap: 12 }}>{order.map((w, i) => (
         <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, padding: 12 }}>
-          <T size={i ? 24 : 40} w={600} center color={i ? C.ink : C.main} maxFontSizeMultiplier={1.1} style={{ width: i > 8 ? 34 : 28 }}>{i + 1}</T>
+          <T size={i ? 21 : 34} w={600} center color={i ? C.ink : C.main} maxFontSizeMultiplier={1.1} style={{ width: i > 8 ? 34 : 28 }}>{i + 1}</T>
           <Pressable accessibilityRole="link" accessibilityLabel={w.title} onPress={() => nav.push('Work', { id: w.id, among: c.works.map((x) => x.id) })} style={{ width: i ? 80 : 112, height: i ? 80 : 112, borderRadius: 4, overflow: 'hidden' }}><Cover work={w} mini /></Pressable>
-          <View style={{ flex: 1 }}><T size={i ? 17 : 20} w={600} numberOfLines={2}>{w.title}</T><T color={C.muted} numberOfLines={w.makers.length ? 2 : 1}>{credit(w)}</T>{c.addedBy[w.id] && <T size={15} color={C.main}>Added by {c.addedBy[w.id]!.id === me ? 'you' : c.addedBy[w.id]!.name}</T>}
+          <View style={{ flex: 1 }}><T size={i ? 15 : 18} w={600} numberOfLines={2}>{w.title}</T><T color={C.muted} numberOfLines={w.makers.length ? 2 : 1}>{credit(w)}</T>{c.addedBy[w.id] && <T size={13} color={C.main}>Added by {c.addedBy[w.id]!.id === me ? 'you' : c.addedBy[w.id]!.name}</T>}
             {(mine || (!!me && c.addedBy[w.id]?.id === me)) && <View style={{ flexDirection: 'row', marginLeft: -12 }}>{mine && <><IconButton label={`Move ${w.title} up`} icon={ArrowUp} disabled={!i} onPress={() => move(i, i - 1)} /><IconButton label={`Move ${w.title} down`} icon={ArrowDown} disabled={i === order.length - 1} onPress={() => move(i, i + 1)} /></>}<IconButton label={`Remove ${w.title}`} icon={X} onPress={() => act(() => api.setInCollection(c.id, w.id, false), 'Removed.')} /></View>}</View>
         </View>))}</View>
       {open === 'add' && <AddWorks c={c} onClose={close} />}

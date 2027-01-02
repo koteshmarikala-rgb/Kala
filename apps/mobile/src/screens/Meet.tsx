@@ -30,7 +30,7 @@ function Person({ s }: { s: Extract<Suggestion, { kind: 'person' }> }) {
   const { data: live } = useScreenQuery({ queryKey: ['profile', p.username, me?.id], queryFn: () => api.profile(p.username) }), sent = !!live && live.connection !== 'none';
   return (
     <View style={CARD}>
-      <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username: p.username })} style={HEAD}><Avatar person={p} size={58} /><View style={{ flex: 1 }}><T head size={22}>{p.displayName}</T><T size={15} color={C.main}>{s.why}</T></View></Pressable>
+      <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username: p.username })} style={HEAD}><Avatar person={p} size={58} /><View style={{ flex: 1 }}><T head size={18}>{p.displayName}</T><T size={13} color={C.main}>{s.why}</T></View></Pressable>
       {covers.length > 0 && <View style={{ flexDirection: 'row', gap: 4, height: 96, borderRadius: 14, overflow: 'hidden' }}>{covers.map((w) => <Picture key={w.id} uri={w.thumbUrl!} style={{ flex: 1, height: 96 }} />)}</View>}
       {sent ? <T center w={600} color={C.muted} style={{ paddingVertical: 12 }}>{live.connection === 'connected' ? 'You’re connected' : 'Hello sent'}</T> : <Button wide label="Say hello" accessibilityLabel={`Say hello to ${p.displayName}`} onPress={() => setEditing(true)} />}
       {editing && <HelloSheet person={p} reason={s.reason} hello={s.hello} source="suggestion" onClose={() => setEditing(false)} />}
@@ -44,7 +44,7 @@ function Group({ s }: { s: Extract<Suggestion, { kind: 'theatre' }> }) {
   const join = async () => { if (await act(async () => { await api.joinTheatre(t.id); return true; }, `Welcome to ${t.name}.`)) track('theatre_join', { kind: t.kind, invited: false }); };
   return (
     <View style={CARD}>
-      <Pressable accessibilityRole="link" onPress={() => nav.push('Theatre', { id: t.id })} style={HEAD}><Crest t={t} size={58} /><View style={{ flex: 1 }}><T head size={22}>{t.name}</T><T size={15} color={C.main}>{s.why}</T></View></Pressable>
+      <Pressable accessibilityRole="link" onPress={() => nav.push('Theatre', { id: t.id })} style={HEAD}><Crest t={t} size={58} /><View style={{ flex: 1 }}><T head size={18}>{t.name}</T><T size={13} color={C.main}>{s.why}</T></View></Pressable>
       <T color={C.muted}>{plural(t.memberCount, 'member')}</T>
       {live?.role ? <Button look="quiet" wide label="See their canvas" onPress={() => nav.push('Theatre', { id: t.id })} /> : <Button wide label="Join" accessibilityLabel={`Join ${t.name}`} onPress={join} />}
     </View>

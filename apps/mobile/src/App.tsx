@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
-import { AnekTelugu_600SemiBold } from '@expo-google-fonts/anek-telugu/600SemiBold';
-import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
-import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
-import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
-import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
+import { TiroTelugu_400Regular } from '@expo-google-fonts/tiro-telugu/400Regular';
+import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
+import { Manrope_500Medium } from '@expo-google-fonts/manrope/500Medium';
+import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
+import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
 import { DarkTheme, NavigationContainer, type LinkingOptions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -74,7 +74,7 @@ function Main() {
   return (
     <NavigationContainer ref={navigator} theme={theme} linking={Platform.OS === 'web' ? undefined : linking} documentTitle={{ enabled: false }}>
       <Stack.Navigator initialRouteName="Start" screenOptions={({ navigation }) => ({
-        title: '', headerShadowVisible: false, headerTintColor: C.ink, headerTitleAlign: 'left', headerTitleStyle: { fontFamily: F.head, fontSize: 24 }, headerStyle: { backgroundColor: C.canvas }, animation: 'fade_from_bottom', contentStyle: { backgroundColor: C.canvas }, headerBackButtonDisplayMode: 'minimal',
+        title: '', headerShadowVisible: false, headerTintColor: C.ink, headerTitleAlign: 'left', headerTitleStyle: { fontFamily: F.head, fontSize: 21 }, headerStyle: { backgroundColor: C.canvas }, animation: 'fade_from_bottom', contentStyle: { backgroundColor: C.canvas }, headerBackButtonDisplayMode: 'minimal',
         ...(Platform.OS === 'web' ? { headerLeft: ({ tintColor }) => <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => navigation.goBack()} style={{ padding: 14 }}><ArrowLeft size={22} color={tintColor} /></Pressable> } : null),
       })}>
         {/* A suspended person has this one page, and the legal ones. */}
@@ -93,7 +93,7 @@ function Main() {
 }
 
 export function App() {
-  const [ready, failed] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, AnekTelugu_600SemiBold });
+  const [ready, failed] = useFonts({ Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, TiroTelugu_400Regular });
   if (!ready && !failed) return null;
   return (
     <SafeAreaProvider>

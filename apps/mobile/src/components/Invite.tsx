@@ -20,7 +20,7 @@ export function Invite({ theatre: t, onClose }: { theatre: TheatreCard; onClose:
     <Sheet title="Invite people" tip={demo ? 'Let people scan the code from your screen. In this preview it opens the live KALA site.' : 'Let people scan the code from your screen, or send them the link. The KALA website also has a poster to print.'} onClose={onClose}>
       <View style={{ borderRadius: 16, overflow: 'hidden', backgroundColor: '#231b52', alignItems: 'center', paddingBottom: 22 }}>
         <Logo height={44} />
-        <Heading center size={24} color="#fff3df" style={{ marginTop: 18, paddingHorizontal: 18 }}>{t.name}</Heading>
+        <Heading center size={21} color="#fff3df" style={{ marginTop: 18, paddingHorizontal: 18 }}>{t.name}</Heading>
         <View accessible accessibilityRole="image" accessibilityLabel={`Code to scan to join ${t.name}`} style={{ backgroundColor: '#fff', borderRadius: 14, marginVertical: 16, padding: 4 }}><Svg width={220} height={220} viewBox={`0 0 ${code.size} ${code.size}`}><Path d={dots} fill="#231b52" /></Svg></View>
         <T w={500} color="#fff3df">Scan to join</T>
       </View>

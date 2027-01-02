@@ -135,7 +135,7 @@ export type WorkDraft = { title: string; description: string; discipline: Discip
 export const toFields = ({ body, ai, ...d }: WorkDraft, written: boolean): WorkFields =>
   ({ ...d, ...(ai ? { ai } : {}), discipline: d.discipline as Discipline, tags: d.tags.split(',').map((t) => t.trim()).filter((t) => t.replace('#', '')), ...(written ? { body } : {}) });
 type Inputs = { draft: WorkDraft; set: (p: Partial<WorkDraft>) => void };
-export const WordsInput = ({ draft, set }: Inputs) => <Field label="Your words"><Input accessibilityLabel="Your words" rows={10} maxLength={10000} placeholder="A poem, a story, a scene, a few lines" value={draft.body} onChangeText={(body) => set({ body })} style={{ fontSize: 19 }} /></Field>;
+export const WordsInput = ({ draft, set }: Inputs) => <Field label="Your words"><Input accessibilityLabel="Your words" rows={10} maxLength={10000} placeholder="A poem, a story, a scene, a few lines" value={draft.body} onChangeText={(body) => set({ body })} style={{ fontSize: 18 }} /></Field>;
 const Title = ({ draft, set, optional }: Inputs & { optional?: boolean }) => <Field label="Title"><Input accessibilityLabel="Title" placeholder={optional ? 'Optional' : undefined} maxLength={120} value={draft.title} onChangeText={(title) => set({ title })} /></Field>;
 const Means = ({ draft, set }: Inputs) => <Field label="What does it mean to you?" tip="People say what they felt first. Then they read this."><Input accessibilityLabel="What does it mean to you?" rows={2} maxLength={1000} placeholder="Optional" value={draft.meaning} onChangeText={(meaning) => set({ meaning })} /></Field>;
 /** Asked every time, because people who look want to know. */

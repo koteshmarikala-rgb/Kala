@@ -82,10 +82,10 @@ export function Guide() {
       {open && <Sheet title="Walk through KALA" onClose={() => setOpen(false)}>
         <T color={C.muted}>Each walk takes about two minutes, from the first opening to a second visit. The white bar shows what to do next.</T>
         <Button big wide label="As someone with a piece to show" onPress={() => start('artist')} /><Button big wide look="white" label="As someone who loves to look" onPress={() => start('viewer')} />
-        <T head size={22} style={{ marginTop: 10 }}>Or be a sample person</T>
+        <T head size={18} style={{ marginTop: 10 }}>Or be a sample person</T>
         <View>{people?.map((p) => <Pressable key={p.id} accessibilityRole="button" onPress={() => { setOpen(false); setTrip(null); act(() => demo!.actAs(p.id), `You are now ${p.displayName}.`); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}><Avatar person={p} /><View style={{ flex: 1 }}><T w={600}>{p.displayName}</T><T color={C.muted} numberOfLines={1}>{p.isAdmin ? 'Moderator' : p.disciplines.join(', ')}</T></View></Pressable>)}</View>
-        <T size={14} color={C.muted}>The people, works and map are samples, and nothing you do here is sent or saved. The photos and clips are other people’s work, shared under CC BY 2.0 and cropped. <Go size={14} onPress={() => setCredits(!credits)}>Photo credits</Go></T>
-        {credits && CREDITS.map(([words, url]) => <T key={url} size={14} color={C.muted}>{words} <Go size={14} onPress={() => { Linking.openURL(url).catch(() => {}); }}>Source</Go></T>)}
+        <T size={13} color={C.muted}>The people, works and map are samples, and nothing you do here is sent or saved. The photos and clips are other people’s work, shared under CC BY 2.0 and cropped. <Go size={13} onPress={() => setCredits(!credits)}>Photo credits</Go></T>
+        {credits && CREDITS.map(([words, url]) => <T key={url} size={13} color={C.muted}>{words} <Go size={13} onPress={() => { Linking.openURL(url).catch(() => {}); }}>Source</Go></T>)}
       </Sheet>}
     </>
   );

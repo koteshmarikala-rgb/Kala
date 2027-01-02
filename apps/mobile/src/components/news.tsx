@@ -25,8 +25,8 @@ export function Updates({ updates, inside }: { updates: Update[]; inside?: boole
     <View key={u.id} style={{ flexDirection: 'row', gap: 12, paddingTop: i ? 14 : 0, paddingBottom: i < updates.length - 1 ? 14 : 0, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
       {u.theatre ? <Avatar person={u.author} size={42} /> : <View style={{ borderRadius: 11, overflow: 'hidden', width: 42, height: 42 }}><Tile letter={1} size={42} /></View>}
       <View style={{ flex: 1 }}>
-        <T size={15} color={C.muted}>{u.theatre && !inside ? <T size={15} w={600} accessibilityRole="link" onPress={() => nav.push('Theatre', { id: u.theatre!.id })}>{u.theatre.name}</T> : <T size={15} w={600}>{u.theatre ? u.author.displayName : 'KALA'}</T>}, {ago(u.createdAt)}</T>
-        <T size={17} style={{ marginTop: 3 }}>{u.body}</T>
+        <T size={13} color={C.muted}>{u.theatre && !inside ? <T size={13} w={600} accessibilityRole="link" onPress={() => nav.push('Theatre', { id: u.theatre!.id })}>{u.theatre.name}</T> : <T size={13} w={600}>{u.theatre ? u.author.displayName : 'KALA'}</T>}, {ago(u.createdAt)}</T>
+        <T size={15} style={{ marginTop: 3 }}>{u.body}</T>
         {!!u.link && <Go numberOfLines={1} onPress={() => visit(u.link)} style={{ paddingVertical: 8 }}>{site(u.link)}</Go>}
       </View>
       {u.canDelete && <Remove u={u} />}
@@ -38,9 +38,9 @@ export const ArtsNews = ({ news }: { news: Update[] }) => (
   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 14, gap: 14 }}>{news.map((n) => (
     <View key={n.id} style={[{ width: 270, borderRadius: 16, backgroundColor: C.surface }, hang]}>
       <Pressable accessibilityRole="link" accessibilityHint="Opens another website" onPress={() => visit(n.link)} style={{ flex: 1, padding: 18 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Newspaper size={16} color={C.muted} /><T size={15} color={C.muted} numberOfLines={1} style={{ flex: 1 }}>{site(n.link)}</T></View>
-        <T size={19} w={600} style={{ marginTop: 6 }}>{n.body}</T>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 'auto', paddingTop: 14 }}><T size={15} color={C.muted}>{ago(n.createdAt)}</T><ExternalLink size={14} color={C.muted} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Newspaper size={16} color={C.muted} /><T size={13} color={C.muted} numberOfLines={1} style={{ flex: 1 }}>{site(n.link)}</T></View>
+        <T size={18} w={600} style={{ marginTop: 6 }}>{n.body}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 'auto', paddingTop: 14 }}><T size={13} color={C.muted}>{ago(n.createdAt)}</T><ExternalLink size={14} color={C.muted} /></View>
       </Pressable>
       {n.canDelete && <View style={{ position: 'absolute', right: 6, bottom: 6 }}><Remove u={n} /></View>}
     </View>))}</ScrollView>
@@ -62,7 +62,7 @@ export function Happened({ items, inside = false }: { items: Happening[]; inside
   return <View>{items.map((h) => { const { go, text } = told(h, inside, nav); return (
     <Pressable key={h.id} accessibilityRole="link" onPress={go} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 }}>
       {h.person ? <Avatar person={h.person} size={52} /> : <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft }}><Theater size={20} color={C.main} /></View>}
-      <View style={{ flex: 1 }}><T size={17} numberOfLines={3}>{text}</T><T size={14} color={C.muted}>{ago(h.at)}</T></View>
+      <View style={{ flex: 1 }}><T size={15} numberOfLines={3}>{text}</T><T size={13} color={C.muted}>{ago(h.at)}</T></View>
       {h.work && <View style={{ width: 58, height: 58, borderRadius: 8, overflow: 'hidden' }}><Cover work={h.work} mini /></View>}
     </Pressable>); })}</View>;
 }

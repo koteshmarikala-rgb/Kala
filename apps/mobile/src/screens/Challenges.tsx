@@ -55,7 +55,7 @@ function Detail({ c }: { c: ChallengeDetail }) {
     <>
       <View style={{ gap: 8, marginBottom: 28 }}>
         <T w={500} color={C.main}>{c.featured ? 'Challenge of the week' : 'Challenge'}{c.theatre && <> at <Go color={C.main} onPress={() => nav.push('Theatre', { id: c.theatre!.id })}>{c.theatre.name}</Go></>}, {timing(c)}</T>
-        <Heading size={34}>{c.title}</Heading>
+        <Heading size={27}>{c.title}</Heading>
         {!!c.brief && <T size={18}>{c.brief}</T>}
         <View style={{ marginTop: 4 }}><Ways c={c} /></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>

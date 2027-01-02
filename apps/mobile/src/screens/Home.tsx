@@ -38,8 +38,8 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
     <View style={{ flex: 1 }}>
       <View style={{ paddingTop: inset.top + (Platform.OS === 'web' ? 10 : 6), paddingBottom: 12, paddingLeft: 16, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${card?.name ?? 'All of KALA'}. Choose another canvas`} onPress={() => setChoosing(true)} style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Heading size={26} numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ flexShrink: 1 }}>{card?.name ?? 'All of KALA'}</Heading><ChevronDown size={22} color={C.ink} /></View>
-          <T size={15} color={C.muted} numberOfLines={1} maxFontSizeMultiplier={1.15}>{today ? `${today.name}, ${plural(today.works.length, 'piece')}` : 'Today'}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Heading size={21} numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ flexShrink: 1 }}>{card?.name ?? 'All of KALA'}</Heading><ChevronDown size={22} color={C.ink} /></View>
+          <T size={13} color={C.muted} numberOfLines={1} maxFontSizeMultiplier={1.15}>{today ? `${today.name}, ${plural(today.works.length, 'piece')}` : 'Today'}</T>
         </Pressable>
         <IconButton label={`Messages, ${letters} new`} icon={MessageCircle} badge={letters} onPress={() => nav.navigate('Messages')} />
         <IconButton label={`Activity, ${waiting} new`} icon={Bell} badge={waiting} onPress={() => nav.navigate('Notifications', { tab: 'you' })} />
@@ -49,7 +49,7 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
         <Load q={home}>{(h) => id === ALL ? <Canvases key={id} works={everywhere ?? []} challenge={h.challenges[0]} fresh={fresh} /> : <Load q={theatre}>{(t) => <Canvases key={id} works={t.works} challenge={t.challenges.find((c) => c.state === 'open') ?? h.challenges[0]} theatre={t.id} fresh={fresh} />}</Load>}</Load>
       </Page>
       {choosing && <Sheet title="Whose canvas?" onClose={() => setChoosing(false)}><View>
-        {mine.map((t) => <Pressable key={t.id} accessibilityRole="button" accessibilityState={{ selected: t.id === id }} onPress={() => choose(t.id)} style={ROW}><Crest t={t} size={50} /><View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={1}>{t.name}</T><T size={15} color={C.muted}>{t.partOf ? `Club in ${t.partOf.name}` : plural(t.memberCount, 'member')}</T></View>{t.id === id && <Check size={24} color={C.main} />}</Pressable>)}
+        {mine.map((t) => <Pressable key={t.id} accessibilityRole="button" accessibilityState={{ selected: t.id === id }} onPress={() => choose(t.id)} style={ROW}><Crest t={t} size={50} /><View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={1}>{t.name}</T><T size={13} color={C.muted}>{t.partOf ? `Club in ${t.partOf.name}` : plural(t.memberCount, 'member')}</T></View>{t.id === id && <Check size={24} color={C.main} />}</Pressable>)}
         <Pressable accessibilityRole="button" accessibilityState={{ selected: id === ALL }} onPress={() => choose(ALL)} style={ROW}><View style={DOT}><Sparkles size={24} color={C.main} /></View><View style={{ flex: 1 }}><T size={18} w={600}>All of KALA</T></View>{id === ALL && <Check size={24} color={C.main} />}</Pressable>
         </View>
         {card && <Button wide big look="quiet" icon={Info} label={`About ${card.name}`} onPress={() => { setChoosing(false); nav.push('Theatre', { id: card.id }); }} />}
@@ -73,13 +73,13 @@ function Canvases({ works: everything, challenge, theatre, fresh }: { fresh?: st
       <Newer />
       <Latest />
       {(art || new Set(everything.map((w) => w.discipline)).size > 1) && <Arts has={everything.map((w) => w.discipline)} style={{ marginLeft: 16, marginBottom: 12 }} />}
-      {art && !works.length && <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T size={17} color={C.muted}>No {art.toLowerCase()} on this canvas yet.</T><Button look="quiet" label="Show all arts" onPress={() => setArt(null)} /></View>}
+      {art && !works.length && <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 12 }}><T size={15} color={C.muted}>No {art.toLowerCase()} on this canvas yet.</T><Button look="quiet" label="Show all arts" onPress={() => setArt(null)} /></View>}
       {young ? <Young under={<FirstSteps />} works={works} wide={width} high={height} mayAdd={mayAdd} challenge={fits} fresh={fresh} onOpen={open} /> : <Full under={<FirstSteps />} pieces={first} wide={width} high={height} fresh={fresh} onOpen={open} />}
       <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>{fresh && first.some((p) => p.id === fresh) && <Landed />}</View>
       <AskInterests />
       {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}
       <More />
-      {all.slice(1, most).map((c) => <View key={c.works[0]!.id} style={{ marginTop: 16 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: 16, marginBottom: 12 }}><Heading size={23} style={{ flex: 1 }}>{c.name}</Heading><T color={C.muted}>{plural(c.works.length, 'piece')}</T></View><Quilt pieces={asPieces(c.works)} wide={width} onOpen={open} /></View>)}
+      {all.slice(1, most).map((c) => <View key={c.works[0]!.id} style={{ marginTop: 16 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: 16, marginBottom: 12 }}><Heading size={21} style={{ flex: 1 }}>{c.name}</Heading><T color={C.muted}>{plural(c.works.length, 'piece')}</T></View><Quilt pieces={asPieces(c.works)} wide={width} onOpen={open} /></View>)}
       {all.length > most && <View style={{ padding: 16, paddingTop: 24 }}><Button wide big look="quiet" label="See earlier canvases" onPress={() => setMost(most + STEP)} /></View>}
     </View>
   );
@@ -92,13 +92,13 @@ function AskInterests() {
   if (!me || me.interests.length || hidden) return null;
   const away = () => { hideFirstSteps(`interests-${me.id}`); setHidden(true); };
   return <>
-    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 20, backgroundColor: C.surface, marginHorizontal: 16, marginBottom: 16, paddingRight: 6 }}><Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ flex: 1, padding: 16, gap: 2 }}><T head size={20}>What do you keep coming back to?</T></Pressable><IconButton label="Not now" icon={X} onPress={away} /></View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 20, backgroundColor: C.surface, marginHorizontal: 16, marginBottom: 16, paddingRight: 6 }}><Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ flex: 1, padding: 16, gap: 2 }}><T head size={18}>What do you keep coming back to?</T></Pressable><IconButton label="Not now" icon={X} onPress={away} /></View>
     {open && <Sheet title="What do you keep coming back to?" tip="Choose a few, and KALA can introduce you to people who love the same things." onClose={() => setOpen(false)}><Chips>{INTERESTS.map((x) => <Chip key={x} label={x} on={picked.includes(x)} onPress={() => setPicked(flip(picked, x))} />)}</Chips><Button wide big disabled={!picked.length} label="Save" onPress={async () => { if (await act(async () => { await api.updateProfile({ interests: picked }); return true; }, 'Saved. Your suggestions will follow.')) setOpen(false); }} /></Sheet>}
   </>;
 }
 /** Right after adding a piece. */
 function Landed() {
-  return <View style={{ borderRadius: 20, backgroundColor: '#fff', padding: 18, gap: 10, marginBottom: 14 }}><T head size={23} color={C.night}>Your piece is on the canvas</T></View>;
+  return <View style={{ borderRadius: 20, backgroundColor: '#fff', padding: 18, gap: 10, marginBottom: 14 }}><T head size={21} color={C.night}>Your piece is on the canvas</T></View>;
 }
 /** One line for each of your works, however many people responded to it. */
 function gather(ns: NotificationView[], me?: string): NotificationView[] {
@@ -113,19 +113,19 @@ function gather(ns: NotificationView[], me?: string): NotificationView[] {
 function Newer() {
   const { data: file } = useQuery({ queryKey: ['newer'], queryFn: newerVersion, staleTime: 3_600_000 });
   if (!file) return null;
-  return <Pressable accessibilityRole="link" onPress={() => { Linking.openURL(file).catch(() => {}); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, backgroundColor: C.main, padding: 14, marginHorizontal: 12, marginBottom: 12 }}><Download size={24} color={C.night} /><View style={{ flex: 1 }}><T size={17} w={700} color={C.night}>A newer KALA is ready</T><T size={15} color={C.night}>You stay signed in.</T></View><ChevronRight size={22} color={C.night} /></Pressable>;
+  return <Pressable accessibilityRole="link" onPress={() => { Linking.openURL(file).catch(() => {}); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, backgroundColor: C.main, padding: 14, marginHorizontal: 12, marginBottom: 12 }}><Download size={24} color={C.night} /><View style={{ flex: 1 }}><T size={15} w={700} color={C.night}>A newer KALA is ready</T><T size={13} color={C.night}>You stay signed in.</T></View><ChevronRight size={22} color={C.night} /></Pressable>;
 }
 /** What came back since the last visit, first thing on the way in. */
 function Latest() {
   const { data: me } = useSession(), nav = useNav(), { act } = useAct(), q = useScreenQuery({ queryKey: ['notifications', me?.id], queryFn: () => api.notifications(), refetchInterval: 30_000 }), news = gather((q.data ?? []).filter((n) => !n.read), me?.id);
   if (!news.length) return null;
   return <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>{news.slice(0, 2).map((n) => { const s = sentence(n, me?.id), many = n.kind === 'comment' && n.work?.ownerId === me?.id && n.actors.length > 1; return (
-    <Pressable key={n.id} accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); act(() => api.markNotificationsRead()); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, backgroundColor: C.soft, padding: 12 }}>{n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<T size={17} numberOfLines={3} style={{ flex: 1 }}>{many ? <><T size={17} w={700}>{plural(n.actors.length, 'person', 'people')}</T> responded to {n.work!.title === 'Untitled' ? 'your piece' : `“${n.work!.title}”`}</> : s.text}</T><ChevronRight size={22} color={C.main} /></Pressable>); })}
+    <Pressable key={n.id} accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); act(() => api.markNotificationsRead()); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, backgroundColor: C.soft, padding: 12 }}>{n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<T size={15} numberOfLines={3} style={{ flex: 1 }}>{many ? <><T size={15} w={700}>{plural(n.actors.length, 'person', 'people')}</T> responded to {n.work!.title === 'Untitled' ? 'your piece' : `“${n.work!.title}”`}</> : s.text}</T><ChevronRight size={22} color={C.main} /></Pressable>); })}
     {news.length > 2 && <Button look="bare" wide label={`See all ${news.length}`} onPress={() => nav.navigate('Notifications', { tab: 'you' })} />}</View>;
 }
 /** The other ways to enjoy KALA, always in the same place. */
 function More() {
   const nav = useNav(), ways: [string, Icon, string, () => void][] = [['Watch', Play, '#ff7d66', () => nav.navigate('Watch')], ['Challenges', Trophy, '#f6b022', () => nav.navigate('Challenges')], ['Collections', Layers, '#b79bff', () => nav.navigate('Discover', { tab: 'collections' })], ['People', Users, '#4fc9c0', () => nav.navigate('Meet')]];
-  return <View style={{ flexDirection: 'row', paddingHorizontal: 8, paddingTop: 6, paddingBottom: 14 }}>{ways.map(([label, I, tint, go]) => <Pressable key={label} accessibilityRole="button" onPress={go} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface }}><I size={25} color={tint} /></View><T size={14} w={500} color={C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</T></Pressable>)}</View>;
+  return <View style={{ flexDirection: 'row', paddingHorizontal: 8, paddingTop: 6, paddingBottom: 14 }}>{ways.map(([label, I, tint, go]) => <Pressable key={label} accessibilityRole="button" onPress={go} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface }}><I size={25} color={tint} /></View><T size={13} w={500} color={C.deep} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</T></Pressable>)}</View>;
 }
 

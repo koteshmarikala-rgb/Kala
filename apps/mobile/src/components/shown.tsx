@@ -43,7 +43,7 @@ export function Shown({ w, url, wide, tall: most, still, onPlay }: { /** Without
     <View style={{ alignItems: 'center' }}>
       {w.mediaKind === 'video' ? still ? <View style={{ alignSelf: 'stretch', marginHorizontal: 16, aspectRatio: shape, maxHeight: most }}><Cover work={w} /></View> : <View style={{ alignSelf: 'stretch', marginHorizontal: 16 }}><Video key={w.id} uri={url!} poster={w.thumbUrl} width={w.width} height={w.height} title={w.title} onPlay={onPlay} /></View>
         : w.mediaKind === 'image' ? <Pressable accessibilityRole="imagebutton" accessibilityLabel={`${w.title}. ${lights ? 'Lights down' : 'Lights up'}`} onPress={() => setLights(!lights)} style={{ height: tall, width: tall * shape }}><Picture uri={url!} fit="contain" style={{ height: tall, width: tall * shape }} />{!lights && <Melt />}</Pressable>
-          : w.mediaKind === 'text' ? <View style={{ alignSelf: 'stretch', marginHorizontal: 16, borderRadius: 8, backgroundColor: '#fff6e2', paddingHorizontal: 24, paddingVertical: 28 }}><T head selectable size={22} color={C.night} style={{ lineHeight: 34 }}>{w.body}</T></View>
+          : w.mediaKind === 'text' ? <View style={{ alignSelf: 'stretch', marginHorizontal: 16, borderRadius: 8, backgroundColor: '#fff6e2', paddingHorizontal: 24, paddingVertical: 28 }}><T head selectable size={18} color={C.night} style={{ lineHeight: 28 }}>{w.body}</T></View>
             : <View style={{ alignSelf: 'stretch', marginHorizontal: 16, borderRadius: 14, overflow: 'hidden' }}><View style={{ height: Math.min(tall, 260) }}><Cover work={w} /></View>{!still && <Sound key={w.id} uri={url!} title={w.title} />}</View>}
     </View>
   );

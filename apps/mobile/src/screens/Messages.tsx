@@ -20,7 +20,7 @@ export function Messages() {
   return (
     <Page>
       <Title>Messages</Title>
-      {!!badges?.requests && <Pressable accessibilityRole="link" onPress={() => nav.navigate('Connections')} style={{ borderRadius: 22, backgroundColor: C.main, padding: 18, marginBottom: 12 }}><T head size={20} color={C.night}>{plural(badges.requests, 'person wants', 'people want')} to connect with you</T></Pressable>}
+      {!!badges?.requests && <Pressable accessibilityRole="link" onPress={() => nav.navigate('Connections')} style={{ borderRadius: 22, backgroundColor: C.main, padding: 18, marginBottom: 12 }}><T head size={18} color={C.night}>{plural(badges.requests, 'person wants', 'people want')} to connect with you</T></Pressable>}
       <Load q={q}>{(cards) => {
         const shown = cards.filter((c) => `${c.person.displayName} ${c.person.username}`.toLocaleLowerCase().includes(term));
         if (!cards.length) return <Empty title="No conversations yet" action={<Button label="Find people" onPress={() => nav.navigate('Discover', { tab: 'artists' })} />} tip="You can write to people once you’re connected." />;
@@ -29,7 +29,7 @@ export function Messages() {
           {shown.map((c) => (
             <Pressable key={c.person.id} accessibilityRole="link" onPress={() => nav.push('Conversation', { username: c.person.username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, backgroundColor: c.unread ? C.soft : C.surface, padding: 14, marginTop: 10 }}>
               <Avatar person={c.person} size={58} />
-              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><T head size={20} numberOfLines={1} style={{ flex: 1 }}>{c.person.displayName}</T>{c.last && <T size={14} color={C.muted}>{ago(c.last.createdAt)}</T>}</View>
+              <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><T head size={18} numberOfLines={1} style={{ flex: 1 }}>{c.person.displayName}</T>{c.last && <T size={13} color={C.muted}>{ago(c.last.createdAt)}</T>}</View>
                 <T numberOfLines={1} w={c.unread ? 500 : 400} color={c.unread ? C.ink : C.muted}>{c.last ? `${c.last.mine ? 'You: ' : ''}${c.last.body}` : 'Say hello'}</T></View>
               {c.unread > 0 && <View accessibilityLabel={`${c.unread} new`} style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: C.main, alignItems: 'center', justifyContent: 'center' }}><T size={13} w={700} color={C.night} maxFontSizeMultiplier={1}>{c.unread}</T></View>}
             </Pressable>))}
@@ -67,17 +67,17 @@ export function Conversation({ route: { params: { username } }, navigation }: Pr
           const before = list[index + 1], newDay = !before || dayOf(before.createdAt) !== dayOf(m.createdAt), close = !newDay && before.mine === m.mine;
           return (
             <View>
-              {newDay && <T size={14} center color={C.muted} style={{ marginVertical: 14 }}>{dayName(m.createdAt)}</T>}
+              {newDay && <T size={13} center color={C.muted} style={{ marginVertical: 14 }}>{dayName(m.createdAt)}</T>}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: m.mine ? 'flex-end' : 'flex-start', marginTop: close ? 3 : 10 }}>
                 <View accessible accessibilityLabel={`${m.mine ? 'You' : person.displayName}: ${m.body}`} style={{ maxWidth: '80%', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, backgroundColor: m.mine ? C.main : C.soft, [m.mine ? 'borderBottomRightRadius' : 'borderBottomLeftRadius']: 6 }}>
                   <T selectable color={m.mine ? C.night : C.ink}>{m.body}</T>
-                  <T size={12} color={m.mine ? 'rgba(23,18,46,0.75)' : C.muted} style={{ textAlign: m.mine ? 'right' : 'left' }}>{new Date(m.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</T>
+                  <T size={13} color={m.mine ? 'rgba(23,18,46,0.75)' : C.muted} style={{ textAlign: m.mine ? 'right' : 'left' }}>{new Date(m.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</T>
                 </View>
                 {!m.mine && <IconButton label="Report this message" icon={SmallFlag} onPress={() => setReporting(m)} />}
               </View>
             </View>
           );
-        }} /> : <View style={{ flex: 1, padding: 32, justifyContent: 'center' }}><T size={17} center color={C.muted}>{canSend ? `Say hello to ${person.displayName}` : 'No messages here.'}</T></View>}
+        }} /> : <View style={{ flex: 1, padding: 32, justifyContent: 'center' }}><T size={15} center color={C.muted}>{canSend ? `Say hello to ${person.displayName}` : 'No messages here.'}</T></View>}
       <View style={{ borderTopWidth: 1, borderColor: C.line, paddingBottom: inset.bottom }}>{canSend ? <Compose to={person} /> : <T center color={C.muted} style={{ padding: 18 }}>You can write to each other when you’re connected. <Go onPress={() => nav.push('Profile', { username })}>See their profile</Go></T>}</View>
       {reporting && <ReportSheet type="message" id={reporting.id} what="this message" hint="Moderators will see this one message, not the rest." tip="To stop hearing from someone, block them on their profile." onClose={() => setReporting(null)} />}
     </KeyboardAvoidingView>

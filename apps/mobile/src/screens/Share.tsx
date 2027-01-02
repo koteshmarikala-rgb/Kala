@@ -112,9 +112,9 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
       {stage && <PlaceInput theatreId={stage} value={spot?.id ?? null} onChange={setMadeAt} />}
       {friends.length > 0 && <Field label="Who made it with you?" tip="They’re asked first. When they say yes, it carries both names and shows on both pages."><Chips>{friends.map((p) => { const on = chosen.includes(p.id); return <Chip key={p.id} label={p.displayName} on={on} onPress={() => { if (on || chosen.length < 5) setWithIds(on ? chosen.filter((x) => x !== p.id) : [...chosen, p.id]); }} />; })}</Chips></Field>}
       <MoreInputs draft={draft} set={set} only={only} />
-      </> : <Pressable accessibilityRole="button" onPress={() => setMore(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, backgroundColor: C.surface, padding: 16 }}><SlidersHorizontal size={22} color={C.main} /><View style={{ flex: 1 }}><T w={600}>{challenge ? challenge.title : theatre?.name ?? 'All of KALA'}, {draft.discipline.toLowerCase()}{spot && `, ${spot.name}`}</T><T size={15} color={C.main}>{seen}</T></View></Pressable>}
+      </> : <Pressable accessibilityRole="button" onPress={() => setMore(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, backgroundColor: C.surface, padding: 16 }}><SlidersHorizontal size={22} color={C.main} /><View style={{ flex: 1 }}><T w={600}>{challenge ? challenge.title : theatre?.name ?? 'All of KALA'}, {draft.discipline.toLowerCase()}{spot && `, ${spot.name}`}</T><T size={13} color={C.main}>{seen}</T></View></Pressable>}
       {!!error && <T accessibilityRole="alert" color={C.danger}>{error}</T>}
-      <View style={{ gap: 10 }}><Button big wide busy={busy === 'publish'} disabled={busy === 'file'} label="Share" onPress={publish} /><T center size={14} color={C.muted}>By sharing, you confirm that you made this or have the right to share it.</T></View>
+      <View style={{ gap: 10 }}><Button big wide busy={busy === 'publish'} disabled={busy === 'file'} label="Share" onPress={publish} /><T center size={13} color={C.muted}>By sharing, you confirm that you made this or have the right to share it.</T></View>
       </>}
     </View>
   );

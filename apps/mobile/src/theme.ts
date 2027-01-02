@@ -11,5 +11,5 @@ export const TILES = [['#0b7f7a', '#fff'], ['#5b3a86', '#fff'], ['#f6b022', '#17
 /** A theatre keeps one of the colours. */
 export const tintOf = (id: string) => TILES[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % TILES.length]!;
 /** Android picks a weight by the font's own name, so each weight is a family. */
-export const F = { 400: 'DMSans_400Regular', 500: 'DMSans_500Medium', 600: 'DMSans_600SemiBold', 700: 'DMSans_700Bold', head: 'AnekTelugu_600SemiBold' } as const;
+export const F = { 400: 'Manrope_400Regular', 500: 'Manrope_500Medium', 600: 'Manrope_600SemiBold', 700: 'Manrope_700Bold', head: 'TiroTelugu_400Regular' } as const;
 export const hang: ViewStyle = Platform.OS === 'android' ? { elevation: 3 } : { boxShadow: '0 10px 24px -8px rgba(0,0,0,0.6)' };
