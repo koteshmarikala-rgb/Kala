@@ -69,6 +69,8 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
     setBusy(null); setPart(0);
   };
   const write = (on: boolean) => { setWritten(on); setError(''); if (on) set({ discipline: guess('text', me, only) }); };
+  // Said before sharing, because a theatre for members only keeps a work from everyone else.
+  const inside = challenge?.theatre ? all?.find((t) => t.id === challenge.theatreId)?.visibility === 'members' && challenge.theatre.name : theatre && (theatre.visibility === 'members' || membersOnly) && theatre.name, seen = inside ? `Only members of ${inside} will see it` : 'Everyone on KALA can see it';
   const publish = async () => {
     if (!written && !media) return setError('Choose a file first.');
     if (written && !draft.body.trim()) return setError('Write something first.');
@@ -111,7 +113,7 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
       {stage && <PlaceInput theatreId={stage} value={spot?.id ?? null} onChange={setMadeAt} />}
       {friends.length > 0 && <Field label="Who made it with you?" hint="They’re asked first. When they say yes, it carries both names and shows on both pages."><Chips>{friends.map((p) => { const on = chosen.includes(p.id); return <Chip key={p.id} label={p.displayName} on={on} onPress={() => { if (on || chosen.length < 5) setWithIds(on ? chosen.filter((x) => x !== p.id) : [...chosen, p.id]); }} />; })}</Chips></Field>}
       <MoreInputs draft={draft} set={set} only={only} />
-      </> : <Pressable accessibilityRole="button" onPress={() => setMore(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, backgroundColor: C.surface, padding: 16 }}><SlidersHorizontal size={22} color={C.main} /><View style={{ flex: 1 }}><T w={600}>{challenge ? challenge.title : theatre?.name ?? 'All of KALA'}, {draft.discipline.toLowerCase()}{spot && `, ${spot.name}`}</T><T size={15} color={C.muted}>{spot ? 'Change this, or add who made it with you' : places ? 'Change this, or add where and with whom you made it' : 'Change this, or add who made it with you'}</T></View></Pressable>}
+      </> : <Pressable accessibilityRole="button" onPress={() => setMore(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, backgroundColor: C.surface, padding: 16 }}><SlidersHorizontal size={22} color={C.main} /><View style={{ flex: 1 }}><T w={600}>{challenge ? challenge.title : theatre?.name ?? 'All of KALA'}, {draft.discipline.toLowerCase()}{spot && `, ${spot.name}`}</T><T size={15} color={C.main}>{seen}</T><T size={15} color={C.muted}>{spot ? 'Change this, or add who made it with you' : places ? 'Change this, or add where and with whom you made it' : 'Change this, or add who made it with you'}</T></View></Pressable>}
       {!!error && <T accessibilityRole="alert" color={C.danger}>{error}</T>}
       <View style={{ gap: 10 }}><Button big wide busy={busy === 'publish'} disabled={busy === 'file'} label="Share" onPress={publish} /><T center size={14} color={C.muted}>By sharing, you confirm that you made this or have the right to share it.</T></View>
       </>}
