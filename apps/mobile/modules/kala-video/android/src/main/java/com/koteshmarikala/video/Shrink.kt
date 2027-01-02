@@ -32,13 +32,23 @@ private const val SOUND = 128_000L
 /** How large the picture is at each try, and how the phone should keep to the size. */
 private val TRIES = listOf(1.0 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR, 0.75 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR, 0.5 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR, 0.35 to MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
 
+/** Phones differ in what their own video parts can do. After a failure the next of these is used: how HDR is turned into ordinary colours, and whether the phone is told how to keep to the size. */
+@OptIn(UnstableApi::class)
+private val WAYS = listOf(
+  Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL to true,
+  Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL to false,
+  Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC to false,
+  Composition.HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR to false
+)
+
 /**
  * Phones often go over the rate that's asked for, so each try asks for less, by as much as the one before was over: that's `share`.
  * Makes an MP4 of at most `targetBytes`, no side longer than `longest`. Call it away from the main thread. One of `done` and `failed` is called, on the main thread.
  */
 @OptIn(UnstableApi::class)
-fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress: (Double) -> Unit, done: (File) -> Unit, failed: (Exception) -> Unit, turn: Int = 0, share: Double = 1.0) {
+fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress: (Double) -> Unit, done: (File) -> Unit, failed: (Exception) -> Unit, turn: Int = 0, share: Double = 1.0, way: Int = 0) {
   val (size, mode) = TRIES[turn]
+  val (hdr, tellMode) = WAYS[way]
   val main = Handler(Looper.getMainLooper())
   val about = MediaMetadataRetriever()
   val width: Int
@@ -64,11 +74,17 @@ fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress
     about.release()
   }
 
-  // False when this was the last try.
-  fun again(why: String, less: Double = 1.0): Boolean {
-    Log.i("KalaVideo", "Try ${turn + 1}, $width x $height at $bitrate: $why")
+  // Both are false when there's nothing left to try.
+  fun smaller(bytes: Long): Boolean {
+    Log.i("KalaVideo", "Try ${turn + 1}, $width x $height at $bitrate: $bytes bytes, more than $targetBytes")
     if (turn == TRIES.lastIndex) return false
-    Thread { shrink(context, uri, targetBytes, longest, progress, done, failed, turn + 1, share * less) }.start()
+    Thread { shrink(context, uri, targetBytes, longest, progress, done, failed, turn + 1, share * 0.85 * targetBytes / bytes, way) }.start()
+    return true
+  }
+  fun another(why: Exception): Boolean {
+    Log.w("KalaVideo", "Way ${way + 1}, $width x $height at $bitrate didn't work", why)
+    if (way == WAYS.lastIndex) return false
+    Thread { shrink(context, uri, targetBytes, longest, progress, done, failed, turn, share, way + 1) }.start()
     return true
   }
 
@@ -78,16 +94,16 @@ fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress
     val transformer = Transformer.Builder(context)
       .setVideoMimeType(MimeTypes.VIDEO_H264)
       .setAudioMimeType(MimeTypes.AUDIO_AAC)
-      .setEncoderFactory(DefaultEncoderFactory.Builder(context).setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).setBitrateMode(mode).build()).build())
+      .setEncoderFactory(DefaultEncoderFactory.Builder(context).setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).apply { if (tellMode) setBitrateMode(mode) }.build()).build())
       .addListener(object : Transformer.Listener {
         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
           going = false
-          if (out.length() > targetBytes && again("${out.length()} bytes, more than $targetBytes", 0.85 * targetBytes / out.length())) out.delete() else done(out)
+          if (out.length() > targetBytes && smaller(out.length())) out.delete() else done(out)
         }
         override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
           going = false
           out.delete()
-          if (!again(exportException.errorCodeName)) failed(exportException)
+          if (!another(exportException)) failed(exportException)
         }
       })
       .build()
@@ -96,10 +112,10 @@ fun shrink(context: Context, uri: Uri, targetBytes: Long, longest: Int, progress
       .build()
     try {
       // Phones film in HDR, which many other phones show washed out.
-      transformer.start(Composition.Builder(EditedMediaItemSequence.Builder(item).build()).setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build(), out.path)
+      transformer.start(Composition.Builder(EditedMediaItemSequence.Builder(item).build()).setHdrMode(hdr).build(), out.path)
     } catch (e: Exception) {
       out.delete()
-      if (!again(e.toString())) failed(e)
+      if (!another(e)) failed(e)
       return@post
     }
     val holder = ProgressHolder()

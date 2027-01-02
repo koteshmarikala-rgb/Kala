@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { createVideoPlayer } from 'expo-video';
 import { KalaError, type FileKind } from '@kala/types';
 import { checkBytes, checkFile, cleanGif, cleanMp4, LIMITS, VIDEO_TARGET_BYTES } from '@kala/business-logic';
+import { BUILD } from './backend';
 import { blobOf, fileAt } from './files';
 import { shrink } from './shrink';
 
@@ -12,8 +13,8 @@ export type Source = 'library' | 'camera' | 'audio';
 
 /** The file's own bytes, once they are what its name says. */
 async function bytesOf(file: Blob, kind: FileKind) { const b = new Uint8Array(await file.arrayBuffer()); checkBytes(kind, b.subarray(0, 16)); return b; }
-/** The member reads a plain sentence. The phone's own log, which stays on the phone, says what really went wrong. */
-const unreadable = (why: unknown) => { console.warn('KALA media:', String(why)); return new KalaError('invalid', 'That file couldn’t be opened. It may be damaged.'); };
+/** The member reads a plain sentence. The phone's own log says what really went wrong, and so does a version from GitHub, so that whoever is trying it can pass it on. */
+const unreadable = (why: unknown) => { console.warn('KALA media:', String(why)); return new KalaError('invalid', `That file couldn’t be opened. It may be damaged.${BUILD ? ` (For KALA’s team: ${String(why).slice(0, 160)})` : ''}`); };
 /** Saving a picture again also turns it the right way up and leaves out where it was taken. */
 async function save(from: string | ImageRef, w: number, h: number, max: number, keepClear = false) {
   const k = max / Math.max(w, h), job = ImageManipulator.manipulate(from as string);
@@ -50,8 +51,17 @@ const LONGEST = 1280;
 /** Small enough to play on a phone connection, and without where it was filmed. */
 async function small(uri: string, file: Blob, longest: number, onProgress?: (part: number) => void): Promise<{ file: Blob; uri: string }> {
   // Small already, and in the format every phone plays: only the hidden notes go.
-  if (file.type === 'video/mp4' && file.size <= VIDEO_TARGET_BYTES && longest <= LONGEST) { const b = await bytesOf(file, 'video'); if (cleanMp4(b).h264) return { file: blobOf(b, file.type), uri }; }
-  const made = await shrink(uri, VIDEO_TARGET_BYTES, LONGEST, onProgress), less = await fileAt(made, 'video/mp4');
+  if (file.type === 'video/mp4' && file.size <= VIDEO_TARGET_BYTES && longest <= LONGEST) try { const b = await bytesOf(file, 'video'); if (cleanMp4(b).h264) return { file: blobOf(b, file.type), uri }; } catch (e) { console.warn('KALA media, as it is:', String(e)); }
+  let made: string;
+  try { made = await shrink(uri, VIDEO_TARGET_BYTES, LONGEST, onProgress); } catch (e) {
+    // Not every phone can do this with every video. Then it goes as it is, when it's small enough to send, still without where it was filmed.
+    console.warn('KALA media, making it smaller:', String(e));
+    if (file.size > LIMITS.videoBytes) throw new KalaError('invalid', `This phone couldn’t make that video smaller, and it’s ${Math.round(file.size / 1048576)} MB. Videos up to ${LIMITS.videoBytes / 1048576} MB can go as they are, so try a shorter one.`);
+    const b = await bytesOf(file, 'video');
+    if (file.type !== 'video/webm') cleanMp4(b);
+    return { file: blobOf(b, file.type), uri };
+  }
+  const less = await fileAt(made, 'video/mp4');
   if (less.size > VIDEO_TARGET_BYTES) throw new KalaError('invalid', 'That video is still too large after making it smaller. Try a shorter one.');
   const b = await bytesOf(less, 'video');
   cleanMp4(b);
