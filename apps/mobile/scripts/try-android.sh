@@ -38,6 +38,11 @@ adb shell input keyevent 4; sleep 2; tap "Find a theatre"; sleep 1; adb shell in
 adb shell input swipe 500 1500 500 1100; sleep 1; shot 3b-scrolled
 adb shell am start -W -a android.intent.action.VIEW -d "kala://watch" $id; sleep 6; shot 4-watch
 adb shell am start -W -a android.intent.action.VIEW -d "kala://signin?error_code=otp_expired" $id; sleep 2; shot 5-expired-link
+# Many people set larger letters on their phone.
+adb shell settings put system font_scale 1.3; adb shell am force-stop $id; adb shell am start -W -n $id/.MainActivity; sleep 12; shot 7-large-welcome
+adb shell am start -W -a android.intent.action.VIEW -d "kala://theatres" $id; sleep 6; shot 7-large-theatres
+adb shell am start -W -a android.intent.action.VIEW -d "kala://signin" $id; sleep 4; shot 7-large-signin
+adb shell settings put system font_scale 1.0; sleep 2
 # So far so good: enough for someone to try this version, even if a video below fails.
 [ $missing = 0 ] && [ -n "$(adb shell pidof $id)" ] && ! adb logcat -d | grep -q "FATAL EXCEPTION" && touch app-opened
 # Shares a video the way a member does: from the phone's gallery, through the app. The app itself is squeezed when it's built, so a test of the video part alone isn't enough.
