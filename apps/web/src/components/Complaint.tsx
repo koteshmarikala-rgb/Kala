@@ -13,8 +13,8 @@ export function Complaint() {
   const [f, setF] = useState({ kind: '' as ComplaintKind | '', name: '', email: '', link: '', details: '' }), set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   if (sent) return (
     <div role="status" className="rounded-2xl bg-green-soft p-6">
-      <h2 className="text-2xl font-semibold">We have your complaint</h2>
-      <p className="mt-2 text-lg">Its number is <strong className="tabular-nums">{sent}</strong>. Keep it: with your email address, it opens the answer on this page.</p>
+      <h2 className="text-xl">We have your complaint</h2>
+      <p className="mt-2 text-base">Its number is <strong className="tabular-nums">{sent}</strong>. Keep it: with your email address, it opens the answer on this page.</p>
       <p className="mt-2 text-green-deep">{PROMISE[f.kind as ComplaintKind]}</p>
       <Button look="quiet" className="mt-4" onClick={() => { setSent(null); set({ kind: '', link: '', details: '' }); }}>Send another</Button>
     </div>

@@ -8,7 +8,7 @@ import { track } from '@kala/analytics';
 import { api, plural, useAct, useGate, useSession } from '../lib/api';
 import { CollectionTile, Cover, FollowButton, Wall } from '../components/cards';
 import { ConnectDialog, ReportDialog } from '../components/dialogs';
-import { Avatar, Button, ButtonLink, Confirm, Dialog, Empty, IconButton, Load, Page } from '../components/ui';
+import { Avatar, Button, ButtonLink, Confirm, Dialog, Empty, IconButton, Load, Page, Tip } from '../components/ui';
 import { Tile } from '../components/Logo';
 
 const ICONS = { founding: Star, front_row: Armchair, curator: Layers, interpreter: Brush, debut: Mic } satisfies Record<Badge, unknown>;
@@ -37,10 +37,10 @@ function Detail({ p }: { p: ProfileDetail }) {
       <header className="mb-12 grid gap-6 sm:grid-cols-[auto_1fr] sm:gap-9">
         <Avatar person={p} size={132} />
         <div>
-          <h1 className="text-[38px] leading-tight font-semibold break-words">{p.displayName}</h1>
+          <h1 className="text-2xl sm:text-4xl leading-tight break-words">{p.displayName}</h1>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted"><span>@{p.username}</span>{p.role === 'organisation' && <span>Art organisation</span>}{p.city && <span>{p.city}</span>}</p>
           <ul aria-label="Roles" className="mt-4 flex flex-wrap gap-2">{roles.map(([letter, label]) => <li key={label} className="inline-flex items-center gap-2 rounded-full bg-surface py-1 pr-4 pl-1 font-medium"><Tile letter={letter} className="size-8 rounded-full" />{label}</li>)}</ul>
-          {p.bio && <p className="mt-4 max-w-2xl text-xl break-words whitespace-pre-line">{p.bio}</p>}
+          {p.bio && <p className="mt-4 max-w-2xl text-base sm:text-lg break-words whitespace-pre-line">{p.bio}</p>}
           <p className="mt-3 max-w-2xl"><span className="text-muted">Loves </span>{[...p.disciplines, ...p.interests].slice(0, 9).join(', ').toLowerCase()}</p>
           {p.link && <a href={p.link} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-flex min-h-11 items-center break-all text-green underline">{p.link.replace(/^https?:\/\//, '')}</a>}
           {p.isMe && <p className="mt-2 text-muted">Only you see this: {plural(p.connectionCount, 'connection')}, {plural(p.followerCount, 'follower')}, {p.followingCount} following</p>}
@@ -60,33 +60,33 @@ function Detail({ p }: { p: ProfileDetail }) {
         </div>
       </header>
       {(p.spotlight.length > 0 || p.isMe) && <section className="mb-12">
-        <div className="mb-4 flex min-h-11 items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">Spotlight</h2>{p.isMe && p.spotlight.length < 3 && <Button look="quiet" onClick={() => setOpen('pin')}><Pin size={18} />Pin a work</Button>}</div>
+        <div className="mb-4 flex min-h-11 items-center justify-between gap-3"><h2 className="text-xl sm:text-2xl leading-tight">Spotlight{p.isMe && <Tip about="Spotlight">Up to three works at the top of your profile: your own, or ones by other people that you want everyone to see.</Tip>}</h2>{p.isMe && p.spotlight.length < 3 && <Button look="quiet" onClick={() => setOpen('pin')}><Pin size={18} />Pin a work</Button>}</div>
         {p.spotlight.length ? <div className="overflow-hidden rounded-2xl bg-ink p-4 text-white sm:p-6"><div className="rail grid sm:grid-cols-3 sm:gap-6">{p.spotlight.map((w) => <Pinned key={w.id} w={w} by={w.ownerId !== p.id} onRemove={p.isMe ? () => act(() => api.setPinned(w.id, false), 'Out of your spotlight.') : undefined} />)}</div></div>
-          : <p className="max-w-2xl text-lg text-muted">Put up to three works at the top of your profile: your own, or ones by other people that you want everyone to see.</p>}
+          : <p className="text-base text-muted">Nothing pinned yet</p>}
       </section>}
       {(p.badges.length > 0 || p.wins.length > 0 || p.isMe) && <section className="mb-12">
-        <div className="mb-4 flex min-h-11 items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">Badges</h2><Button look="bare" className="-mr-3" onClick={() => setOpen('badges')}>How they’re earned</Button></div>
+        <div className="mb-4 flex min-h-11 items-center justify-between gap-3"><h2 className="text-xl sm:text-2xl leading-tight">Badges</h2><Button look="bare" className="-mr-3" onClick={() => setOpen('badges')}>How they’re earned</Button></div>
         {p.badges.length || p.wins.length ? <ul className="flex flex-wrap gap-2.5">
           {p.wins.map((w) => <li key={w.work.id} className="max-w-full"><Link to={`/w/${w.work.id}`} title={w.work.title} className="flex min-h-11 items-center gap-2 rounded-full bg-ink px-4 font-medium text-marigold"><Trophy size={18} className="shrink-0" /><span className="truncate">{w.votes !== null ? 'Audience’s choice' : 'Picked'}, {w.challenge.title}</span></Link></li>)}
           {p.badges.map((b) => { const Icon = ICONS[b]; return <li key={b} title={BADGES[b][1]} className="flex min-h-11 items-center gap-2 rounded-full bg-marigold px-4 font-medium"><Icon size={18} className="shrink-0" />{BADGES[b][0]}</li>; })}
-        </ul> : <p className="text-lg text-muted">Your first one is close. Watching counts as much as making.</p>}
+        </ul> : <p className="text-base text-muted">None yet</p>}
       </section>}
       {(p.theatres.length > 0) && <section className="mb-12">
-        <h2 className="mb-4 text-[28px] leading-tight font-semibold">{p.isMe ? 'My theatres and clubs' : 'Theatres and clubs'}</h2>
+        <h2 className="mb-4 text-xl sm:text-2xl leading-tight">{p.isMe ? 'My theatres and clubs' : 'Theatres and clubs'}</h2>
         <ul className="flex flex-wrap gap-2.5">{p.theatres.map((t) => <li key={t.id} className="max-w-full"><Link to={`/theatres/${t.id}`} className="flex min-h-11 items-center gap-2 rounded-full bg-green-soft px-4 font-medium text-green-deep hover:bg-[#d5e2d9]"><span className="truncate">{t.name}</span>{t.role === 'director' && <span className="shrink-0 font-normal">Director</span>}</Link></li>)}</ul>
         {p.isMe && <p className="mt-3 flex flex-wrap items-center gap-x-3 text-muted">{p.showTheatres ? 'Shown on your profile.' : <span className="inline-flex items-center gap-1.5"><Lock size={16} />Only you see this section.</span>}<button type="button" className="min-h-11 underline" onClick={() => act(() => api.updateProfile({ showTheatres: !p.showTheatres }), p.showTheatres ? 'Hidden from your profile.' : 'Shown on your profile.')}>{p.showTheatres ? 'Hide it' : 'Show it to others'}</button></p>}
       </section>}
       {tabs.length > 0 && <div role="tablist" aria-label="What they share" className="mb-7 flex gap-1 overflow-x-auto border-b border-line">
         {tabs.map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setParams({ show: t }, { replace: true, preventScrollReset: true })} className={`min-h-12 shrink-0 border-b-[3px] px-3 font-medium sm:px-4 ${tab === t ? 'border-green text-green-deep' : 'border-transparent text-muted hover:text-ink'}`}>{TABS[t]} <span className="font-normal tabular-nums">{lists[t].length}</span></button>)}
       </div>}
-      {!tabs.length ? <Empty title="Nothing shared yet">{looks ? 'Here to watch, and that counts.' : ''}</Empty>
-        : tab === 'works' ? own.length ? <Wall key="works" works={own} wide /> : <Empty title="Share your first work">New members’ first works get their own place on everyone’s Home.<div className="mt-4"><ButtonLink to="/upload">Share a work</ButtonLink></div></Empty>
-          : tab === 'interpretations' ? answers.length ? <Wall key="answers" works={answers} wide /> : <Empty title="Answer a work with your own">A poem for a photo, a dance for a song. Open any work and choose Interpret.<div className="mt-4"><ButtonLink to="/discover?tab=works">Find one to answer</ButtonLink></div></Empty>
+      {!tabs.length ? <Empty title="Nothing shared yet"></Empty>
+        : tab === 'works' ? own.length ? <Wall key="works" works={own} wide /> : <Empty title="Share your first work"><div className="mt-4"><ButtonLink to="/upload">Share a work</ButtonLink></div></Empty>
+          : tab === 'interpretations' ? answers.length ? <Wall key="answers" works={answers} wide /> : <Empty title="Answer a work with your own"><div className="mt-4"><ButtonLink to="/discover?tab=works">Find one to answer</ButtonLink></div></Empty>
             : p.collections.length ? <div className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{p.collections.map((c) => <CollectionTile key={c.id} c={c} showOwner={false} />)}</div>
-              : <Empty title="Start your first collection">Gather the works you love and put them in order. It’s how people here get to know your taste.<div className="mt-4"><ButtonLink to="/discover?tab=works">Browse artworks</ButtonLink></div></Empty>}
+              : <Empty title="Start your first collection"><div className="mt-4"><ButtonLink to="/discover?tab=works">Browse artworks</ButtonLink></div></Empty>}
       {open === 'badges' && <Dialog title="Badges" onClose={close}><ul className="space-y-4">
         <li className="flex gap-3"><Trophy size={22} className="mt-0.5 shrink-0 text-green" /><span><span className="block font-semibold">Challenge winner</span><span className="text-muted">Picked by the people running a challenge, or voted for by its audience</span></span></li>
-        {(Object.keys(BADGES) as Badge[]).map((b) => { const Icon = ICONS[b]; return <li key={b} className="flex gap-3"><Icon size={22} className="mt-0.5 shrink-0 text-green" /><span className="min-w-0 flex-1"><span className="block font-semibold">{BADGES[b][0]}</span><span className="text-muted">{BADGES[b][1]}</span></span>{p.badges.includes(b) && <span className="self-center rounded-full bg-marigold px-3 py-0.5 text-[15px] font-medium">Earned</span>}</li>; })}
+        {(Object.keys(BADGES) as Badge[]).map((b) => { const Icon = ICONS[b]; return <li key={b} className="flex gap-3"><Icon size={22} className="mt-0.5 shrink-0 text-green" /><span className="min-w-0 flex-1"><span className="block font-semibold">{BADGES[b][0]}</span><span className="text-muted">{BADGES[b][1]}</span></span>{p.badges.includes(b) && <span className="self-center rounded-full bg-marigold px-3 py-0.5 text-base font-medium">Earned</span>}</li>; })}
       </ul></Dialog>}
       {open === 'pin' && <Dialog title="Pin a work" onClose={close}>
         <p className="mb-4 text-muted">To pin someone else’s work, open it and press the pin beside Share.</p>
@@ -105,7 +105,7 @@ function Pinned({ w, by, onRemove }: { w: WorkCard; by: boolean; onRemove?: () =
   return (
     <article className="min-w-0">
       <Link to={`/w/${w.id}`} aria-label={`${w.title} by ${w.owner.displayName}`} className="block h-60 overflow-hidden rounded-[4px] text-ink sm:h-64 [&>*]:h-full [&>*]:object-cover"><Cover work={w} /></Link>
-      <div className="mt-2 flex items-start gap-2"><div className="min-w-0 flex-1"><h3 className="truncate text-lg font-semibold"><Link to={`/w/${w.id}`}>{w.title}</Link></h3>
+      <div className="mt-2 flex items-start gap-2"><div className="min-w-0 flex-1"><h3 className="truncate text-lg"><Link to={`/w/${w.id}`}>{w.title}</Link></h3>
         <p className="truncate text-white/75">{by ? <>By <Names w={w} className="text-marigold underline underline-offset-2" /></> : w.discipline}</p></div>
         {onRemove && <IconButton label={`Take ${w.title} out of the spotlight`} className="-mr-2 hover:!bg-white/10" onClick={onRemove}><X size={19} /></IconButton>}</div>
     </article>

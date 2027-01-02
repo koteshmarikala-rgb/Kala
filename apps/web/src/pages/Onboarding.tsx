@@ -10,9 +10,9 @@ import { People } from '../components/cards';
 import { Button, Check, Chip, Field, Load, Page, Title } from '../components/ui';
 
 const WAYS: { roles: StageRole[]; title: string; text: string }[] = [
-  { roles: ['audience'], title: 'To look and listen', text: 'I’m a viewer. I enjoy what other people make.' },
-  { roles: ['performer'], title: 'To show what I make', text: 'I’m an artist, whether I’ve just begun or have done it for years.' },
-  { roles: ['performer', 'audience'], title: 'Both', text: 'I make things, and I love what others make.' },
+  { roles: ['audience'], title: 'To look and listen', text: 'I’m a viewer' },
+  { roles: ['performer'], title: 'To show what I make', text: 'I’m an artist' },
+  { roles: ['performer', 'audience'], title: 'Both', text: 'Artist and viewer' },
 ];
 const same = (a: StageRole[] | null, b: StageRole[]) => a?.join() === b.join();
 const EMPTY = { roles: null as StageRole[] | null, disciplines: [] as Discipline[], interests: [] as string[], displayName: '', username: '' };
@@ -65,10 +65,10 @@ function Steps({ me, onDone }: { me: Profile; onDone: () => void }) {
     <Page narrow>
       <div role="progressbar" aria-label="Joining KALA" aria-valuemin={1} aria-valuemax={3} aria-valuenow={f.step + 1} className="mb-8 flex gap-1.5">{[0, 1, 2].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= f.step ? 'bg-green' : 'bg-line'}`} />)}</div>
       {f.step === 0 && <>
-        <Title sub="You can change this whenever you like.">What brings you to KALA?</Title>
-        <div className="grid gap-3" role="radiogroup" aria-label="What brings you to KALA?">{WAYS.map((w) => { const on = same(f.roles, w.roles); return <button key={w.title} type="button" role="radio" aria-checked={on} onClick={() => set({ roles: w.roles })} className={`rounded-2xl border p-5 text-left ${on ? 'border-green bg-green text-white' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}><span className="block text-xl font-semibold">{w.title}</span><span className={on ? 'text-green-soft' : 'text-muted'}>{w.text}</span></button>; })}</div>
+        <Title tip="You can change this whenever you like, in Settings.">What brings you to KALA?</Title>
+        <div className="grid gap-3" role="radiogroup" aria-label="What brings you to KALA?">{WAYS.map((w) => { const on = same(f.roles, w.roles); return <button key={w.title} type="button" role="radio" aria-checked={on} onClick={() => set({ roles: w.roles })} className={`rounded-2xl border p-5 text-left ${on ? 'border-green bg-green text-white' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}><span className="block text-lg title">{w.title}</span><span className={on ? 'text-green-soft' : 'text-muted'}>{w.text}</span></button>; })}</div>
       </>}
-      {f.step === 1 && <><Title sub="One is enough. It decides what you see first.">{same(f.roles, ['audience']) ? 'What do you like to look at or hear?' : 'Which art forms are yours?'}</Title><div className="flex flex-wrap gap-2.5">{DISCIPLINES.map((d) => <Chip key={d} on={f.disciplines.includes(d)} onClick={() => set({ disciplines: flip(f.disciplines, d) })}>{d}</Chip>)}</div></>}
+      {f.step === 1 && <><Title tip="One is enough. It decides what you see first.">{same(f.roles, ['audience']) ? 'What do you like to look at or hear?' : 'Which art forms are yours?'}</Title><div className="flex flex-wrap gap-2.5">{DISCIPLINES.map((d) => <Chip key={d} on={f.disciplines.includes(d)} onClick={() => set({ disciplines: flip(f.disciplines, d) })}>{d}</Chip>)}</div></>}
       {f.step === 2 && <><Title>How should people know you?</Title><div className="space-y-5">
         <Field label="Name">{(id) => <input id={id} className="field" autoComplete="name" maxLength={60} value={f.displayName} onChange={(e) => set({ displayName: e.target.value, ...(own ? {} : { username: usernameFrom(e.target.value) }) })} />}</Field>
         <Field label="Username" hint={<span aria-live="polite" className={wellFormed && free === false ? 'text-danger' : free && wellFormed ? 'text-green' : ''}>{nameHint}</span>}>{(id) => <input id={id} className="field" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={20} value={f.username} onChange={(e) => { setOwn(true); set({ username: e.target.value.toLowerCase().trim() }); }} />}</Field>
@@ -95,7 +95,7 @@ function MeetPeople() {
   const all = useQuery({ queryKey: ['meet'], enabled: !!first.data, gcTime: 0, queryFn: () => Promise.all(names.current!.map((u) => api.profile(u))) });
   return (
     <Page>
-      <Title sub="Follow anyone who interests you, or skip this and look around first.">A few people you might get along with</Title>
+      <Title tip="Follow anyone who interests you, or skip this and look around first.">People you might like</Title>
       <Load q={all}>{(people) => <People people={people} />}</Load>
       <div className="mt-8 flex justify-end"><Button onClick={() => navigate(from)}>Continue to KALA</Button></div>
     </Page>

@@ -2,7 +2,18 @@
    Hex values are the spec's approximations: confirm them in Figma.
    Muted is darker than the spec's #77776F, which misses the required 4.5:1 contrast on Canvas. */
 @theme {
-  --font-sans: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  /* "Classic", kotesh's choice: titles like a printed programme, plain letters for the rest. */
+  --font-sans: "Manrope Variable", "Noto Sans Telugu Variable", "Noto Sans Devanagari Variable", system-ui, sans-serif;
+  --font-title: "Tiro Telugu", "Tiro Devanagari Hindi", "Noto Sans Telugu Variable", Georgia, serif;
+  /* Phones use 13, 15, 18, 21, 27, and 34 for the welcome line alone. Wide screens may go to the last two. */
+  --text-sm: 13px; --text-sm--line-height: 1.45;
+  --text-base: 15px; --text-base--line-height: 1.55;
+  --text-lg: 18px; --text-lg--line-height: 1.45;
+  --text-xl: 21px; --text-xl--line-height: 1.35;
+  --text-2xl: 27px; --text-2xl--line-height: 1.2;
+  --text-3xl: 34px; --text-3xl--line-height: 1.15;
+  --text-4xl: 44px; --text-4xl--line-height: 1.1;
+  --text-5xl: 56px; --text-5xl--line-height: 1.05;
   --color-canvas: #f7f5f0;
   --color-surface: #ffffff;
   --color-ink: #20201f;

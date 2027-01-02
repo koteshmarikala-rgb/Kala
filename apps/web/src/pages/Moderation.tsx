@@ -25,12 +25,12 @@ export function Moderation() {
     <Page narrow>
       <Title>Moderation</Title>
       <p className="-mt-3 mb-5"><Link to="/admin/numbers" className="inline-flex min-h-11 items-center font-medium text-green underline">See the launch numbers</Link></p>
-      <div role="tablist" aria-label="Moderation" className="mb-7 flex flex-wrap gap-2">{TABS.map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`min-h-11 rounded-full border px-4 font-medium ${tab === t ? 'border-ink bg-ink text-canvas' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}>{t}{waiting[t] ? <span className={`ml-2 rounded-full px-2 text-[15px] ${tab === t ? 'bg-marigold text-ink' : 'bg-danger text-white'}`}>{waiting[t]}</span> : null}</button>)}</div>
+      <div role="tablist" aria-label="Moderation" className="mb-7 flex flex-wrap gap-2">{TABS.map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`min-h-11 rounded-full border px-4 font-medium ${tab === t ? 'border-ink bg-ink text-canvas' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}>{t}{waiting[t] ? <span className={`ml-2 rounded-full px-2 text-base ${tab === t ? 'bg-marigold text-ink' : 'bg-danger text-white'}`}>{waiting[t]}</span> : null}</button>)}</div>
       <div role="tabpanel" aria-label={tab}>
         {tab === 'Reports' && desk.data && <div className="mb-5"><Check checked={desk.data.hideAtOnce} onChange={(on) => act(() => api.setHideAtOnce(on), on ? 'Urgent reports hide the work at once.' : 'Work stays up until you decide.')}>Hide work at once when it’s reported for nudity or child safety, until one of us decides.</Check></div>}
-        {tab === 'Reports' && <Load q={reports}>{(rs) => (rs.length ? <ul className="space-y-4">{rs.map((r) => <Report key={r.id} r={r} />)}</ul> : <Empty title="All clear">There are no open reports.</Empty>)}</Load>}
-        {tab === 'Appeals' && <Load q={desk}>{(d) => (d.appeals.length ? <ul className="space-y-4">{d.appeals.map((a) => <Appeal key={a.id} a={a} />)}</ul> : <Empty title="No appeals waiting">When someone asks for another look at a decision, it comes here.</Empty>)}</Load>}
-        {tab === 'Complaints' && <Load q={desk}>{(d) => (d.complaints.length ? <ul className="space-y-4">{[...d.complaints].sort((a, b) => due(a) - due(b)).map((c) => <ComplaintCard key={c.id} c={c} />)}</ul> : <Empty title="No complaints waiting">These come from the page “Raise a concern”, which works without an account.</Empty>)}</Load>}
+        {tab === 'Reports' && <Load q={reports}>{(rs) => (rs.length ? <ul className="space-y-4">{rs.map((r) => <Report key={r.id} r={r} />)}</ul> : <Empty title="All clear" />)}</Load>}
+        {tab === 'Appeals' && <Load q={desk}>{(d) => (d.appeals.length ? <ul className="space-y-4">{d.appeals.map((a) => <Appeal key={a.id} a={a} />)}</ul> : <Empty title="No appeals waiting" />)}</Load>}
+        {tab === 'Complaints' && <Load q={desk}>{(d) => (d.complaints.length ? <ul className="space-y-4">{[...d.complaints].sort((a, b) => due(a) - due(b)).map((c) => <ComplaintCard key={c.id} c={c} />)}</ul> : <Empty title="No complaints waiting" />)}</Load>}
         {tab === 'People' && <People />}
         {tab === 'Record' && <Log />}
       </div>
@@ -45,8 +45,8 @@ function Report({ r }: { r: ReportView }) {
       <div className="flex gap-4">
         {r.work?.thumbUrl && <img src={r.work.thumbUrl} alt="" className={`size-24 shrink-0 rounded-[4px] object-cover ${r.held ? 'blur-md hover:blur-none' : ''}`} />}
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-3 py-0.5 text-[15px] font-medium capitalize ${LOOK[r.severity]}`}>{r.severity}</span>{r.overdue && <strong className="text-danger">Overdue</strong>}<span className="text-muted">{ago(r.createdAt)}</span></p>
-          <h2 className="mt-2 text-xl font-semibold">{REPORT_REASONS[r.reason]}</h2>
+          <p className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-3 py-0.5 text-base font-medium capitalize ${LOOK[r.severity]}`}>{r.severity}</span>{r.overdue && <strong className="text-danger">Overdue</strong>}<span className="text-muted">{ago(r.createdAt)}</span></p>
+          <h2 className="mt-2 text-lg">{REPORT_REASONS[r.reason]}</h2>
           <p className="break-words"><span className="capitalize">{r.targetType}</span> by <Name p={r.owner} />: {r.targetType === 'theatre' ? <Link to={`/theatres/${r.targetId}`} className="text-green underline">{r.excerpt}</Link> : r.work ? <Link to={`/w/${r.work.id}`} className="text-green underline">{r.excerpt}</Link> : r.excerpt}</p>
         </div>
       </div>
@@ -95,7 +95,7 @@ function Appeal({ a }: { a: AppealView }) {
   return (
     <Card>
       <p className="text-muted">{ago(a.createdAt)}</p>
-      <h2 className="mt-1 text-xl font-semibold"><Name p={a.person} /> asks for another look</h2>
+      <h2 className="mt-1 text-lg"><Name p={a.person} /> asks for another look</h2>
       <p className="mt-2 break-words">{a.targetType === 'profile' ? DECISIONS[a.action] : <><span className="capitalize">{a.targetType}</span>: {to ? <Link to={to} className="text-green underline">{a.subject}</Link> : `“${a.subject}”`}</>}</p>
       <p className="text-muted">{REPORT_REASONS[a.reason]}. Decided by {a.decidedBy ?? 'a moderator who has left'}, {ago(a.decidedAt)}.{a.note && ` ${a.note}`}</p>
       <p className="mt-3 border-l-4 border-marigold pl-4 break-words whitespace-pre-line">{a.statement}</p>
@@ -112,8 +112,8 @@ function ComplaintCard({ c }: { c: ComplaintView }) {
   const { act } = useAct(), left = due(c) - Date.now(), hours = Math.round(Math.abs(left) / 3_600_000);
   return (
     <Card>
-      <p className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-3 py-0.5 text-[15px] font-medium ${COMPLAINT_HOURS[c.kind] < 24 ? LOOK.critical : LOOK.medium}`}>{c.number}</span>{left < 0 ? <strong className="text-danger">Overdue</strong> : <span>{hours < 1 ? 'Under an hour left' : hours < 48 ? `${plural(hours, 'hour')} left` : `${Math.round(hours / 24)} days left`}</span>}<span className="text-muted">{ago(c.createdAt)}</span></p>
-      <h2 className="mt-2 text-xl font-semibold">{COMPLAINT_KINDS[c.kind]}</h2>
+      <p className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-3 py-0.5 text-base font-medium ${COMPLAINT_HOURS[c.kind] < 24 ? LOOK.critical : LOOK.medium}`}>{c.number}</span>{left < 0 ? <strong className="text-danger">Overdue</strong> : <span>{hours < 1 ? 'Under an hour left' : hours < 48 ? `${plural(hours, 'hour')} left` : `${Math.round(hours / 24)} days left`}</span>}<span className="text-muted">{ago(c.createdAt)}</span></p>
+      <h2 className="mt-2 text-lg">{COMPLAINT_KINDS[c.kind]}</h2>
       <p className="mt-2 break-words whitespace-pre-line">{c.details}</p>
       {/* Typed by a stranger, so it's shown as words and never as a link. */}
       {c.link && <p className="mt-2 break-all text-muted">{c.link}</p>}
@@ -130,7 +130,7 @@ function People() {
   return (
     <>
       {!!desk.data?.toApprove.length && <ul className="mb-8 space-y-4">{desk.data.toApprove.map((s) => <Card key={s.id}>
-        <h2 className="text-xl font-semibold">Suspend {s.person.displayName} for good?</h2>
+        <h2 className="text-lg">Suspend {s.person.displayName} for good?</h2>
         <p className="mt-1 text-muted">{REPORT_REASONS[s.reason]}. Already suspended until {date(s.until)}.</p><p className="mt-2 break-words">{s.note}</p>
         {s.mine ? <p className="mt-3 rounded-xl bg-green-soft px-4 py-3">You asked for this, so another moderator has to agree.</p> : <Button look="danger" className="mt-4" onClick={() => act(() => api.approveSuspension(s.id), 'Suspended for good.')}>Agree</Button>}
       </Card>)}</ul>}
@@ -144,7 +144,7 @@ function Member({ m: { person: p, ...m } }: { m: MemberState }) {
   const { act } = useAct(), [suspending, setSuspending] = useState(false);
   return (
     <Card>
-      <div className="flex items-center gap-3"><Avatar person={p} size={48} /><div className="min-w-0"><p className="text-xl font-semibold break-words"><Name p={p} /></p><p className="break-words text-muted">@{p.username}{p.isAdmin && ', KALA moderator'}</p></div></div>
+      <div className="flex items-center gap-3"><Avatar person={p} size={48} /><div className="min-w-0"><p className="text-lg title break-words"><Name p={p} /></p><p className="break-words text-muted">@{p.username}{p.isAdmin && ', KALA moderator'}</p></div></div>
       <p className="mt-3">Joined {date(m.joinedAt)}. {m.lastSignIn ? `Last signed in ${ago(m.lastSignIn)}.` : ''} {m.emailConfirmed ? 'Their email works.' : 'They haven’t confirmed their email.'} {m.strikes ? `${plural(m.strikes, 'decision')} against them this year.` : ''}{m.wrongReports ? ` ${plural(m.wrongReports, 'urgent report')} by them turned out to be wrong this year.` : ''}</p>
       {m.suspension ? <>
         <p className="mt-3 rounded-xl bg-marigold px-4 py-3">{m.suspension.scope === 'posting' ? 'Can’t post' : 'Suspended'} {m.suspension.until ? `until ${date(m.suspension.until)}` : 'for good'}: {m.suspension.note}</p>
@@ -161,7 +161,7 @@ function Log() {
     <p className="mb-4 text-muted">Every decision, newest first. Nobody can change or remove one.</p>
     <ol className="divide-y divide-line border-y border-line">{rows.map((r) => <li key={r.id} className="py-4">
       <p className="font-medium break-words">{DECISIONS[r.action]}: {r.subject || r.targetType}{r.owner && r.owner !== r.subject && `, by ${r.owner}`}</p>
-      <p className="text-[15px] break-words text-muted">{reasonOf(r.reason)}. {r.moderator ?? 'Automatic'}, {ago(r.createdAt)}.{r.note && ` “${r.note}”`} Rules of {r.rules}.</p>
+      <p className="text-base break-words text-muted">{reasonOf(r.reason)}. {r.moderator ?? 'Automatic'}, {ago(r.createdAt)}.{r.note && ` “${r.note}”`} Rules of {r.rules}.</p>
     </li>)}</ol>
   </> : <Empty title="No decisions yet" />)}</Load>;
 }

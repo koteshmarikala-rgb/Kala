@@ -12,12 +12,12 @@ import { Tile } from '../components/Logo';
 import { ShowcaseTile } from '../components/together';
 import { Perception } from '../components/Perception';
 import { Suggestions } from '../components/Suggestions';
-import { Avatar, Button, ButtonLink, Chip, Load, Page } from '../components/ui';
+import { Avatar, Button, ButtonLink, Chip, Load, Page, Tip } from '../components/ui';
 
 /** A section with nothing in it isn't shown. */
-export const Section = ({ title, show, more, children }: { title: string; show: number; more?: string; children: ReactNode }) => show ? (
+export const Section = ({ title, show, more, tip, children }: { title: string; show: number; more?: string; tip?: string; children: ReactNode }) => show ? (
   <section className="mb-14">
-    <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-[28px] leading-tight font-semibold">{title}</h2>{more && <Link to={more} className="shrink-0 py-2 font-medium text-green underline underline-offset-4">See all</Link>}</div>
+    <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-xl sm:text-2xl leading-tight">{title}{tip && <Tip about={title}>{tip}</Tip>}</h2>{more && <Link to={more} className="shrink-0 py-2 font-medium text-green underline underline-offset-4">See all</Link>}</div>
     {children}
   </section>
 ) : null;
@@ -33,7 +33,7 @@ export function Home() {
   return (
     <Page>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="min-w-0 text-[34px] leading-[1.08] font-semibold break-words sm:text-[42px]">{greeting()}, {me?.displayName}</h1>
+        <h1 className="min-w-0 text-2xl sm:text-3xl leading-[1.2] break-words">{greeting()}, {me?.displayName}</h1>
         <div className="flex flex-wrap gap-2"><ButtonLink to="/upload"><Plus size={19} />Share something</ButtonLink><ButtonLink to="/watch" look="quiet"><Play size={18} />Watch</ButtonLink></div>
       </div>
       <Load q={q}>{(h) => <>
@@ -46,7 +46,7 @@ export function Home() {
         </div>
         <Suggestions title="Three to say hello to" />
         <Section title={shows?.length === 1 ? 'A showcase is open' : 'Showcases open now'} show={shows?.length ?? 0}><div className={`rail grid gap-6 ${shows?.length === 1 ? '' : 'sm:grid-cols-2'}`}>{shows?.slice(0, 2).map((s) => <ShowcaseTile key={s.id} s={s} />)}</div></Section>
-        {!h.challenges.length && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-5 sm:p-6"><p className="max-w-xl text-lg">{me?.isAdmin ? 'No challenge is running. A new one each week gives people a reason to come back.' : 'The next challenge is on its way. Until then, see what people made for the last ones.'}</p><ButtonLink to="/challenges" look={me?.isAdmin ? 'primary' : 'quiet'}>{me?.isAdmin ? 'Start one' : 'Past challenges'}</ButtonLink></div>}
+        {!h.challenges.length && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-5 sm:p-6"><p className="max-w-xl text-base">{me?.isAdmin ? 'No challenge is running' : 'The next challenge is on its way'}</p><ButtonLink to="/challenges" look={me?.isAdmin ? 'primary' : 'quiet'}>{me?.isAdmin ? 'Start one' : 'Past challenges'}</ButtonLink></div>}
         <Section title={h.challenges.length === 1 ? 'Challenge running now' : 'Challenges running now'} show={h.challenges.length} more="/challenges">
           <ChallengePanel c={h.challenges[0]!} />
           {h.challenges.length > 1 && <div className="mt-5"><ChallengeRows cs={h.challenges.slice(1, 4)} /></div>}
@@ -54,10 +54,10 @@ export function Home() {
         {now && <div className="grid items-start gap-x-10 lg:grid-cols-2">
           <Section title={h.theatres.length === 1 ? `At ${h.theatres[0]!.name}` : 'In your theatres and clubs'} show={h.theatres.length} more={h.theatres.length === 1 ? `/theatres/${h.theatres[0]!.id}` : '/theatres'}>
             {h.theatres.length > 1 && <div className="mb-3 flex flex-wrap gap-2">{h.theatres.slice(0, 5).map((t) => <Link key={t.id} to={`/theatres/${t.id}`} className="inline-flex min-h-11 max-w-full items-center rounded-full bg-ink px-4 font-medium text-white hover:bg-black"><span className="truncate">{t.name}</span></Link>)}</div>}
-            {now.activity.length ? <Happened items={now.activity.slice(0, 5)} inside={h.theatres.length === 1} /> : <p className="text-lg text-muted">Quiet for now. New work, challenges and members will show up here.</p>}
+            {now.activity.length ? <Happened items={now.activity.slice(0, 5)} inside={h.theatres.length === 1} /> : <p className="text-base text-muted">Nothing yet</p>}
           </Section>
-          {now.city ? <Section title={`Around ${now.city}`} show={1}>{now.around.length ? <Happened items={now.around.slice(0, 5)} /> : <p className="text-lg text-muted">Nothing new outside your own theatres in the past two weeks.</p>}</Section>
-            : <Section title="Around you" show={1}><p className="text-lg text-muted">Add your city to see what’s happening nearby. You choose whether others see it.</p><ButtonLink to="/settings" look="quiet" className="mt-4">Add your city</ButtonLink></Section>}
+          {now.city ? <Section title={`Around ${now.city}`} show={1}>{now.around.length ? <Happened items={now.around.slice(0, 5)} /> : <p className="text-base text-muted">Nothing new</p>}</Section>
+            : <Section title="Around you" show={1} tip="Add your city to see what’s happening nearby. You choose whether others see it."><ButtonLink to="/settings" look="quiet">Add your city</ButtonLink></Section>}
         </div>}
         <Trending h={h} now={now} />
         <Section title="From the arts world" show={now?.news.length ?? 0}>{now && <ArtsNews news={now.news.slice(0, 3)} />}</Section>
@@ -77,8 +77,7 @@ function AskInterests() {
   if (!me || me.interests.length > 0 || later) return null;
   return (
     <section aria-label="What you love" className="mb-14 rounded-2xl bg-surface p-5 sm:p-6">
-      <h2 className="text-2xl font-semibold">What do you keep coming back to?</h2>
-      <p className="mt-1 mb-4 text-muted">Choose a few, and KALA can introduce you to people who love the same things.</p>
+      <h2 className="mb-4 text-xl">What do you love?<Tip about="What you love">Choose a few, and KALA can introduce you to people who love the same things.</Tip></h2>
       <div className="flex flex-wrap gap-2">{INTERESTS.map((x) => <Chip key={x} on={picked.includes(x)} onClick={() => setPicked((p) => (p.includes(x) ? p.filter((y) => y !== x) : [...p, x]))}>{x}</Chip>)}</div>
       <div className="mt-5 flex flex-wrap gap-2"><Button disabled={!picked.length} onClick={() => act(() => api.updateProfile({ interests: picked }), 'Saved. Your suggestions will follow.')}>Save</Button><Button look="bare" onClick={() => { setLater(true); try { localStorage.setItem('kala-interests-later', me.id); } catch { /* storage refused */ } }}>Not now</Button></div>
     </section>
@@ -98,10 +97,10 @@ function LookFirst({ h }: { h: HomeSections }) {
   if (!w) return null;
   return (
     <section id="look" className="mb-14 scroll-mt-20">
-      <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-[28px] leading-tight font-semibold">Look at this one first</h2>{next && <button type="button" onClick={() => setLooked([...looked, next.id])} className="min-h-11 shrink-0 font-medium text-green underline underline-offset-4">Another one</button>}</div>
+      <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-xl sm:text-2xl leading-tight">Look at this one first</h2>{next && <button type="button" onClick={() => setLooked([...looked, next.id])} className="min-h-11 shrink-0 font-medium text-green underline underline-offset-4">Another one</button>}</div>
       <div className="grid items-start gap-6 lg:grid-cols-[1.2fr_1fr] lg:gap-10">
         <div className="min-w-0"><Link to={`/w/${w.id}`} aria-label={`${w.title} by ${w.owner.displayName}`} className="hang block max-h-[30rem] overflow-hidden rounded-[4px] [&>*]:max-h-[30rem] [&>*]:object-cover"><Cover work={w} /></Link>
-          <p className="mt-3 text-xl leading-snug font-semibold break-words"><Link to={`/w/${w.id}`}>{w.title}</Link></p><p className="text-muted"><Link to={`/u/${w.owner.username}`} className="hover:text-ink">{w.owner.displayName}</Link>, {w.discipline.toLowerCase()}</p></div>
+          <p className="mt-3 text-lg leading-snug title break-words"><Link to={`/w/${w.id}`}>{w.title}</Link></p><p className="text-muted"><Link to={`/u/${w.owner.username}`} className="hover:text-ink">{w.owner.displayName}</Link>, {w.discipline.toLowerCase()}</p></div>
         <div className="min-w-0" key={w.id}><Perception w={w} from="home" /></div>
       </div>
     </section>
@@ -114,7 +113,7 @@ function News({ now, admin }: { now?: Happenings; admin: boolean }) {
   return (
     <Section title="News and updates" show={1}>
       <div className="rounded-2xl bg-surface p-5 sm:p-6">
-        {now && (now.updates.length ? <Updates updates={now.updates.slice(0, 3)} /> : <p className="text-lg text-muted">No announcements yet. When your theatres or KALA have news, it’s here.</p>)}
+        {now && (now.updates.length ? <Updates updates={now.updates.slice(0, 3)} /> : <p className="text-base text-muted">Nothing yet</p>)}
         {admin && <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5"><Button look="soft" onClick={() => setOpen('update')}>Post KALA news</Button><Button look="quiet" onClick={() => setOpen('news')}>Share arts news</Button></div>}
       </div>
       {open && <PostUpdate kind={open} onClose={() => setOpen(null)} />}
@@ -128,10 +127,10 @@ function ForYou() {
   const { data: ns } = useQuery({ queryKey: ['notifications', me?.id], queryFn: () => api.notifications(), staleTime: 0 });
   return (
     <Section title="New for you" show={1} more={ns?.length ? '/notifications' : undefined}>
-      {!ns?.length ? ns && <p className="text-lg text-muted">When someone follows you or responds to your work, you’ll see it here.</p>
+      {!ns?.length ? ns && <p className="text-base text-muted">Nothing yet</p>
         : <ul className="-mx-3 space-y-1">{ns.slice(0, 4).map((n) => { const s = sentence(n); return (
           <li key={n.id}><Link to={s.to} className={`flex items-center gap-3.5 rounded-xl px-3 py-2.5 ${n.read ? 'hover:bg-ink/5' : 'bg-green-soft'}`}>
-            {n.actors[0] && <Avatar person={n.actors[0]} size={40} />}<span className="min-w-0 flex-1"><span className="line-clamp-2 leading-snug break-words">{s.text}</span><span className="text-[15px] text-muted">{ago(n.createdAt)}</span></span>
+            {n.actors[0] && <Avatar person={n.actors[0]} size={40} />}<span className="min-w-0 flex-1"><span className="line-clamp-2 leading-snug break-words">{s.text}</span><span className="text-base text-muted">{ago(n.createdAt)}</span></span>
           </Link></li>); })}</ul>}
     </Section>
   );
@@ -142,13 +141,13 @@ function Trending({ h, now }: { h: HomeSections; now?: Happenings }) {
   if (!works.length && !tags.length && !theatres.length) return null;
   return (
     <section className="mb-14 rounded-3xl bg-ink p-5 text-white sm:p-9">
-      <h2 className="text-[28px] leading-tight font-semibold">Trending this week</h2>
+      <h2 className="text-xl sm:text-2xl leading-tight">Trending this week</h2>
       {works.length > 0 && <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-4">{works.map((w) => (
         <li key={w.id} className="min-w-0"><Link to={`/w/${w.id}`} className="group block"><span className="block h-44 overflow-hidden rounded-xl text-ink sm:h-56 [&>*]:h-full [&>*]:object-cover"><Cover work={w} /></span><span className="mt-2.5 block truncate font-semibold group-hover:underline">{w.title}</span></Link><Link to={`/u/${w.owner.username}`} className="block truncate text-white/75 hover:text-white">{w.owner.displayName}</Link></li>))}
       </ul>}
       <div className="mt-8 grid gap-8 empty:hidden md:grid-cols-2">
-        {theatres.length > 0 && <div className="min-w-0"><h3 className="text-lg font-semibold">Busiest theatres and clubs</h3><ul className="mt-2 divide-y divide-white/15">{theatres.map((t) => <li key={t.id}><Link to={`/theatres/${t.id}`} className="flex min-h-14 items-center justify-between gap-4 py-2 hover:underline"><span className="min-w-0 truncate">{t.name}</span><span className="shrink-0 text-marigold">{plural(t.memberCount, 'member')}</span></Link></li>)}</ul></div>}
-        {tags.length > 0 && <div className="min-w-0"><h3 className="text-lg font-semibold">What people are sharing and saving</h3><div className="mt-4 flex flex-wrap gap-2">{tags.map((t) => <Link key={t.tag} to={`/discover?tab=works&q=${encodeURIComponent(`#${t.tag}`)}`} className="inline-flex min-h-11 items-center rounded-full border border-white/35 px-4 hover:bg-white/10">#{t.tag}</Link>)}</div></div>}
+        {theatres.length > 0 && <div className="min-w-0"><h3 className="text-lg">Busiest theatres and clubs</h3><ul className="mt-2 divide-y divide-white/15">{theatres.map((t) => <li key={t.id}><Link to={`/theatres/${t.id}`} className="flex min-h-14 items-center justify-between gap-4 py-2 hover:underline"><span className="min-w-0 truncate">{t.name}</span><span className="shrink-0 text-marigold">{plural(t.memberCount, 'member')}</span></Link></li>)}</ul></div>}
+        {tags.length > 0 && <div className="min-w-0"><h3 className="text-lg">What people are sharing and saving</h3><div className="mt-4 flex flex-wrap gap-2">{tags.map((t) => <Link key={t.tag} to={`/discover?tab=works&q=${encodeURIComponent(`#${t.tag}`)}`} className="inline-flex min-h-11 items-center rounded-full border border-white/35 px-4 hover:bg-white/10">#{t.tag}</Link>)}</div></div>}
       </div>
     </section>
   );
@@ -167,13 +166,13 @@ function TheWall({ h }: { h: HomeSections }) {
   if (!now) return (
     <section className="mb-14 grid overflow-hidden rounded-2xl bg-surface sm:grid-cols-[220px_1fr]">
       <Tile letter={1} className="w-full max-sm:h-44 max-sm:bg-[#231b52] sm:h-full sm:bg-[#231b52]" />
-      <div className="p-6 sm:p-9"><h2 className="text-[28px] leading-tight font-semibold">The stage is ready</h2><p className="mt-2 max-w-xl text-lg text-muted">New work will hang here as people share it. Go first, or bring in someone whose work you’d love to see.</p>
+      <div className="p-6 sm:p-9"><h2 className="text-xl sm:text-2xl leading-tight">The stage is ready</h2>
         <div className="mt-5 flex flex-wrap gap-2"><ButtonLink to="/upload">Share the first work</ButtonLink><ButtonLink to={h.theatres[0] ? `/theatres/${h.theatres[0].id}` : '/theatres'} look="quiet">{h.theatres[0] ? 'Invite people to your theatre' : 'Open a theatre'}</ButtonLink></div></div>
     </section>
   );
   return (
     <section className="mb-14">
-      <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-[28px] leading-tight font-semibold">On the wall</h2>{now.more && <Link to={now.more} className="shrink-0 py-2 font-medium text-green underline underline-offset-4">See all</Link>}</div>
+      <div className="mb-5 flex items-baseline justify-between gap-4"><h2 className="text-xl sm:text-2xl leading-tight">On the wall</h2>{now.more && <Link to={now.more} className="shrink-0 py-2 font-medium text-green underline underline-offset-4">See all</Link>}</div>
       {views.length > 1 && <div className="-mx-4 mb-7 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0 [&>*]:shrink-0">{views.map((v) => <Chip key={v.name} on={v === now} onClick={() => setChosen(v.name)}>{v.name}</Chip>)}</div>}
       <Wall key={now.name} works={now.works} />
     </section>

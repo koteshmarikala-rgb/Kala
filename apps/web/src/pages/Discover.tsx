@@ -37,10 +37,10 @@ export function Discover() {
   const collections = usePages('d-collections', me?.id, s, (x) => api.discoverCollections(x), tab === 'collections');
   const shown = tab === 'works' ? works : tab === 'collections' ? collections : artists;
   const filtered = !!(q || discipline || city);
-  const some = (n: number, body: ReactNode) => n ? body : <Empty title={filtered ? 'Nothing matches that yet' : 'You’ve met everyone here'}>{filtered ? <Button look="quiet" className="mt-3" onClick={() => setParams({ tab })}>Clear search and filters</Button> : 'New people and works will appear here as they join.'}</Empty>;
+  const some = (n: number, body: ReactNode) => n ? body : <Empty title={filtered ? 'Nothing matches that yet' : 'You’ve met everyone here'}>{filtered ? <Button look="quiet" className="mt-3" onClick={() => setParams({ tab })}>Clear search and filters</Button> : null}</Empty>;
   return (
     <Page>
-      <Title sub="Suggestions come from what you love and collect, never from follower counts.">Discover</Title>
+      <Title tip="Suggestions come from what you love and collect, never from follower counts.">Discover</Title>
       <div className="mb-5 grid gap-3 md:grid-cols-[1fr_auto_auto]">
         <label className="relative block"><span className="sr-only">Search</span><Glass size={20} className="absolute top-3.5 left-4 text-muted" /><input type="search" className="field !pl-12" placeholder="Search a name, a title or #tag" value={q} onChange={(e) => set('q', e.target.value)} /></label>
         <select aria-label="Art form" className="field" value={discipline} onChange={(e) => set('discipline', e.target.value)}><option value="">Every art form</option>{DISCIPLINES.map((d) => <option key={d}>{d}</option>)}</select>

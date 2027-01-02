@@ -17,7 +17,7 @@ export function Messages() {
       <div className="grid h-full grid-cols-1 overflow-hidden bg-surface md:grid-cols-[300px_1fr] md:rounded-2xl md:border md:border-line lg:grid-cols-[360px_1fr]">
         <aside aria-label="Conversations" className={`min-h-0 min-w-0 flex-col border-line bg-[#fbfaf7] md:flex md:border-r ${username ? 'hidden' : 'flex'}`}><Inbox cards={q.data} open={username} /></aside>
         <section aria-label="Conversation" className={`min-h-0 min-w-0 flex-col md:flex ${username ? 'flex' : 'hidden'}`}>
-          {username ? <Thread key={`${me?.id}/${username}`} username={username} /> : <p className="m-auto max-w-xs p-8 text-center text-lg text-muted">Choose a conversation to read it here.</p>}
+          {username ? <Thread key={`${me?.id}/${username}`} username={username} /> : <p className="m-auto max-w-xs p-8 text-center text-base text-muted">Choose a conversation</p>}
         </section>
       </div>
     </div>
@@ -32,7 +32,7 @@ function Inbox({ cards, open }: { cards?: ConversationCard[]; open?: string }) {
   return (
     <>
       <header className="border-b border-line p-4">
-        <h1 className="text-[26px] leading-tight font-semibold">Messages</h1>
+        <h1 className="text-xl sm:text-2xl leading-tight">Messages</h1>
         {!!cards?.length && <label className="relative mt-3 block"><span className="sr-only">Search people</span><Search size={18} aria-hidden className="absolute top-3.5 left-3.5 text-muted" /><input type="search" className="field !pl-10" placeholder="Search people" value={find} onChange={(e) => setFind(e.target.value)} /></label>}
       </header>
       {!!badges?.requests && <Link to="/connections" className="border-b border-line bg-marigold/35 px-4 py-3 font-medium hover:bg-marigold/50">{plural(badges.requests, 'person wants', 'people want')} to connect with you</Link>}
@@ -47,7 +47,7 @@ function Inbox({ cards, open }: { cards?: ConversationCard[]; open?: string }) {
             {c.unread > 0 && <span aria-label={`${c.unread} new`} className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-green px-1.5 text-sm font-semibold text-white">{c.unread}</span>}
           </Link></li>
         ))}
-        {shown && !shown.length && <li className="p-4">{cards!.length ? <p className="p-4 text-center text-muted">Nobody by that name.</p> : <Empty title="No conversations yet">You can write to people once you’re connected.<div className="mt-4"><ButtonLink to="/discover">Find people</ButtonLink></div></Empty>}</li>}
+        {shown && !shown.length && <li className="p-4">{cards!.length ? <p className="p-4 text-center text-muted">Nobody by that name.</p> : <Empty title="No conversations yet"><div className="mt-4"><ButtonLink to="/discover">Find people</ButtonLink></div></Empty>}</li>}
       </ul>
     </>
   );
@@ -78,12 +78,12 @@ function Thread({ username }: { username: string }) {
   return (
     <>
       <header className="flex items-center gap-2 border-b border-line px-2 py-2.5 md:px-5">
-        {back}<Link to={`/u/${person!.username}`} className="flex min-w-0 items-center gap-3"><Avatar person={person!} size={42} /><span className="min-w-0"><span className="block truncate font-semibold">{person!.displayName}</span><span className="block truncate text-[15px] text-muted">{[person!.disciplines[0], person!.city].filter(Boolean).join(', ')}</span></span></Link>
+        {back}<Link to={`/u/${person!.username}`} className="flex min-w-0 items-center gap-3"><Avatar person={person!} size={42} /><span className="min-w-0"><span className="block truncate font-semibold">{person!.displayName}</span><span className="block truncate text-base text-muted">{[person!.disciplines[0], person!.city].filter(Boolean).join(', ')}</span></span></Link>
         {canSend && <ButtonLink look="soft" to={`/upload?with=${person!.username}`} aria-label={`Share something you made with ${person!.displayName}`} className="ml-auto shrink-0 !px-4"><Brush size={18} /><span className="max-sm:hidden">Share a joint work</span></ButtonLink>}
       </header>
       <div ref={list} role="log" aria-label={`Messages with ${person!.displayName}`} tabIndex={0} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 md:px-6">
         {hasMore && <div className="mb-4 text-center"><Button look="quiet" onClick={earlier}>Show earlier messages</Button></div>}
-        {!messages.length && <p className="mx-auto max-w-sm pt-10 text-center text-lg text-muted">{canSend ? `You’re connected with ${person!.displayName}. Say what you’d like to make, or what you liked in their work.` : 'No messages here.'}</p>}
+        {!messages.length && <p className="mx-auto max-w-sm pt-10 text-center text-base text-muted">{canSend ? `You’re connected with ${person!.displayName}. Say what you’d like to make, or what you liked in their work.` : 'No messages here.'}</p>}
         {messages.map((m, i) => {
           const before = messages[i - 1], newDay = !before || dayOf(before.createdAt) !== dayOf(m.createdAt), close = !newDay && before.mine === m.mine;
           return (
@@ -92,7 +92,7 @@ function Thread({ username }: { username: string }) {
               <div className={`group flex items-center gap-1 ${close ? 'mt-1' : 'mt-3'} ${m.mine ? 'justify-end' : ''}`}>
                 <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 break-words whitespace-pre-line md:max-w-[70%] ${m.mine ? 'rounded-br-md bg-green text-white' : 'rounded-bl-md bg-[#f0eee8]'}`}>
                   <span className="sr-only">{m.mine ? 'You' : person!.displayName}: </span>{m.body}
-                  <time dateTime={m.createdAt} className={`mt-0.5 block text-[13px] ${m.mine ? 'text-right text-white/75' : 'text-muted'}`}>{new Date(m.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</time>
+                  <time dateTime={m.createdAt} className={`mt-0.5 block text-sm ${m.mine ? 'text-right text-white/75' : 'text-muted'}`}>{new Date(m.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</time>
                 </div>
                 {!m.mine && <IconButton label="Report this message" className="text-muted md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" onClick={() => setReporting(m)}><Flag size={16} /></IconButton>}
               </div>
@@ -100,8 +100,8 @@ function Thread({ username }: { username: string }) {
           );
         })}
       </div>
-      {canSend ? <Compose to={person!} /> : <p className="border-t border-line p-5 text-center text-muted">You can write to each other when you’re connected. <Link to={`/u/${person!.username}`} className="text-green underline">See their profile</Link></p>}
-      {reporting && <ReportDialog type="message" id={reporting.id} what="this message" hint="Moderators will see this one message, not the rest of your conversation. To stop hearing from someone, block them on their profile." onClose={() => setReporting(null)} />}
+      {canSend ? <Compose to={person!} /> : <p className="border-t border-line p-5 text-center text-muted">Connect first to write. <Link to={`/u/${person!.username}`} className="text-green underline">See their profile</Link></p>}
+      {reporting && <ReportDialog type="message" id={reporting.id} what="this message" hint="Moderators will see this one message, not the rest of your conversation." onClose={() => setReporting(null)} />}
     </>
   );
 }

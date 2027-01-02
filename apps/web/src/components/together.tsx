@@ -7,7 +7,7 @@ import type { ShowcaseFields } from '@kala/schemas';
 import { track } from '@kala/analytics';
 import { api, at, day, plural, useAct, useSession } from '../lib/api';
 import { Cover } from './cards';
-import { Avatar, Button, ButtonLink, Dialog, Field, IconButton } from './ui';
+import { Avatar, Button, ButtonLink, Dialog, Field, IconButton, Tip } from './ui';
 
 /** Everyone a work is by, each linked to their profile. */
 export const Names = ({ w, className = 'hover:text-ink' }: { w: WorkCard; className?: string }) => {
@@ -29,13 +29,13 @@ export function MakersDialog({ w, onClose }: { w: WorkDetail; onClose: () => voi
     <li key={p.id} className="flex items-center gap-3 py-2"><Avatar person={p} size={44} /><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.displayName}</span>{note && <span className="block text-muted">{note}</span>}</span><Button look={quiet ? 'quiet' : 'soft'} aria-label={`${label}: ${p.displayName}`} onClick={run}>{label}</Button></li>);
   return (
     <Dialog title="Who made this with you?" onClose={onClose}>
-      <p className="mb-3 text-muted">Their name goes beside yours, and the work shows on their profile too. They’re asked first. Only you can edit or delete it.</p>
+      <p className="mb-3 text-muted">They’re asked first.<Tip about="Made together">Their name goes beside yours, and the work shows on their profile too. Only you can edit or delete it.</Tip></p>
       <ul>
         {w.makers.map((p) => row(p, 'Made it with you', 'Remove', () => act(() => api.removeMaker(w.id, p.id), 'Removed.'), true))}
         {w.asked.map((p) => row(p, 'Asked, waiting for an answer', 'Take back', () => act(() => api.removeMaker(w.id, p.id), 'Taken back.'), true))}
         {!full && free.map((p) => row(p, '', 'Ask', async () => { if (await act(async () => { await api.askMaker(w.id, p.id); return true; }, `${p.displayName} is asked.`)) track('maker_ask', { from: 'work' }); }))}
       </ul>
-      {c && !free.length && !there.size && <p className="rounded-xl bg-green-soft p-4">You can ask people you’re connected with. <Link to="/connections" className="font-medium text-green underline">Find someone to connect with</Link></p>}
+      {c && !free.length && !there.size && <p className="rounded-xl bg-green-soft p-4"><Link to="/connections" className="font-medium text-green underline">Find someone to connect with</Link></p>}
       {full && <p className="mt-3 text-muted">A work can carry six names at most.</p>}
     </Dialog>
   );
@@ -48,9 +48,8 @@ export function AddWorks({ c, onClose }: { c: CollectionDetail; onClose: () => v
   const inside = new Set(c.works.map((w) => w.id)), left = t?.works.filter((w) => !inside.has(w.id)) ?? [];
   return (
     <Dialog title="Add a work" onClose={onClose} wide>
-      {t && (left.length ? <><p className="mb-4 text-muted">On stage at {t.name}. Tap one to add it.</p><PickGrid works={left} isOn={() => false} onPick={(w) => { track('collection_add', {}); act(() => api.setInCollection(c.id, w.id, true), `Added ${w.title}.`); }} /></>
+      {t && (left.length ? <><p className="mb-4 text-muted">On stage at {t.name}</p><PickGrid works={left} isOn={() => false} onPick={(w) => { track('collection_add', {}); act(() => api.setInCollection(c.id, w.id, true), `Added ${w.title}.`); }} /></>
         : <p className="text-muted">Everything on stage here is already in this collection.</p>)}
-      <p className="mt-5 text-muted">You can add any other work too: open it and choose Collect.</p>
       <div className="mt-4 flex flex-wrap justify-between gap-2"><ButtonLink to="/discover?tab=works" look="quiet">Find other works</ButtonLink><Button onClick={onClose}>Done</Button></div>
     </Dialog>
   );
@@ -62,7 +61,7 @@ export const showDates = (s: ShowcaseCard) => s.state === 'planned' ? `Opens ${d
 export const ShowcaseTile = ({ s, inside }: { s: ShowcaseCard; inside?: boolean }) => (
   <Link to={`/showcases/${s.id}`} className="hang flex h-full flex-col overflow-hidden rounded-2xl bg-ink text-white transition-transform duration-200 hover:-translate-y-1">
     {s.covers.length > 0 && <span className="grid h-52 auto-cols-fr grid-flow-col gap-0.5 sm:h-64">{s.covers.map((u, i) => <img key={i} src={u} alt="" loading="lazy" className="h-52 w-full object-cover sm:h-64" />)}</span>}
-    <span className="flex flex-1 flex-col p-5 sm:p-7"><span className="text-marigold">{showDates(s)}</span><span className="mt-1 text-[28px] leading-tight font-semibold break-words">{s.title}</span>
+    <span className="flex flex-1 flex-col p-5 sm:p-7"><span className="text-marigold">{showDates(s)}</span><span className="mt-1 text-xl sm:text-2xl leading-tight title break-words">{s.title}</span>
       {s.statement && <span className="mt-2 line-clamp-2 text-white/85">{s.statement}</span>}<span className="mt-auto pt-4 text-white/75">{plural(s.count, 'work')}{s.theatre && !inside && `, at ${s.theatre.name}`}</span></span>
   </Link>
 );
@@ -86,12 +85,12 @@ export function ShowcaseForm({ theatreId, initial, works = [], chosen = [], titl
     <Dialog title={initial ? 'Edit showcase' : 'New showcase'} onClose={onClose} wide>
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <Field label="Name">{(id) => <input id={id} className="field" maxLength={80} placeholder="One rain, many hands" value={f.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
-        <Field label="Introduction (optional)" hint="The first thing people read as they walk in.">{(id) => <textarea id={id} className="field" rows={3} maxLength={1000} value={f.statement} onChange={(e) => set({ statement: e.target.value })} />}</Field>
+        <Field label="Introduction (optional)" tip="The first thing people read as they walk in.">{(id) => <textarea id={id} className="field" rows={3} maxLength={1000} value={f.statement} onChange={(e) => set({ statement: e.target.value })} />}</Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="First day">{(id) => <input id={id} type="date" required className="field" value={f.first} onChange={(e) => set({ first: e.target.value })} />}</Field>
           <Field label="Last day (optional)">{(id) => <input id={id} type="date" className="field" min={f.first} value={f.last} onChange={(e) => set({ last: e.target.value })} />}</Field>
         </div>
-        <section><h3 className="font-medium">{rooms.length ? 'In this order' : 'Choose the works'}</h3>
+        <section><h3 className="">{rooms.length ? 'In this order' : 'Choose the works'}</h3>
           <ol className="mt-2 space-y-3">{rooms.map(({ work: w, label }, i) => (
             <li key={w.id} className="flex gap-3 rounded-xl border border-line p-2.5">
               <span className="block size-20 shrink-0 overflow-hidden rounded-[4px] [&>*]:h-full [&>*]:object-cover"><Cover work={w} mini /></span>

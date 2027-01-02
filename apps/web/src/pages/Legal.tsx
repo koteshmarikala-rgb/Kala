@@ -12,8 +12,8 @@ export function Legal() {
     <p className="mb-6 rounded-xl bg-marigold px-5 py-3">Draft. A lawyer still needs to review this before KALA opens to the public.</p>
     <ul className="list-disc space-y-3 pl-5 text-lg">{lines.map((b) => <li key={b}>{b}</li>)}</ul>
     {page === 'grievance' && <>
-      <h2 className="mt-12 mb-5 text-[28px] leading-tight font-semibold">Send a complaint</h2><Complaint />
-      <h2 className="mt-14 mb-5 text-[28px] leading-tight font-semibold">Already sent one?</h2><FollowComplaint />
+      <h2 className="mt-12 mb-5 text-xl sm:text-2xl leading-tight">Send a complaint</h2><Complaint />
+      <h2 className="mt-14 mb-5 text-xl sm:text-2xl leading-tight">Already sent one?</h2><FollowComplaint />
     </>}
   </Page>;
 }

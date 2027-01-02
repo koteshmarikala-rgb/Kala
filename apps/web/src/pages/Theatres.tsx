@@ -12,7 +12,7 @@ import { ChallengePanel, ChallengeRows, CollectionTile, Cover, Wall, WorkTile } 
 import { PostUpdate, Updates } from '../components/news';
 import { Invite } from '../components/Invite';
 import { ChallengeForm, CollectionForm, ReportDialog } from '../components/dialogs';
-import { Avatar, Button, ButtonLink, Check, Chip, Confirm, Dialog, Empty, Field, IconButton, Load, Page, Title } from '../components/ui';
+import { Avatar, Button, ButtonLink, Check, Chip, Confirm, Dialog, Empty, Field, IconButton, Load, Page, Tip, Title } from '../components/ui';
 import { Section } from './Home';
 import { EmptyStage, FirstSteps, stepsLeft, type Step } from '../components/FirstSteps';
 import { Tile } from '../components/Logo';
@@ -24,7 +24,7 @@ export function TheatreTile({ t }: { t: TheatreCard }) {
   return (
     <Link to={`/theatres/${t.id}`} className="hang flex flex-col overflow-hidden rounded-2xl bg-ink text-white transition-transform duration-200 hover:-translate-y-1">
       {t.covers.length > 0 && <span className="grid h-36 auto-cols-fr grid-flow-col gap-0.5">{t.covers.map((u, i) => <img key={i} src={u} alt="" loading="lazy" className="h-36 w-full object-cover" />)}</span>}
-      <span className="block p-5"><span className="block text-xl leading-snug font-semibold">{t.name}</span><span className="block text-white/75">{t.partOf ? `Club in ${t.partOf.name}` : place(t)}</span>
+      <span className="block p-5"><span className="block text-lg leading-snug title">{t.name}</span><span className="block text-white/75">{t.partOf ? `Club in ${t.partOf.name}` : place(t)}</span>
         <span className="mt-2 flex items-center gap-1.5 text-marigold">{t.visibility === 'members' && <Lock size={15} aria-label="Members only" />}{t.role === 'director' ? 'You’re a director' : t.role ? 'You’re a member' : plural(t.memberCount, 'member')}</span></span>
     </Link>
   );
@@ -48,7 +48,7 @@ function MyTheatre({ t: card, me }: { t: TheatreCard; me: string }) {
       <div className="hang relative grid overflow-hidden rounded-2xl bg-ink text-white transition-transform duration-200 hover:-translate-y-1 md:grid-cols-[1.15fr_1fr]">
         <div className="flex min-w-0 flex-col items-start p-6 sm:p-8">
           <p className="flex flex-wrap items-center gap-x-3 text-white/75">{card.partOf ? `Club in ${card.partOf.name}` : place(card)}{card.visibility === 'members' && <span className="inline-flex items-center gap-1.5"><Lock size={15} />Members only</span>}</p>
-          <h3 className="mt-1 max-w-full text-[32px] leading-tight font-semibold break-words">{card.name}</h3>
+          <h3 className="mt-1 max-w-full text-2xl sm:text-3xl leading-tight break-words">{card.name}</h3>
           <p className="mt-1 text-marigold">{plural(card.memberCount, 'member')}. {card.role === 'director' ? 'You’re a director' : 'You’re a member'}.</p>
           {facts.length > 0 && <dl className="mt-5 max-w-full space-y-2">{facts.map(([k, v]) => <div key={k} className="sm:flex sm:gap-3"><dt className="shrink-0 text-white/75 sm:w-28">{k}</dt><dd className="line-clamp-2 min-w-0 break-words">{v}</dd></div>)}</dl>}
           {t && updates && !facts.length && <p className="mt-5 text-lg text-white/75">The stage is lit and waiting for its first work.</p>}
@@ -63,11 +63,11 @@ function MyTheatre({ t: card, me }: { t: TheatreCard; me: string }) {
   );
 }
 
-const IDEAS: { kind: TheatreKind; title: string; text: string }[] = [
-  { kind: 'university', title: 'Your university', text: 'Every department on one stage, with a club for each art.' },
-  { kind: 'company', title: 'Your workplace', text: 'Find out who paints, sings and writes after work.' },
-  { kind: 'city', title: 'Your city', text: 'Its streets, food, festivals and people, seen by those who live there.' },
-  { kind: 'group', title: 'Your friends', text: 'A small stage, for members only if you like.' },
+const IDEAS: { kind: TheatreKind; title: string }[] = [
+  { kind: 'university', title: 'Your university' },
+  { kind: 'company', title: 'Your workplace' },
+  { kind: 'city', title: 'Your city' },
+  { kind: 'group', title: 'Your friends' },
 ];
 const INSIDE = [
   ['Now on stage', 'One work or challenge in the spotlight.'],
@@ -82,7 +82,7 @@ export function Theatres() {
   const q = useQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
   return (
     <Page>
-      <div className="flex flex-wrap items-start justify-between gap-x-6"><Title sub="A university, a company, a city, a group of friends. Each theatre has its own people, stages and challenges.">Theatres</Title><Button className="mb-7" onClick={() => gate(() => setCreating('university'))}><Plus size={19} />Open a theatre</Button></div>
+      <div className="flex flex-wrap items-start justify-between gap-x-6"><Title tip="A university, a company, a city, a group of friends. Each theatre has its own people, stages and challenges.">Theatres</Title><Button className="mb-7" onClick={() => gate(() => setCreating('university'))}><Plus size={19} />Open a theatre</Button></div>
       <Load q={q}>{(all) => {
         const word = find.trim().toLowerCase(), list = all.filter((t) => `${t.name} ${t.partOf?.name ?? ''} ${place(t)}`.toLowerCase().includes(word));
         const grid = (ts: TheatreCard[]) => <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">{ts.map((t) => <TheatreTile key={t.id} t={t} />)}</div>,
@@ -93,11 +93,11 @@ export function Theatres() {
           {all.length > 6 && <input type="search" aria-label="Find a theatre" placeholder="Find a theatre by name or city" className="field mb-8" value={find} onChange={(e) => setFind(e.target.value)} />}
           <Section title="Yours" show={mine.length}>{me && !word ? <div className="space-y-8">{mine.slice(0, 2).map((t) => <MyTheatre key={t.id} t={t} me={me.id} />)}{mine.length > 2 && grid(mine.slice(2))}</div> : grid(mine)}</Section>
           <Section title={mine.length ? 'More theatres' : 'Find yours'} show={rest.length}>{grid(rest)}</Section>
-          {!!word && !list.length && <div className="mb-14"><Empty title="No theatre matches that">Try another name, or open one yourself.</Empty></div>}
-          {!mine.length && !word && <Section title="Inside every theatre" show={1}><ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">{INSIDE.map(([title, text], i) => <li key={title} className="flex items-start gap-4"><Tile letter={i as 0 | 1 | 2 | 3} className="size-14 shrink-0 rounded-xl" /><span><span className="block text-lg leading-snug font-semibold">{title}</span><span className="block text-muted">{text}</span></span></li>)}</ul></Section>}
+          {!!word && !list.length && <div className="mb-14"><Empty title="No theatre matches that"></Empty></div>}
+          {!mine.length && !word && <Section title="Inside every theatre" show={1}><ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">{INSIDE.map(([title, text], i) => <li key={title} className="flex items-start gap-4"><Tile letter={i as 0 | 1 | 2 | 3} className="size-14 shrink-0 rounded-xl" /><span className="self-center text-lg leading-snug title">{title}<Tip about={title}>{text}</Tip></span></li>)}</ul></Section>}
           {!word && <Section title="Open one for your own people" show={1}><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{IDEAS.map((i) => (
             <li key={i.kind}><button type="button" onClick={() => gate(() => setCreating(i.kind))} className="flex h-full w-full flex-col items-start rounded-2xl bg-green-soft p-5 text-left transition-colors hover:bg-[#d3e2d9]">
-              <span className="text-xl font-semibold">{i.title}</span><span className="mt-1 mb-4 text-green-deep">{i.text}</span><span className="mt-auto flex items-center gap-1.5 font-semibold text-green"><Plus size={18} />Open it</span>
+              <span className="text-lg title">{i.title}</span><span className="mt-auto flex pt-4 items-center gap-1.5 font-semibold text-green"><Plus size={18} />Open it</span>
             </button></li>))}</ul></Section>}
         </>;
       }}</Load>
@@ -139,8 +139,8 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
         <div className="min-w-0">
           {t.partOf && <p className="mb-1 text-marigold">A club in <Link to={`/theatres/${t.partOf.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">{t.partOf.name}</Link></p>}
           <p className="flex flex-wrap items-center gap-x-3 text-white/75">{t.partOf ? t.city : place(t)}{t.visibility === 'members' && <span className="inline-flex items-center gap-1.5"><Lock size={15} />Members only</span>}</p>
-          <h1 className="mt-2 text-[38px] leading-[1.04] font-semibold break-words sm:text-[54px]">{t.name}</h1>
-          {t.about && <p className="mt-4 max-w-2xl text-xl break-words whitespace-pre-line text-white/85">{t.about}</p>}
+          <h1 className="mt-2 text-2xl sm:text-4xl leading-[1.2] break-words">{t.name}</h1>
+          {t.about && <p className="mt-4 max-w-2xl text-base sm:text-lg break-words whitespace-pre-line text-white/85">{t.about}</p>}
           <p className="mt-4 text-marigold">{plural(t.memberCount, 'member')}</p>
           <div className="mt-6 flex flex-wrap items-center gap-2">
             {canJoin && <Button className={`${GOLD} max-sm:w-full`} onClick={join}>Join this {what}</Button>}
@@ -150,59 +150,58 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
             {t.canManage && <><IconButton label={`Edit ${what}`} className="hover:!bg-white/10" onClick={() => setOpen('edit')}><Pencil size={20} /></IconButton><IconButton label={`Close ${what}`} className="hover:!bg-white/10" onClick={() => setOpen('delete')}><Trash2 size={20} /></IconButton></>}
             {t.role !== 'director' && <IconButton label={`Report ${what}`} className="hover:!bg-white/10" onClick={() => gate(() => setOpen('report'))}><Flag size={20} /></IconButton>}
           </div>
-          {canJoin && <p className="mt-4 max-w-xl text-white/75">Come to perform or to watch. {t.partOf && !t.partOf.joined && `You’ll join ${t.partOf.name} too. `}Members can see who else belongs{t.visibility === 'public' && ', and so can anyone signed in to KALA'}. You can leave at any time.</p>}
+          {canJoin && <p className="mt-4 max-w-xl text-white/75">{t.partOf && !t.partOf.joined && `You’ll join ${t.partOf.name} too. `}{t.visibility === 'public' ? 'Anyone signed in can see who belongs.' : 'Members can see who belongs.'}</p>}
           {!t.role && !canJoin && <p className="mt-4 max-w-xl text-white/75">{invited ? `To join this club, join ${t.partOf?.name} first.` : 'To join, ask a member for the invite link.'}</p>}
         </div>
         {t.canWatch && star && <div className="min-w-0">
           <div className="mb-3 flex min-h-11 items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-lg"><Star size={18} className="fill-marigold text-marigold" />Now on stage</h2>{t.canManage && <Button look="bare" className={ON_DARK} onClick={() => setOpen('star')}>Change</Button>}</div>
           {star.kind === 'work' ? <>
             <Link to={`/w/${star.work.id}`} aria-label={`${star.work.title} by ${star.work.owner.displayName}`} className="block h-72 overflow-hidden rounded-[4px] text-ink sm:h-96 [&>*]:h-full [&>*]:object-cover"><Cover work={star.work} /></Link>
-            <p className="mt-3 text-xl leading-snug font-semibold break-words"><Link to={`/w/${star.work.id}`}>{star.work.title}</Link></p>
+            <p className="mt-3 text-lg leading-snug title break-words"><Link to={`/w/${star.work.id}`}>{star.work.title}</Link></p>
             <p className="text-white/75"><Link to={`/u/${star.work.owner.username}`} className="hover:text-white">{star.work.owner.displayName}</Link>, {star.work.discipline.toLowerCase()}</p>
           </> : <ChallengePanel c={star.challenge} inside stacked />}
         </div>}
         {t.role && !star && <EmptyStage className="w-full overflow-hidden rounded-xl max-sm:h-44 sm:h-80" />}
       </header>
       {updates && <FirstSteps t={t} notices={updates.length} onStep={step} onHide={() => setSkipped(true)} page />}
-      {!t.canWatch ? <Empty title={`This ${what} is for its members`}>Join to see what’s on its stages.</Empty> : <>
+      {!t.canWatch ? <Empty title={`This ${what} is for its members`} /> : <>
         {(running.length > 0 || (t.canManage && !settingUp)) && <div className="mb-14 space-y-6">
           {running.map((c) => <ChallengePanel key={c.id} c={c} inside />)}
           {t.canManage && !settingUp && <Button look="quiet" onClick={() => setOpen('challenge')}><Plus size={19} />New challenge</Button>}
         </div>}
         {showing && <section className="mb-14">
-          <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">{t.showcases.length === 1 ? 'Showcase' : 'Showcases'}</h2>{t.canManage && <Button look="quiet" onClick={() => setOpen('showcase')}><Plus size={19} />New showcase</Button>}</div>
-          {t.showcases.length ? <div className={`grid gap-6 ${t.showcases.length === 1 ? '' : 'sm:grid-cols-2'}`}>{t.showcases.map((s) => <ShowcaseTile key={s.id} s={s} inside />)}</div> : <p className="max-w-2xl text-lg text-muted">Turn the best of this {what} into an exhibition: a page of its own that people walk through, ready to share anywhere.</p>}
+          <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-xl sm:text-2xl leading-tight">{t.showcases.length === 1 ? 'Showcase' : 'Showcases'}<Tip about="Showcases">The best of this {what} as an exhibition: a page of its own that people walk through, ready to share anywhere.</Tip></h2>{t.canManage && <Button look="quiet" onClick={() => setOpen('showcase')}><Plus size={19} />New showcase</Button>}</div>
+          {t.showcases.length ? <div className={`grid gap-6 ${t.showcases.length === 1 ? '' : 'sm:grid-cols-2'}`}>{t.showcases.map((s) => <ShowcaseTile key={s.id} s={s} inside />)}</div> : <Nothing />}
         </section>}
         {(board || clubs) && <div className={`mb-14 grid items-start gap-x-10 gap-y-14 ${board && clubs ? 'lg:grid-cols-2' : ''}`}>
           {board && <section className="min-w-0">
-            <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">Notice board</h2>{t.canManage && <Button look="quiet" onClick={() => setOpen('news')}><Plus size={19} />Post a notice</Button>}</div>
-            {updates?.length ? <div className="rounded-2xl bg-surface p-5 sm:p-6"><Updates updates={everything ? updates : updates.slice(0, 3)} inside />{updates.length > 3 && !everything && <button type="button" className="mt-3 min-h-11 underline" onClick={() => setEverything(true)}>Older notices</button>}</div> : <p className="text-lg text-muted">Tell your members about the next meeting, show or idea. It appears on their homepage too.</p>}
+            <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-xl sm:text-2xl leading-tight">Notice board<Tip about="Notice board">News for members, such as the next meeting, show or idea. It appears on their homepage too.</Tip></h2>{t.canManage && <Button look="quiet" onClick={() => setOpen('news')}><Plus size={19} />Post a notice</Button>}</div>
+            {updates?.length ? <div className="rounded-2xl bg-surface p-5 sm:p-6"><Updates updates={everything ? updates : updates.slice(0, 3)} inside />{updates.length > 3 && !everything && <button type="button" className="mt-3 min-h-11 underline" onClick={() => setEverything(true)}>Older notices</button>}</div> : <Nothing />}
           </section>}
           {clubs && <section className="min-w-0">
-            <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">Clubs</h2>{t.role && <Button look="quiet" onClick={() => setOpen('club')}><Plus size={19} />Start a club</Button>}</div>
-            {t.clubs.length ? <ul className="space-y-3">{t.clubs.map((c) => <ClubRow key={c.id} c={c} onRelease={t.canManage ? () => setReleasing(c) : undefined} />)}</ul> : <p className="text-lg text-muted">Dance, film, poetry: smaller groups with a stage of their own. Any member can start one.</p>}
+            <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-xl sm:text-2xl leading-tight">Clubs<Tip about="Clubs">Dance, film, poetry: smaller groups with a stage of their own. Any member can start one.</Tip></h2>{t.role && <Button look="quiet" onClick={() => setOpen('club')}><Plus size={19} />Start a club</Button>}</div>
+            {t.clubs.length ? <ul className="space-y-3">{t.clubs.map((c) => <ClubRow key={c.id} c={c} onRelease={t.canManage ? () => setReleasing(c) : undefined} />)}</ul> : <Nothing />}
           </section>}
         </div>}
         {t.loved.length > 0 && t.works.length > 3 && <section className="mb-14">
-          <h2 className="text-[28px] leading-tight font-semibold">Audience’s choice</h2>
-          <p className="mt-1 mb-5 text-lg text-muted">What people here appreciated most this week.</p>
+          <h2 className="mb-5 text-xl sm:text-2xl leading-tight">Audience’s choice<Tip about="Audience’s choice">What people here appreciated most this week.</Tip></h2>
           <div className="rail grid gap-6 sm:grid-cols-3">{t.loved.map((w) => <WorkTile key={w.id} work={w} crop />)}</div>
         </section>}
         <section className="mb-14">
-          <h2 className="mb-5 text-[28px] leading-tight font-semibold">On stage</h2>
+          <h2 className="mb-5 text-xl sm:text-2xl leading-tight">On stage</h2>
           {stages.length > 1 && <div className="mb-7 flex flex-wrap gap-2">{['', ...stages].map((d) => <Chip key={d} on={stage === d} onClick={() => setParams(d ? { stage: d } : {}, { replace: true, preventScrollReset: true })}>{d || 'Every stage'}</Chip>)}</div>}
-          {shown.length ? <Wall key={stage} works={shown} wide below={pick} /> : <Empty title={stage ? 'Nothing on this stage yet' : 'The stage is empty'}>{t.role ? <>Share something, or invite the people whose work you’d like to see here.<div className="mt-4"><ButtonLink to={`/upload/theatre/${t.id}`}>Go on stage</ButtonLink></div></> : 'Come back soon.'}</Empty>}
+          {shown.length ? <Wall key={stage} works={shown} wide below={pick} /> : <Empty title={stage ? 'Nothing on this stage yet' : 'The stage is empty'}>{t.role && <ButtonLink to={`/upload/theatre/${t.id}`} className="mt-2">Go on stage</ButtonLink>}</Empty>}
         </section>
         {curating && <section className="mb-14">
-          <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-[28px] leading-tight font-semibold">Collections</h2>{t.role && <Button look="quiet" onClick={() => setOpen('collection')}><Plus size={19} />New collection</Button>}</div>
-          {t.collections.length ? <div className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{t.collections.map((c) => <CollectionTile key={c.id} c={c} showOwner={false} />)}</div> : <p className="max-w-2xl text-lg text-muted">Gather works around one idea, together. Any member can start a collection, and everyone can add to it.</p>}
+          <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3"><h2 className="text-xl sm:text-2xl leading-tight">Collections<Tip about="Collections">Works gathered around one idea, together. Any member can start a collection, and everyone can add to it.</Tip></h2>{t.role && <Button look="quiet" onClick={() => setOpen('collection')}><Plus size={19} />New collection</Button>}</div>
+          {t.collections.length ? <div className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">{t.collections.map((c) => <CollectionTile key={c.id} c={c} showOwner={false} />)}</div> : <Nothing />}
         </section>}
         <Section title="Other challenges" show={others.length}><ChallengeRows cs={others} inside /></Section>
         <Section title="Members" show={t.people.length}>
           <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">{t.people.map(({ person: p, role }) => (
             <li key={p.id} className="min-w-0 border-b border-line py-3">
               <Link to={`/u/${p.username}`} className="flex items-center gap-3"><Avatar person={p} size={44} /><span className="min-w-0"><span className="block truncate font-semibold">{p.displayName}</span><span className="block truncate text-muted">{role === 'director' ? 'Director' : p.disciplines.slice(0, 2).join(', ')}</span></span></Link>
-              {t.canManage && p.id !== me && <div className="mt-1 flex flex-wrap gap-x-4 pl-14 text-[15px] text-muted">
+              {t.canManage && p.id !== me && <div className="mt-1 flex flex-wrap gap-x-4 pl-14 text-base text-muted">
                 <button type="button" className="min-h-11 underline" onClick={() => act(() => api.setTheatreRole(t.id, p.id, role === 'director' ? 'member' : 'director'), role === 'director' ? `${p.displayName} is a member now.` : `${p.displayName} is a director now.`)}>{role === 'director' ? 'Make a member' : 'Make a director'}</button>
                 {role === 'member' && <button type="button" className="min-h-11 underline" onClick={() => act(() => api.setTheatreRole(t.id, p.id, 'removed'), `${p.displayName} is no longer a member.`)}>Remove</button>}
               </div>}
@@ -226,14 +225,16 @@ function Inside({ t, code, me }: { t: TheatreDetail; code?: string; me?: string 
   );
 }
 
+const Nothing = () => <p className="text-base text-muted">Nothing yet</p>;
+
 function ClubRow({ c, onRelease }: { c: TheatreCard; onRelease?: () => void }) {
   return (
     <li className="flex items-center rounded-2xl bg-surface pr-2">
       <Link to={`/theatres/${c.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl p-3 hover:bg-ink/5">
-        {c.covers[0] ? <img src={c.covers[0]} alt="" loading="lazy" className="size-20 shrink-0 rounded-xl object-cover" /> : <span className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-ink text-3xl font-semibold text-marigold">{[...c.name][0]}</span>}
-        <span className="min-w-0"><span className="block text-lg leading-snug font-semibold break-words">{c.name}</span>
+        {c.covers[0] ? <img src={c.covers[0]} alt="" loading="lazy" className="size-20 shrink-0 rounded-xl object-cover" /> : <span className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-ink text-2xl title text-marigold">{[...c.name][0]}</span>}
+        <span className="min-w-0"><span className="block text-lg leading-snug title break-words">{c.name}</span>
           {c.about && <span className="line-clamp-1 text-muted">{c.about}</span>}
-          <span className="flex items-center gap-1.5 text-[15px] text-green">{c.visibility === 'members' && <Lock size={14} aria-label="Members only" />}{c.role === 'director' ? 'You’re a director' : c.role ? 'You’re a member' : plural(c.memberCount, 'member')}</span></span>
+          <span className="flex items-center gap-1.5 text-base text-green">{c.visibility === 'members' && <Lock size={14} aria-label="Members only" />}{c.role === 'director' ? 'You’re a director' : c.role ? 'You’re a member' : plural(c.memberCount, 'member')}</span></span>
       </Link>
       {onRelease && <IconButton label={`Take ${c.name} off this page`} className="text-muted" onClick={onRelease}><X size={19} /></IconButton>}
     </li>
@@ -246,7 +247,7 @@ function ChooseStar({ t, onClose }: { t: TheatreDetail; onClose: () => void }) {
   const mark = (kind: 'work' | 'challenge', id: string) => t.star?.kind === kind && t.star.id === id;
   return (
     <Dialog title="Who’s on stage now?" onClose={onClose}>
-      <p className="mb-4 text-muted">One work or one running challenge stands at the top of the page. When you choose a work, its maker is told.</p>
+      <p className="mb-4 text-muted">The maker of the work is told.</p>
       {open.length > 0 && <ul className="mb-4 space-y-2">{open.map((c) => <li key={c.id}><button type="button" aria-pressed={mark('challenge', c.id)} onClick={() => choose({ kind: 'challenge', id: c.id })} className="w-full rounded-xl bg-terracotta px-4 py-3 text-left font-semibold aria-pressed:outline-3 aria-pressed:outline-ink">{c.title}</button></li>)}</ul>}
       <PickGrid works={t.works} isOn={(w) => mark('work', w.id)} onPick={(w) => choose({ kind: 'work', id: w.id })} />
       {t.star && <Button look="quiet" className="mt-5 w-full" onClick={() => choose(null)}>Let KALA choose</Button>}

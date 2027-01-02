@@ -13,11 +13,11 @@ import { Avatar, Button, ButtonLink } from './ui';
 const ICONS: Record<Feeling, LucideIcon> = { moved: Droplet, smile: Smile, calm: Leaf, think: Lightbulb, create: Brush };
 const name = (w: WorkDetail) => firstName(w.owner);
 
-export const Felt = ({ feeling, count, className = '' }: { feeling: Feeling; count?: number; className?: string }) => { const Icon = ICONS[feeling]; return <span className={`inline-flex items-center gap-1.5 rounded-full bg-marigold px-3 py-0.5 text-[15px] whitespace-nowrap ${className}`}><Icon size={15} aria-hidden />{FEELINGS[feeling]}{count !== undefined && <span className="font-semibold tabular-nums">{count}</span>}</span>; };
+export const Felt = ({ feeling, count, className = '' }: { feeling: Feeling; count?: number; className?: string }) => { const Icon = ICONS[feeling]; return <span className={`inline-flex items-center gap-1.5 rounded-full bg-marigold px-3 py-0.5 text-base whitespace-nowrap ${className}`}><Icon size={15} aria-hidden />{FEELINGS[feeling]}{count !== undefined && <span className="font-semibold tabular-nums">{count}</span>}</span>; };
 
 /** Ways to begin, for people who don't know what to say. Choosing one puts the cursor after it, in the box called `box`. */
 export const Starters = ({ words, box, onPick }: { words: string[]; box: RefObject<HTMLTextAreaElement | null>; onPick: (w: string) => void }) => (
-  <div className="flex flex-wrap gap-2">{words.map((w) => <button key={w} type="button" onClick={() => { onPick(w); requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(w.length, w.length); }); }} className="min-h-11 rounded-full border border-current/35 px-3.5 text-[15px] hover:border-current">{w.trim()}…</button>)}</div>
+  <div className="flex flex-wrap gap-2">{words.map((w) => <button key={w} type="button" onClick={() => { onPick(w); requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(w.length, w.length); }); }} className="min-h-11 rounded-full border border-current/35 px-3.5 text-base hover:border-current">{w.trim()}…</button>)}</div>
 );
 
 type One = (c: CommentView) => ReactNode;
@@ -40,18 +40,17 @@ function Heard({ w, one, onAddMeaning }: Props) {
   const [first] = useState(() => new Set(w.views.filter(silent).map((c) => c.id))), views = [...w.views].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id)));
   return (
     <>
-      {people > 0 && <section className="mb-6"><h2 className="text-xl font-semibold">{waiting ? `${plural(waiting, 'person is', 'people are')} waiting to hear from you` : 'What people felt'}</h2>
+      {people > 0 && <section className="mb-6"><h2 className="text-lg">{waiting ? `${plural(waiting, 'person is', 'people are')} waiting to hear from you` : 'What people felt'}</h2>
         {w.feelings.length > 0 && <p className="mt-3 flex flex-wrap gap-2">{w.feelings.map((f) => <Felt key={f.feeling} {...f} className="min-h-9" />)}</p>}
         {one && w.views.length > 0 && <ul className="mt-4 space-y-3">{(all ? views : views.slice(0, 5)).map((c) => <li key={c.id} className="hang flow-root rounded-2xl bg-surface px-4 pb-3">{one(c)}</li>)}</ul>}
         {w.felt.length > 0 && <ul className="mt-4 divide-y divide-line">{(all ? w.felt : w.felt.slice(0, 5)).map((f) => <li key={f.person.id}><Link to={`/u/${f.person.username}`} className={line}><Avatar person={f.person} size={36} /><span className="min-w-0 flex-1 truncate font-semibold">{f.person.displayName}</span><Felt feeling={f.feeling} /></Link></li>)}</ul>}
         {!all && (w.views.length > 5 || w.felt.length > 5) && <Button look="quiet" className="mt-3" onClick={() => setAll(true)}>Show everyone</Button>}
       </section>}
       {(w.meaning || !w.isMaker) && <section className="mb-6 rounded-2xl bg-ink p-5 text-white sm:p-6">
-        <h2 className="text-xl font-semibold">What it means to {w.isMaker ? name(w) : 'you'}</h2>
-        <p className={`mt-2 break-words whitespace-pre-line ${w.meaning ? 'text-lg' : 'text-white/75'}`}>{w.meaning ?? 'Write a few lines. People read them after they’ve said how it feels, so nobody’s view is spoiled.'}</p>
+        <h2 className="text-lg">What it means to {w.isMaker ? name(w) : 'you'}</h2>
+        <p className={`mt-2 break-words whitespace-pre-line ${w.meaning ? 'text-lg' : 'text-white/75'}`}>{w.meaning ?? 'People read it after they’ve said how it feels.'}</p>
         {onAddMeaning && !w.isMaker && <Button look="bare" className="mt-3 border border-white/50 !text-white hover:!bg-white/10" onClick={onAddMeaning}>{w.meaning ? 'Change it' : 'Add your meaning'}</Button>}
       </section>}
-      {!people && <p className="mb-6 text-muted">When someone tells you how it feels, they’ll appear here.</p>}
     </>
   );
 }
@@ -71,23 +70,23 @@ function Feel({ w, one, writeBack, from = 'work' }: Props) {
   const question = asking && !w.myView, open = w.answered && !question;
   return (
     <>
-      <section className="mb-6"><h2 className="mb-3 text-xl font-semibold">How does it make you feel?</h2>
+      <section className="mb-6"><h2 className="mb-3 text-lg">How does it make you feel?</h2>
         <div className="flex flex-wrap gap-2">{(Object.keys(FEELINGS) as Feeling[]).map((f) => { const Icon = ICONS[f], on = w.feeling === f; return (
-          <button key={f} type="button" aria-pressed={on} onClick={() => pick(f)} className={`flex min-h-11 items-center gap-2 rounded-full border px-4 ${on ? 'border-marigold bg-marigold font-medium' : 'border-line bg-surface hover:border-ink/40'}`}><Icon size={18} aria-hidden />{FEELINGS[f]}{count(f) > 0 && <span className="text-[15px] tabular-nums opacity-75">{count(f)}</span>}</button>); })}</div>
+          <button key={f} type="button" aria-pressed={on} onClick={() => pick(f)} className={`flex min-h-11 items-center gap-2 rounded-full border px-4 ${on ? 'border-marigold bg-marigold font-medium' : 'border-line bg-surface hover:border-ink/40'}`}><Icon size={18} aria-hidden />{FEELINGS[f]}{count(f) > 0 && <span className="text-base tabular-nums opacity-75">{count(f)}</span>}</button>); })}</div>
         {!w.answered && !question && <p className="mt-3 text-muted">{w.hasMeaning ? `Tap one, and you’ll see what it means to ${name(w)}. ` : `Tap one, and ${name(w)} will know. `}<button type="button" className="min-h-11 underline underline-offset-4" onClick={() => gate(() => setAsking(true))}>Or use your own words</button></p>}
       </section>
       {question && <form className="mb-6 rounded-2xl bg-ink p-5 text-white sm:p-6" onSubmit={(e) => { e.preventDefault(); gate(async () => { if (await act(async () => { await api.shareView(w.id, body); return true; })) { track('view_share', { from }); setAsking(false); } }); }}>
-        <h2 className="flex items-center gap-2.5 text-xl font-semibold"><Eye size={22} className="shrink-0 text-marigold" aria-hidden />What did you see in this?</h2>
+        <h2 className="flex items-center gap-2.5 text-lg"><Eye size={22} className="shrink-0 text-marigold" aria-hidden />What did you see in this?</h2>
         <textarea ref={box} aria-label="What did you see in this?" className="field my-3 !text-ink" rows={2} maxLength={1000} placeholder="There’s no wrong answer" value={body} onChange={(e) => setBody(e.target.value)} />
         {!body.trim() && <Starters words={['It reminds me of ', 'I notice ', 'It feels like ']} box={box} onPick={setBody} />}
         <div className="mt-3 flex flex-wrap gap-2">{body.trim() && <Button type="submit" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">Share what I saw</Button>}<Button look="bare" className="!text-white hover:!bg-white/10" onClick={() => setAsking(false)}>{w.answered ? 'Skip' : 'Cancel'}</Button></div>
       </form>}
       {open && <section className="mb-6" aria-label="Two ways of seeing it">
         <div className={`grid overflow-hidden rounded-2xl ${!w.myView ? '' : from === 'home' ? '' : 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2'}`}>
-          {w.myView && <div className="bg-marigold p-5"><h2 className="font-semibold">You saw</h2><p className="mt-1.5 text-lg leading-snug break-words whitespace-pre-line">{w.myView.body}</p>
-            <button type="button" className="mt-1 min-h-11 text-[15px] underline underline-offset-4" onClick={() => act(() => api.deleteComment(w.myView!.id), 'Taken back.')}>Take it back</button></div>}
-          <div className="bg-ink p-5 text-white"><h2 className="font-semibold text-marigold">{w.meaning ? `${name(w)} meant` : name(w)}</h2><p className={`mt-1.5 text-lg leading-snug break-words whitespace-pre-line ${w.meaning ? '' : 'text-white/75'}`}>{w.meaning ?? `hasn’t written down what it means yet, and has been told ${w.myView ? 'what you saw' : 'how you felt'}.`}</p>
-            {!w.myView && <button type="button" className="mt-2 min-h-11 text-[15px] text-white/75 underline underline-offset-4" onClick={() => setAsking(true)}>Say what you saw</button>}</div>
+          {w.myView && <div className="bg-marigold p-5"><h2 className="">You saw</h2><p className="mt-1.5 text-lg leading-snug break-words whitespace-pre-line">{w.myView.body}</p>
+            <button type="button" className="mt-1 min-h-11 text-base underline underline-offset-4" onClick={() => act(() => api.deleteComment(w.myView!.id), 'Taken back.')}>Take it back</button></div>}
+          <div className="bg-ink p-5 text-white"><h2 className="text-marigold">{w.meaning ? `${name(w)} meant` : name(w)}</h2><p className={`mt-1.5 text-lg leading-snug break-words whitespace-pre-line ${w.meaning ? '' : 'text-white/75'}`}>{w.meaning ?? `hasn’t written down what it means yet, and has been told ${w.myView ? 'what you saw' : 'how you felt'}.`}</p>
+            {!w.myView && <button type="button" className="mt-2 min-h-11 text-base text-white/75 underline underline-offset-4" onClick={() => setAsking(true)}>Say what you saw</button>}</div>
         </div>
         {one && !!w.myView?.replies.length && <div className="mt-4 flow-root rounded-2xl bg-surface px-4 pb-3">{w.myView.replies.map(one)}{writeBack}</div>}
         <Meet w={w} saw={w.myView?.body} />

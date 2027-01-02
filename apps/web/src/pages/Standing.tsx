@@ -13,7 +13,7 @@ function Card({ d }: { d: Decision }) {
   const { act } = useAct(), [open, setOpen] = useState(false), [words, setWords] = useState('');
   return (
     <li className="rounded-2xl border border-line bg-surface p-5">
-      <h2 className="text-xl font-semibold break-words">{titled(d)}</h2>
+      <h2 className="text-lg break-words">{titled(d)}</h2>
       <p className="mt-1 text-muted">{REPORT_REASONS[d.reason]}, {ago(d.createdAt)}</p>
       {d.appeal ? <div className="mt-4 space-y-3 border-l-4 border-marigold pl-4">
         <p className="break-words whitespace-pre-line"><strong className="font-semibold">You wrote:</strong> {d.appeal.statement}</p>
@@ -30,7 +30,7 @@ export function DecisionsPage() {
   const { data: me } = useSession(), q = useQuery({ queryKey: ['standing', me?.id], queryFn: () => api.standing() });
   return (
     <Page narrow>
-      <Title sub="What KALA hid or removed of yours in the past 180 days, and why.">Decisions</Title>
+      <Title tip="What KALA hid or removed of yours in the past 180 days, and why.">Decisions</Title>
       <Load q={q}>{(s) => <>{s.suspension?.scope === 'posting' && <div className="mb-6 rounded-2xl bg-marigold p-5"><p className="font-semibold">You can’t post until {date(s.suspension.until!)}</p><p className="mt-1 break-words whitespace-pre-line">{s.suspension.note}</p></div>}{s.decisions.length ? <ul className="space-y-4">{s.decisions.map((d) => <Card key={d.id} d={d} />)}</ul> : <Empty title="Nothing here">KALA hasn’t hidden anything of yours.</Empty>}</>}</Load>
     </Page>
   );
@@ -47,7 +47,7 @@ export function Suspended() {
         {s.suspension && <div className="mb-8 rounded-2xl bg-marigold p-5"><p className="font-semibold">{REPORT_REASONS[s.suspension.reason]}</p><p className="mt-1 break-words whitespace-pre-line">{s.suspension.note}</p></div>}
         <ul className="space-y-4">{s.decisions.map((d) => <Card key={d.id} d={d} />)}</ul>
       </>}</Load>
-      <h2 className="mt-12 mb-4 text-2xl font-semibold">Your data and account</h2>
+      <h2 className="mt-12 mb-4 text-xl">Your data and account</h2>
       <div className="flex flex-wrap gap-2">
         <Button look="quiet" onClick={async () => { const t = await act(() => api.exportData()); if (t) setCopy(t); }}>Get a copy of my data</Button>
         <Button look="quiet" onClick={async () => { await act(() => api.signOut(), 'You’re signed out.'); navigate('/'); }}>Sign out</Button>

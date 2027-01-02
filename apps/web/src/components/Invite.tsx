@@ -31,7 +31,7 @@ function draw(g: CanvasRenderingContext2D, logo: CanvasImageSource, name: string
 export function Invite({ theatre: t, onClose }: { theatre: TheatreCard; onClose: () => void }) {
   const share = useShare(), { say } = useAct();
   const path = t.needsInvite ? `/theatres/${t.id}/join/${t.inviteCode}` : `/theatres/${t.id}`, link = sharedLink('theatre', path);
-  const { canvas, logo, state, file } = usePoster((g, mark) => draw(g, mark, t.name, link), t.name + link);
+  const { canvas, logo, state, file } = usePoster((g, mark) => draw(g, mark, t.name, link), t.name + link, t.name);
   const save = async () => {
     if (isSingleFile) return say('The poster can be downloaded in the live app, not in this demo.');
     try { download(await file(`${t.name}-poster`)); track('share_link', { what: 'theatre', method: 'poster' }); } catch { say('The poster couldn’t be made. Take a screenshot instead.'); }
@@ -40,7 +40,7 @@ export function Invite({ theatre: t, onClose }: { theatre: TheatreCard; onClose:
     <Dialog title={`Invite people to ${t.name}`} onClose={onClose}>
       <div ref={logo} hidden><Logo /></div>
       <canvas ref={canvas} width={W} height={H} role="img" aria-label={`Poster for ${t.name} with a code to scan`} className="mx-auto block w-full max-w-72 rounded-xl" />
-      <p className="mt-4 text-center text-muted">{isSingleFile ? 'In this demo the code opens the live KALA site.' : t.needsInvite ? 'Anyone with this code or link can join, so share it only with people you want here.' : 'Print it for a notice board, or let people scan it from your screen.'}</p>
+      {(isSingleFile || t.needsInvite) && <p className="mt-4 text-center text-muted">{isSingleFile ? 'In this demo the code opens the live KALA site.' : 'Anyone with this code or link can join.'}</p>}
       <div className="mt-5 grid gap-2">
         <Button onClick={() => share('theatre', path, t.name)}>{matchMedia('(pointer: coarse)').matches ? <><Share2 size={18} />Send the link</> : <><Copy size={18} />Copy the link</>}</Button>
         <Button look="quiet" disabled={state !== 'ready'} onClick={save}><Download size={18} />Download the poster</Button>

@@ -4,11 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Bell, Compass, House, Layers, MessageCircle, Play, Plus, ShieldCheck, Theater, UsersRound } from 'lucide-react';
 import type { DemoApi } from '@kala/api-client';
 import { api, demo, plural, useAct, useSession, useVisits } from '../lib/api';
+import { AccountMenu, useSignOut } from './AccountMenu';
 import { GuideNext } from './Guide';
 import { Logo } from './Logo';
 import { Avatar, Button, ButtonLink, Dialog } from './ui';
 
-const Badge = ({ n, className = '' }: { n?: number; className?: string }) => (n ? <span className={`absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[13px] font-semibold text-white ${className}`}>{n > 9 ? '9+' : n}</span> : null);
+const Badge = ({ n, className = '' }: { n?: number; className?: string }) => (n ? <span className={`absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-sm font-semibold text-white ${className}`}>{n > 9 ? '9+' : n}</span> : null);
 
 function DemoBar({ demo }: { demo: DemoApi }) {
   const { data: me } = useSession(), { act } = useAct(), navigate = useNavigate();
@@ -17,7 +18,7 @@ function DemoBar({ demo }: { demo: DemoApi }) {
   const go = async (work: () => Promise<void>, to: string, done: string) => { setOpen(false); await act(work, done); navigate(to); };
   return (
     <div className="bg-ink text-canvas">
-      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 text-[15px] sm:px-6">
+      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 text-base sm:px-6">
         <p className="min-w-0 truncate">Demo with sample people{me?.displayName ? `. You are ${me.displayName}` : ''}</p>
         <button type="button" onClick={() => setOpen(true)} className="min-h-11 shrink-0 font-medium underline underline-offset-4">Switch person</button>
       </div>
@@ -40,9 +41,8 @@ export function Shell({ embedded }: { embedded?: boolean }) {
   const here = useLocation(), { pathname } = here;
   const writing = pathname.startsWith('/messages'); // Messages fill the screen, so there's no footer.
   const messages = badges?.messages ?? 0, requests = badges?.requests ?? 0;
-  const member = !!me?.onboarded;
+  const member = !!me?.onboarded, signOut = useSignOut();
   useVisits(member ? me.id : undefined);
-  const mine = `/u/${me?.username}`;
   return (
     <div style={{ '--demo-bar': demo ? '44px' : '0px' } as CSSProperties} className={`min-h-dvh ${!member ? '' : writing ? 'pb-16 md:pb-0' : 'pb-20 md:pb-0'}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-3">Skip to content</a>
@@ -63,21 +63,21 @@ export function Shell({ embedded }: { embedded?: boolean }) {
               <NavLink to="/messages" aria-label={`Messages, ${plural(messages, 'conversation')} with something new`} title="Messages" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><MessageCircle size={22} /><Badge n={messages} className="max-lg:hidden" /><Badge n={messages + requests} className="lg:hidden" /></NavLink>
               <NavLink to="/connections" aria-label={`Connections, ${requests} requests`} title="Connections" className="relative hidden lg:flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><UsersRound size={22} /><Badge n={requests} /></NavLink>
               <NavLink to="/notifications" aria-label={`Notifications, ${badges?.notifications ?? 0} new`} title="Notifications" className="relative flex size-11 items-center justify-center rounded-full hover:bg-ink/5"><Bell size={22} /><Badge n={badges?.notifications} /></NavLink>
-              <Link to={mine} aria-label="Your profile" className="ml-1 shrink-0"><Avatar person={me} size={36} /></Link>
+              <AccountMenu me={me} />
             </>
-          ) : me ? <Link to="/welcome" className="font-medium text-green underline">Finish joining</Link> : <><Link to="/watch" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Watch</Link><Link to="/theatres" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Theatres</Link><ButtonLink to="/signin" state={pathname === '/signin' ? here.state : { from: pathname }}>Join or sign in</ButtonLink></>}
+          ) : me ? <>{pathname !== '/welcome' && <Link to="/welcome" className="flex min-h-11 items-center px-2 font-medium text-green underline">Finish joining</Link>}<Button look="bare" onClick={signOut}>Sign out</Button></> : <><Link to="/watch" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Watch</Link><Link to="/theatres" className="hidden min-h-11 items-center px-4 font-medium sm:flex">Theatres</Link><ButtonLink to="/signin" state={pathname === '/signin' ? here.state : { from: pathname }}>Join or sign in</ButtonLink></>}
         </div>
         {member && <GuideNext />}
       </header>
       <main id="main"><Outlet /></main>
-      {!writing && <footer className="border-t border-line px-4 py-8 text-center text-[15px] text-muted">
+      {!writing && <footer className="border-t border-line px-4 py-8 text-center text-base text-muted">
         <Logo className="mx-auto mb-4 h-7 w-28 rounded-md" />
         <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5">{[['guidelines', 'Community Guidelines'], ['terms', 'Terms'], ['privacy', 'Privacy'], ['ai', 'AI and your work'], ['grievance', 'Raise a concern']].map(([p, l]) => <Link key={p} to={`/legal/${p}`} className="flex min-h-11 items-center hover:text-ink">{l}</Link>)}</nav>
       </footer>}
       {member && (
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(32_32_31/0.07)] md:hidden">
           {TABS.map(([to, label, Icon]) => (
-            <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[13px] tracking-tight ${isActive ? 'font-semibold text-green' : 'text-muted'}`}>
+            <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-sm tracking-tight ${isActive ? 'font-semibold text-green' : 'text-muted'}`}>
               {label === 'Create' ? <span className="flex h-7 w-11 items-center justify-center rounded-full bg-green text-white"><Icon size={20} /></span> : <Icon size={23} />}{label}
             </NavLink>
           ))}

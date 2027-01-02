@@ -22,7 +22,7 @@ export function usePlace(theatreId: string | null | undefined, initial: string |
     },
     field: theatreId && places ? (
       <div className="space-y-3">
-        <Field label="A place there (optional)" hint="A spot people know, such as the main gate. KALA never reads where you are.">{(id) => (
+        <Field label="A place there (optional)" tip="A spot people know, such as the main gate. KALA never reads where you are.">{(id) => (
           <select id={id} className="field" value={chosen} onChange={(e) => setChoice(e.target.value)}>
             <option value="">No place</option>{places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}<option value="new">Name a new place…</option>
           </select>
