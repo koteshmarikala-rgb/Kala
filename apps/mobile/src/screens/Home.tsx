@@ -11,6 +11,7 @@ import { firstStepsHidden, hideFirstSteps } from '../lib/draft';
 import { useNav } from '../lib/nav';
 import { C, HUES } from '../theme';
 import { Block, Shape } from '../components/blocks';
+import { EventList, useEvents } from '../components/events';
 import { FirstSteps } from '../components/first';
 import { Arts, setArt, useArt } from '../components/arts';
 import { asPieces, canvases, Full, LEAST, Quilt, Young, type Piece } from '../components/canvas';
@@ -35,8 +36,7 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
   // Your own pieces have a row of their own, and the canvas is everybody else's.
   const own = (mineToo.data?.works ?? []).filter((w) => w.ownerId === me.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), others = (ws: WorkCard[]) => ws.filter((w) => w.ownerId !== me.id);
   const everywhere = home.data && [...new Map(others([...onStage(home.data), ...(found ?? [])]).map((w) => [w.id, w])).values()], works = id === ALL ? everywhere : theatre.data && others(theatre.data.works), today = works && canvases(art ? works.filter((w) => w.discipline === art) : works)[0];
-  // Clubs live inside theatres, so finding one starts at the member's own.
-  const clubs = mine.filter((t) => t.partOf), house = (mine.find((t) => !t.partOf) ?? clubs[0]?.partOf)?.id;
+  const clubs = mine.filter((t) => t.partOf);
   const waiting = (b?.notifications ?? 0) + (me.isAdmin ? b?.reports ?? 0 : 0), letters = (b?.messages ?? 0) + (b?.requests ?? 0), choose = (to: string) => { setChoosing(false); onChoose(to); };
   return (
     <View style={{ flex: 1 }}>
@@ -51,7 +51,7 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
         <Pressable accessibilityRole="button" accessibilityLabel="My page" onPress={() => nav.navigate('Me')} style={{ marginLeft: 6 }}><Avatar person={me} size={46} /></Pressable>
       </View>
       <Page bare key={fresh}>
-        <Load q={home}>{(h) => id === ALL ? <Canvases key={id} own={own} works={everywhere ?? []} challenge={h.challenges[0]} fresh={fresh} clubs={clubs} house={house} /> : <Load q={theatre}>{(t) => <Canvases key={id} own={own} clubs={clubs.filter((c) => c.partOf!.id === (t.partOf?.id ?? t.id))} works={others(t.works)} name={t.name} onAll={() => choose(ALL)} challenge={t.challenges.find((c) => c.state === 'open') ?? h.challenges[0]} theatre={t.id} house={t.partOf?.id ?? t.id} fresh={fresh} />}</Load>}</Load>
+        <Load q={home}>{(h) => id === ALL ? <Canvases key={id} own={own} works={everywhere ?? []} challenge={h.challenges[0]} fresh={fresh} clubs={clubs} /> : <Load q={theatre}>{(t) => <Canvases key={id} own={own} clubs={clubs.filter((c) => c.partOf!.id === (t.partOf?.id ?? t.id))} works={others(t.works)} name={t.name} onAll={() => choose(ALL)} challenge={t.challenges.find((c) => c.state === 'open') ?? h.challenges[0]} theatre={t.id} house={t.partOf?.id ?? t.id} fresh={fresh} />}</Load>}</Load>
       </Page>
       {choosing && <Sheet title="Whose canvas?" onClose={() => setChoosing(false)}><View>
         {mine.map((t) => <Pressable key={t.id} accessibilityRole="button" accessibilityState={{ selected: t.id === id }} onPress={() => choose(t.id)} style={ROW}><Crest t={t} size={50} /><View style={{ flex: 1 }}><T size={18} w={600} numberOfLines={1}>{t.name}</T><T size={13} color={C.muted}>{t.partOf ? `Club in ${t.partOf.name}` : plural(t.memberCount, 'member')}</T></View>{t.id === id && <Check size={24} color={C.main} />}</Pressable>)}
@@ -65,7 +65,7 @@ export function Home({ chosen, onChoose, fresh }: { fresh?: string; chosen: stri
 }
 const ROW = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70 } as const, DOT = { width: 50, height: 50, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' } as const;
 
-function Canvases({ clubs, house, works: everything, own, challenge, theatre, name, onAll, fresh }: { name?: string; /** Leaves a theatre's canvas for everybody's. */ onAll?: () => void; /** The member's own, from everywhere. */ own: WorkCard[]; fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; theatre?: string; clubs: Theatre[]; /** The theatre whose clubs can be joined. */ house?: string }) {
+function Canvases({ clubs, house, works: everything, own, challenge, theatre, name, onAll, fresh }: { name?: string; /** Leaves a theatre's canvas for everybody's. */ onAll?: () => void; /** The member's own, from everywhere. */ own: WorkCard[]; fresh?: string; works: WorkCard[]; challenge?: ChallengeCard; theatre?: string; clubs: Theatre[]; /** Keeps to the clubs of one theatre. */ house?: string }) {
   const { width, height } = useWindowDimensions(), nav = useNav(), { data: me } = useSession(), [most, setMost] = useState(STEP), art = useArt(), works = art ? everything.filter((w) => w.discipline === art) : everything, all = canvases(works), inset = useSafeAreaInsets();
   // On a theatre's canvas, only its own.
   const { data: shows } = useScreenQuery({ queryKey: ['showcases', me?.id], queryFn: () => api.showcases() }), show = shows?.find((s) => !theatre || s.theatre?.id === theatre);
@@ -84,6 +84,7 @@ function Canvases({ clubs, house, works: everything, own, challenge, theatre, na
         {own.length > 0 && <Mine works={own} fresh={fresh} />}
       </Block>
       {onAll && !everything.length ? quiet(`Nobody else has shared in ${name} yet.`, 'See everyone on KALA', onAll) : art && !works.length ? quiet(`No ${art.toLowerCase()} on this canvas yet.`, 'Show all arts', () => setArt(null)) : young ? <Young head={head} under={<FirstSteps />} works={works} wide={width} high={height} mayAdd={mayAdd} challenge={fits} fresh={fresh} onOpen={open} /> : <Full head={head} under={<FirstSteps />} pieces={first} wide={width} high={height} fresh={fresh} onOpen={open} />}
+      <ComingUp theatre={theatre} />
       <Clubs clubs={clubs} house={house} />
       <AskInterests />
       {show && <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}><ShowcaseTile s={show} inside={!!theatre} /></View>}
@@ -137,14 +138,26 @@ function Latest() {
     <Pressable key={n.id} accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); act(() => api.markNotificationsRead()); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, backgroundColor: C.soft, padding: 12 }}>{n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<T size={15} numberOfLines={3} style={{ flex: 1 }}>{many ? <><T size={15} w={700}>{plural(n.actors.length, 'person', 'people')}</T> responded to {n.work!.title === 'Untitled' ? 'your piece' : `“${n.work!.title}”`}</> : s.text}</T><ChevronRight size={22} color={C.main} /></Pressable>); })}
     {news.length > 2 && <Button look="bare" wide label={`See all ${news.length}`} onPress={() => nav.navigate('Notifications', { tab: 'you' })} />}</View>;
 }
-/** The member's clubs, and the way to more. Events go here too, once there are any. */
+/** What's coming up soonest. Nothing is shown when nothing is planned. */
+function ComingUp({ theatre }: { theatre?: string }) {
+  const nav = useNav(), { data: es } = useEvents(theatre), h = HUES.blue;
+  if (!es?.length) return null;
+  return (
+    <Block hue="blue" cuts={<><Shape cut="ring" size={110} color={h.a} middle={h.back} style={{ right: 84, top: -58 }} /><Shape cut="corner" size={190} color={h.b} style={{ left: -60, bottom: -60 }} /></>} style={{ padding: 16, paddingVertical: 20, gap: 14 }}>
+      <Heading size={21} color={h.ink}>Coming up</Heading><EventList es={es.slice(0, 2)} inside={theatre} />
+      <Button look="white" label="All events" onPress={() => (theatre ? nav.push('Room', { id: theatre, room: 'events' }) : nav.navigate('AllTheatres', { show: 'events' }))} style={{ alignSelf: 'flex-start' }} />
+    </Block>
+  );
+}
+/** The member's clubs, then others they could join. `house` keeps to one theatre's. */
 function Clubs({ clubs, house }: { clubs: Theatre[]; house?: string }) {
-  const nav = useNav(), h = HUES.pink, find = () => (house ? nav.push('Room', { id: house, room: 'clubs' }) : nav.navigate('AllTheatres'));
+  const { data: me } = useSession(), nav = useNav(), h = HUES.pink, { data: all } = useScreenQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
+  const more = (all ?? []).filter((t) => t.partOf && !t.role && (!house || t.partOf.id === house)).slice(0, 6), row: { id: string; name: string; covers: string[] }[] = [...clubs.map((c) => ({ id: c.id, name: c.name, covers: [] })), ...more];
   return (
     <Block hue="pink" cuts={<Shape cut="door" size={120} color={h.b} style={{ right: 14, bottom: -34 }} />} style={{ paddingVertical: 20, gap: 14, marginBottom: 20 }}>
-      <Heading size={21} color={h.ink} style={{ paddingHorizontal: 16 }}>{clubs.length ? 'Your clubs' : 'Clubs'}</Heading>
-      {clubs.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}>{clubs.map((c) => <Pressable key={c.id} accessibilityRole="link" onPress={() => nav.push('Theatre', { id: c.id })} style={({ pressed }) => ({ width: 92, gap: 6, opacity: pressed ? 0.7 : 1 })}><Crest t={{ id: c.id, name: c.name, covers: [] }} size={92} /><T size={13} w={600} color={h.ink} numberOfLines={2}>{c.name}</T></Pressable>)}</ScrollView>}
-      <Button look="night" label={house ? 'Find or start a club' : 'Find a theatre first'} onPress={find} style={{ alignSelf: 'flex-start', marginLeft: 16 }} />
+      <Heading size={21} color={h.ink} style={{ paddingHorizontal: 16 }}>{!row.length ? 'Clubs' : !clubs.length ? 'Clubs to join' : more.length ? 'Your clubs, and more' : 'Your clubs'}</Heading>
+      {row.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}>{row.map((c) => <Pressable key={c.id} accessibilityRole="link" onPress={() => nav.push('Theatre', { id: c.id })} style={({ pressed }) => ({ width: 92, gap: 6, opacity: pressed ? 0.7 : 1 })}><Crest t={c} size={92} /><T size={13} w={600} color={h.ink} numberOfLines={2}>{c.name}</T></Pressable>)}</ScrollView>}
+      <Button look="night" label={row.length ? 'All clubs' : 'Find or start a club'} onPress={() => nav.navigate('AllTheatres', { show: 'clubs' })} style={{ alignSelf: 'flex-start', marginLeft: 16 }} />
     </Block>
   );
 }
