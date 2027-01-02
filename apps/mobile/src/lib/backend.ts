@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { createClient } from '@supabase/supabase-js';
 import type { KalaApi } from '@kala/api-client/contract';
@@ -41,8 +41,8 @@ const client = createClient(URL, KEY, { auth: { storage, flowType: 'pkce', detec
 AppState.addEventListener('change', (s) => { if (s === 'active') client.auth.startAutoRefresh(); else client.auth.stopAutoRefresh(); });
 
 export const demo: DemoApi | null = null;
-/** The emailed link opens a page on the website that hands over to this app. Only this phone holds the other half of the code. */
-export const api: KalaApi = createSupabaseApi(URL, KEY, { siteUrl: `${SITE}/open-app.html`, client, readFile: (f) => f.arrayBuffer() });
+/** The emailed link, and Google, open a page on the website that hands over to this app. Only this phone holds the other half of the code. */
+export const api: KalaApi = createSupabaseApi(URL, KEY, { siteUrl: `${SITE}/open-app.html`, client, readFile: (f) => f.arrayBuffer(), platform: Platform.OS === 'ios' ? 'ios' : 'android', openUrl: async (url) => { await Linking.openURL(url); } });
 
 let used = '';
 /** Finishes signing in when the emailed link opens the app. Returns what went wrong, or null. */
@@ -55,7 +55,7 @@ export async function finishSignIn(url: string): Promise<string | null> {
   return error ? 'That link didn’t work here. Ask for a new one in this app, and open it on this phone.' : null;
 }
 /** The test version from GitHub, which can't update itself. A build for the app stores has no number, so it never asks. */
-const BUILD = Number(process.env.EXPO_PUBLIC_BUILD) || 0, FILES = 'https://github.com/koteshmarikala-rgb/kala/releases/download/app-test';
+export const BUILD = Number(process.env.EXPO_PUBLIC_BUILD) || 0, FILES = 'https://github.com/koteshmarikala-rgb/kala/releases/download/app-test';
 /** Where to get a newer test version, or null when this is the newest. */
 export async function newerVersion(): Promise<string | null> {
   if (!BUILD || Platform.OS !== 'android') return null;

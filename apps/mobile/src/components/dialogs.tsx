@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Check as Tick, Minus, Plus } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
-import { CONNECTION_REASONS, DISCIPLINES, REPORT_REASONS, THEATRE_KINDS, type Challenge, type Collection, type ConnectionReason, type Discipline, type Profile, type ReportReason, type ReportTarget, type Theatre, type TheatreKind, type WorkCard } from '@kala/types';
+import { AI_USES, CONNECTION_REASONS, DISCIPLINES, REPORT_REASONS, THEATRE_KINDS, type AiUse, type Challenge, type Collection, type ConnectionReason, type Discipline, type Profile, type ReportReason, type ReportTarget, type Theatre, type TheatreKind, type WorkCard } from '@kala/types';
 import type { ChallengeFields, TheatreFields, WorkFields } from '@kala/schemas';
 import { track } from '@kala/analytics';
 import { api, flip, plural, TIMES, useAct, useSession } from '../lib/app';
@@ -131,21 +131,23 @@ export function TheatreForm({ initial, home, club = !!home, submit, onSubmit }: 
   </>;
 }
 
-export type WorkDraft = { title: string; description: string; discipline: Discipline | ''; tags: string; noAiTraining: boolean; body: string; meaning: string; wantsFeedback: boolean };
-export const toFields = ({ body, ...d }: WorkDraft, written: boolean): WorkFields =>
-  ({ ...d, discipline: d.discipline as Discipline, tags: d.tags.split(',').map((t) => t.trim()).filter((t) => t.replace('#', '')), ...(written ? { body } : {}) });
+export type WorkDraft = { title: string; description: string; discipline: Discipline | ''; tags: string; noAiTraining: boolean; body: string; meaning: string; wantsFeedback: boolean; ai: AiUse | '' };
+export const toFields = ({ body, ai, ...d }: WorkDraft, written: boolean): WorkFields =>
+  ({ ...d, ...(ai ? { ai } : {}), discipline: d.discipline as Discipline, tags: d.tags.split(',').map((t) => t.trim()).filter((t) => t.replace('#', '')), ...(written ? { body } : {}) });
 type Inputs = { draft: WorkDraft; set: (p: Partial<WorkDraft>) => void };
 export const WordsInput = ({ draft, set }: Inputs) => <Field label="Your words"><Input accessibilityLabel="Your words" rows={10} maxLength={10000} placeholder="A poem, a story, a scene, a few lines" value={draft.body} onChangeText={(body) => set({ body })} style={{ fontSize: 19 }} /></Field>;
 const Title = ({ draft, set, optional }: Inputs & { optional?: boolean }) => <Field label={optional ? 'Title (optional)' : 'Title'}><Input accessibilityLabel="Title" maxLength={120} value={draft.title} onChangeText={(title) => set({ title })} /></Field>;
 const Means = ({ draft, set }: Inputs) => <Field label="What does it mean to you? (optional)" hint="People say what they felt first. Then they read this."><Input accessibilityLabel="What does it mean to you?" rows={2} maxLength={1000} placeholder="A line or two is enough" value={draft.meaning} onChangeText={(meaning) => set({ meaning })} /></Field>;
-/** For a new piece. Both can come later. */
-export const FirstInputs = (p: Inputs) => <><Title {...p} optional /><Means {...p} /></>;
+/** Asked every time, because people who look want to know. */
+const Made = ({ draft, set }: Inputs) => <Field label="How was it made?" hint="Shown with your work. Fixing light, colour or sound doesn’t count as AI help."><Chips>{(Object.keys(AI_USES) as AiUse[]).map((k) => <Chip key={k} label={AI_USES[k]} on={draft.ai === k} onPress={() => set({ ai: k })} />)}</Chips></Field>;
+/** For a new piece. The title and the meaning can come later. */
+export const FirstInputs = (p: Inputs) => <><Title {...p} optional /><Means {...p} /><Made {...p} /></>;
 /** Everything that has a sensible answer already. `only` limits the art forms, for a challenge that asks for certain ones. */
 export const MoreInputs = ({ draft, set, only }: Inputs & { only?: Discipline[] }) => <>
   <Field label="Art form"><Select label="Art form" value={draft.discipline} options={(only ?? DISCIPLINES).map((d) => [d, d] as const)} onChange={(discipline) => set({ discipline })} /></Field>
-  <Field label="How it was made"><Input accessibilityLabel="How it was made" rows={3} maxLength={2000} value={draft.description} onChangeText={(description) => set({ description })} /></Field>
+  <Field label="The story behind it (optional)"><Input accessibilityLabel="The story behind it" rows={3} maxLength={2000} value={draft.description} onChangeText={(description) => set({ description })} /></Field>
   <Field label="Tags" hint="Separate with commas, up to 10. Tags are how people with the same taste find you."><Input accessibilityLabel="Tags" autoCapitalize="none" value={draft.tags} onChangeText={(tags) => set({ tags })} placeholder="monsoon, street photography" /></Field>
   <Check on={draft.wantsFeedback} onChange={(wantsFeedback) => set({ wantsFeedback })}>I’d welcome suggestions on this one</Check>
   <Check on={draft.noAiTraining} onChange={(noAiTraining) => set({ noAiTraining })}>Mark this work “No AI training”</Check>
 </>;
-export const WorkInputs = (p: Inputs) => <><Title {...p} /><Means {...p} /><MoreInputs {...p} /></>;
+export const WorkInputs = (p: Inputs) => <><Title {...p} /><Means {...p} /><Made {...p} /><MoreInputs {...p} /></>;

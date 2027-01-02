@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["KalaVideoModule"] },
+  "android": { "modules": ["com.koteshmarikala.video.KalaVideoModule"] }
+}

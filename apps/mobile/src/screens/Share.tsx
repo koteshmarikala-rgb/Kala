@@ -14,7 +14,7 @@ import { FirstInputs, MoreInputs, toFields, WordsInput, type WorkDraft } from '.
 import { PlaceInput, usePlaces } from '../components/places';
 import { Sound, Video } from '../components/players';
 import { T } from '../components/text';
-import { Button, Check, Chip, Chips, Empty, Field, Load, Page, Picture, Select, Title, Way } from '../components/ui';
+import { Button, Check, Chip, Chips, Empty, Field, Load, Page, Picture, Select, Tile2, Tiles, Title, Way } from '../components/ui';
 
 /** Adding a piece, also in answer to a challenge or a work. */
 export const Share = ({ route }: Partial<Props<'Share'>>) => {
@@ -46,14 +46,14 @@ function guess(kind: MediaKind, me: Profile | null | undefined, only?: Disciplin
 /** A title for a piece without one: a poem's first line, or nothing more than that it has none. */
 const named = (d: WorkDraft, written: boolean) => d.title.trim() || (written ? d.body.trim().split('\n')[0]!.slice(0, 60) : '') || 'Untitled';
 
-const SOURCES = [['library', 'Photo or video', Images, '#d0331f'], ['camera', 'Take a photo', Camera, '#5b3a86'], ['audio', 'Audio file', Music, '#2c4a8a']] as const;
+const SOURCES = [['library', 'Photo or video', Images, '#bf3420'], ['camera', 'Take a photo', Camera, '#5b3a86'], ['audio', 'Audio file', Music, '#2c4a8a']] as const;
 /** An answer to a members-only work starts out in the same theatre. */
 function Form({ challenge, original, theatreId, placeId, first, friend }: { placeId?: string; first?: boolean; /** Starts chosen, by username. */ friend?: string; challenge?: ChallengeDetail; original?: WorkDetail; theatreId?: string }) {
   const only = challenge?.disciplines.length ? challenge.disciplines : undefined;
-  const blank: WorkDraft = { title: '', description: '', discipline: only?.length === 1 ? only[0]! : '', tags: '', noAiTraining: true, body: '', meaning: '', wantsFeedback: false };
+  const blank: WorkDraft = { title: '', description: '', discipline: only?.length === 1 ? only[0]! : '', tags: '', noAiTraining: true, body: '', meaning: '', wantsFeedback: false, ai: 'none' };
   const [draft, setDraft] = useState(blank), set = (p: Partial<WorkDraft>) => setDraft((d) => ({ ...d, ...p }));
   const [media, setMedia] = useState<Prepared | null>(null), [written, setWritten] = useState(false);
-  const [more, setMore] = useState(!!friend), [busy, setBusy] = useState<'file' | 'publish' | null>(null), [error, setError] = useState('');
+  const [part, setPart] = useState(0), [more, setMore] = useState(!!friend), [busy, setBusy] = useState<'file' | 'publish' | null>(null), [error, setError] = useState('');
   const [place, setWhere] = useState(theatreId), [membersOnly, setMembersOnly] = useState(!!original?.membersOnly);
   const { act } = useAct(), nav = useNav(), { data: me } = useSession();
   const { data: all } = useScreenQuery({ queryKey: ['theatres', me?.id], queryFn: () => api.theatres() });
@@ -65,8 +65,8 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
   const take = (p: Prepared) => { setMedia(p); set({ discipline: guess(p.kind, me, only) }); };
   const pick = async (from: Source) => {
     setBusy('file'); setError('');
-    try { const p = await choose(from); if (p) take(p); } catch (e) { setError(messageOf(e)); }
-    setBusy(null);
+    try { const p = await choose(from, setPart); if (p) take(p); } catch (e) { setError(messageOf(e)); }
+    setBusy(null); setPart(0);
   };
   const write = (on: boolean) => { setWritten(on); setError(''); if (on) set({ discipline: guess('text', me, only) }); };
   const publish = async () => {
@@ -91,13 +91,13 @@ function Form({ challenge, original, theatreId, placeId, first, friend }: { plac
   return (
     <View style={{ gap: 16 }}>
       {!written && !media ? <View style={{ gap: 12 }}>
-        {busy === 'file' ? <Button busy look="soft" wide label="Getting it ready" /> : <>{SOURCES.map(([from, label, icon, back]) => <Way key={from} label={label} icon={icon} back={back} onPress={() => pick(from)} />)}<Way label="Write something" icon={PenLine} back="#0b7f7a" onPress={() => write(true)} />{samplePiece && <Way label="Use a sample photo" sub="Only in this preview" icon={ImageIcon} back={C.edge} onPress={() => take(samplePiece!())} />}</>}
-        <T size={14} color={C.muted}>Images up to 15 MB, audio up to 20 MB, video up to 60 seconds and 50 MB</T>
+        {busy === 'file' ? <Button busy look="soft" wide label={part ? `Making your video smaller, ${Math.round(part * 100)}%` : 'Getting it ready'} /> : <><Tiles>{SOURCES.map(([from, label, icon, back]) => <Tile2 key={from} full label={label} icon={icon} tint={back} onPress={() => pick(from)} />)}<Tile2 full label="Write something" icon={PenLine} tint="#08716c" onPress={() => write(true)} /></Tiles>{samplePiece && <Way label="Use a sample photo" sub="Only in this preview" icon={ImageIcon} back={C.edge} onPress={() => take(samplePiece!())} />}</>}
+        <T size={14} color={C.muted}>Images up to 15 MB, audio up to 20 MB, video up to 60 seconds</T>
         {first && <Button look="bare" wide label="Look around first" onPress={() => nav.popTo('Start')} />}
         {!!error && <T accessibilityRole="alert" color={C.danger}>{error}</T>}
       </View> : <>
       {written ? <WordsInput draft={draft} set={set} /> : media && <>
-        {media.kind === 'image' && <Picture uri={media.uri} label="Preview of your work" fit="contain" style={{ width: '100%', height: 190 }} />}
+        {media.kind === 'image' && <Picture uri={media.uri} label="Preview of your work" fit="contain" style={{ width: '100%', height: 240 }} />}
         {media.kind === 'video' && <Video key={media.uri} uri={media.uri} poster={null} width={media.width} height={media.height} title="your video" />}
         {media.kind === 'audio' && <><T w={600} numberOfLines={1}>{media.name}</T><Sound key={media.uri} uri={media.uri} title="your audio" /></>}
       </>}

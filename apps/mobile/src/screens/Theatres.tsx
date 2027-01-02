@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
-import { ChevronRight, Ellipsis, Flag, GalleryHorizontal, Layers, LayoutDashboard, Lock, LogOut, Megaphone, Pencil, Plus, QrCode, Shapes, Star, Trash2, Trophy, Users, X } from 'lucide-react-native';
+import { Ellipsis, Flag, GalleryHorizontal, Layers, LayoutDashboard, Lock, LogOut, Megaphone, Pencil, Plus, QrCode, Shapes, Star, Trash2, Trophy, Users, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DISCIPLINES, type Profile, type TheatreCard, type TheatreDetail, type TheatreRole, type WorkCard } from '@kala/types';
 import { track } from '@kala/analytics';
@@ -13,9 +13,10 @@ import { ChallengePanel, ChallengeRows, CollectionList, Cover, place, Rail, Thea
 import { ChallengeForm, CollectionForm, ReportSheet, TheatreForm } from '../components/dialogs';
 import { Invite } from '../components/Invite';
 import { PostUpdate, Updates } from '../components/news';
+import { Scrim } from '../components/light';
 import { Go, Heading, T } from '../components/text';
 import { ShowcaseForm, ShowcaseTile } from '../components/together';
-import { Avatar, Button, Chip, Confirm, Empty, IconButton, Input, Load, Menu, Notice, Page, Picture, Section, Sheet, type Icon } from '../components/ui';
+import { Avatar, Button, Chip, Confirm, Empty, IconButton, Input, Load, Menu, Notice, Page, Picture, Section, Sheet, Tile2, Tiles } from '../components/ui';
 
 export function Theatres() {
   const { data: me } = useSession(), { act } = useAct(), gate = useGate(), nav = useNav();
@@ -42,9 +43,10 @@ export function Theatres() {
 export function House({ t, action }: { t: TheatreCard; action?: ReactNode }) {
   const nav = useNav(), [back, front] = tintOf(t.id);
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={`${t.name}, ${plural(t.memberCount, 'member')}`} onPress={() => nav.push('Theatre', { id: t.id })} style={({ pressed }) => ({ borderRadius: 20, overflow: 'hidden', backgroundColor: C.surface, opacity: pressed ? 0.8 : 1 })}>
-      <View style={{ height: 120, flexDirection: 'row', gap: 3 }}>{t.covers.length ? t.covers.slice(0, 3).map((u, i) => <Picture key={i} uri={u} style={{ flex: i ? 1 : 1.6, height: 120 }} />) : <View style={{ flex: 1, backgroundColor: back, alignItems: 'center', justifyContent: 'center' }}><T head size={54} color={front}>{[...t.name][0]}</T></View>}</View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T head size={21} numberOfLines={1} style={{ flexShrink: 1 }}>{t.name}</T>{t.visibility === 'members' && <Lock size={15} color={C.muted} />}</View><T size={15} color={C.muted} numberOfLines={1}>{[t.partOf ? `Club in ${t.partOf.name}` : place(t), plural(t.memberCount, 'member')].join(', ')}</T></View>{action}</View>
+    <Pressable accessibilityRole="link" accessibilityLabel={`${t.name}, ${plural(t.memberCount, 'member')}`} onPress={() => nav.push('Theatre', { id: t.id })} style={({ pressed }) => ({ height: 200, borderRadius: 26, overflow: 'hidden', backgroundColor: C.surface, opacity: pressed ? 0.8 : 1 })}>
+      <View style={{ flex: 1, flexDirection: 'row', gap: 3 }}>{t.covers.length ? t.covers.slice(0, 3).map((u, i) => <Picture key={i} uri={u} style={{ flex: i ? 1 : 1.8, height: 200 }} />) : <View style={{ flex: 1, backgroundColor: back, alignItems: 'flex-end', paddingRight: 22 }}><T head size={120} color={front} maxFontSizeMultiplier={1} style={{ opacity: 0.28, lineHeight: 150 }}>{[...t.name][0]}</T></View>}</View>
+      <Scrim from={0.3} strong={0.95} color="#1a1433" />
+      <View style={{ position: 'absolute', left: 18, right: 14, bottom: 14, flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T head size={25} numberOfLines={1} style={{ flexShrink: 1 }}>{t.name}</T>{t.visibility === 'members' && <Lock size={15} color={C.deep} />}</View><T size={15} color={C.deep} numberOfLines={1}>{[t.partOf ? `Club in ${t.partOf.name}` : t.city || place(t), plural(t.memberCount, 'member')].join(', ')}</T></View>{action}</View>
     </Pressable>
   );
 }
@@ -57,9 +59,6 @@ export function Theatre({ route: { params } }: Props<'Theatre'>) {
   return q.data ? <Building t={q.data} code={params.code} /> : <Page><Load q={q}>{() => null}</Load></Page>;
 }
 
-const Line = ({ icon: I, title, text, onPress }: { icon: Icon; title: string; text: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, borderBottomWidth: 1, borderColor: C.line, opacity: pressed ? 0.6 : 1 })}><View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><I size={23} color={C.main} /></View><View style={{ flex: 1 }}><T size={18} w={600}>{title}</T><T size={15} color={C.muted} numberOfLines={2}>{text}</T></View><ChevronRight size={22} color={C.muted} /></Pressable>
-);
 /** What a theatre's people made together comes first, then who they are and what's on. */
 function Building({ t, code }: { t: TheatreDetail; code?: string }) {
   const { act } = useAct(), gate = useGate(), nav = useNav(), inset = useSafeAreaInsets(), { width } = useWindowDimensions();
@@ -73,9 +72,9 @@ function Building({ t, code }: { t: TheatreDetail; code?: string }) {
   return (
     <Page bare>
       {t.hidden && <View style={{ padding: 16 }}><Notice>KALA has hidden this theatre. Only its directors and KALA moderators can see it.</Notice></View>}
-      {lead.length > 0 && <Quilt pieces={asPieces(lead)} wide={width} max={300} onOpen={(p) => nav.push('Work', { id: p.id })} />}
-      <View style={{ padding: 16, paddingBottom: inset.bottom + 40, gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}><Heading size={31} style={{ flex: 1, lineHeight: 36 }}>{t.name}</Heading><IconButton label={`More about this ${what}`} icon={Ellipsis} onPress={() => setOpen('menu')} /></View>
+      {lead.length > 0 && <View><Quilt pieces={asPieces(lead)} wide={width} max={360} onOpen={(p) => nav.push('Work', { id: p.id })} /><Scrim from={0.4} /></View>}
+      <View pointerEvents="box-none" style={{ padding: 16, paddingBottom: inset.bottom + 40, gap: 12, marginTop: lead.length ? -74 : 0 }}>
+        <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end' }}><Heading size={38} style={{ flex: 1, lineHeight: 42 }}>{t.name}</Heading><IconButton label={`More about this ${what}`} icon={Ellipsis} onPress={() => setOpen('menu')} /></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -8 }}>{t.visibility === 'members' && <Lock size={15} color={C.muted} />}<T color={C.muted}>{[t.partOf ? t.city : place(t), plural(t.memberCount, 'member')].filter(Boolean).join(', ')}</T></View>
         {t.partOf && <T>A club in <Go onPress={() => nav.push('Theatre', { id: t.partOf!.id })}>{t.partOf.name}</Go></T>}
         {!!t.about && <T size={17}>{t.about}</T>}
@@ -86,15 +85,15 @@ function Building({ t, code }: { t: TheatreDetail; code?: string }) {
           {star?.kind === 'challenge' && <ChallengePanel c={star.challenge} inside />}
           {showing && <ShowcaseTile s={showing} inside />}
           {made.length > 1 && <View style={{ marginTop: 10 }}><Heading size={23} style={{ marginBottom: 12 }}>Canvases made here</Heading><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>{made.map((c) => <Pressable key={c.works[0]!.id} accessibilityRole="button" accessibilityLabel={`${c.name}, ${plural(c.works.length, 'piece')}`} onPress={go('works')}><View style={{ height: 150, borderRadius: 14, overflow: 'hidden', backgroundColor: C.surface }}><Quilt pieces={asPieces(c.works)} wide={150} gap={2} small max={150} /></View><T w={600} numberOfLines={1} style={{ marginTop: 8, width: 150 }}>{c.name}</T><T size={14} color={C.muted}>{plural(c.works.length, 'piece')}</T></Pressable>)}</ScrollView></View>}
-          <View>
-            <Line icon={LayoutDashboard} title="All works" text={t.works.length ? plural(t.works.length, 'piece') : 'The first piece goes here'} onPress={go('works')} />
-            {(t.showcases.length > 0 || t.canManage) && <Line icon={GalleryHorizontal} title="Showcases" text={t.showcases.length ? t.showcases.map((s) => s.title).join(', ') : 'Turn the best of this place into an exhibition'} onPress={go('showcases')} />}
-            {(t.collections.length > 0 || !!t.role) && <Line icon={Layers} title="Collections" text={t.collections.length ? t.collections.map((c) => c.title).join(', ') : 'Gather works around one idea, together'} onPress={go('collections')} />}
-            <Line icon={Megaphone} title="Notice board" text={notices?.[0]?.body ?? 'Nothing pinned up yet'} onPress={go('notices')} />
-            <Line icon={Trophy} title="Challenges" text={running[0] ? `${running[0].title}, ${timing(running[0])}` : t.challenges.length ? 'See the past ones' : 'None yet'} onPress={go('challenges')} />
-            {!t.partOf && <Line icon={Shapes} title="Clubs" text={t.clubs.length ? t.clubs.map((c) => c.name).join(', ') : 'Dance, film, poetry. Any member can start one.'} onPress={go('clubs')} />}
-            <Line icon={Users} title="People" text={t.people.slice(0, 3).map(({ person: p }) => p.displayName).join(', ')} onPress={go('people')} />
-          </View>
+          <View style={{ marginTop: 8 }}><Tiles>
+            <Tile2 icon={LayoutDashboard} tint="#f6b022" label="All works" sub={t.works.length ? plural(t.works.length, 'piece') : 'The first piece goes here'} onPress={go('works')} />
+            {(t.showcases.length > 0 || t.canManage) && <Tile2 icon={GalleryHorizontal} tint="#ff9ec4" label="Showcases" sub={t.showcases.length ? t.showcases.map((s) => s.title).join(', ') : 'Turn the best of this place into an exhibition'} onPress={go('showcases')} />}
+            {(t.collections.length > 0 || !!t.role) && <Tile2 icon={Layers} tint="#b79bff" label="Collections" sub={t.collections.length ? t.collections.map((c) => c.title).join(', ') : 'Gather works around one idea, together'} onPress={go('collections')} />}
+            <Tile2 icon={Megaphone} tint="#ff7d66" label="Notice board" sub={notices?.[0]?.body ?? 'Nothing pinned up yet'} onPress={go('notices')} />
+            <Tile2 icon={Trophy} tint="#ffd27a" label="Challenges" sub={running[0] ? `${running[0].title}, ${timing(running[0])}` : t.challenges.length ? 'See the past ones' : 'None yet'} onPress={go('challenges')} />
+            {!t.partOf && <Tile2 icon={Shapes} tint="#4fc9c0" label="Clubs" sub={t.clubs.length ? t.clubs.map((c) => c.name).join(', ') : 'Dance, film, poetry. Any member can start one.'} onPress={go('clubs')} />}
+            <Tile2 icon={Users} tint="#7fb2ff" label="People" sub={t.people.slice(0, 3).map(({ person: p }) => p.displayName).join(', ')} onPress={go('people')} />
+          </Tiles></View>
         </>}
       </View>
       {open === 'menu' && <Menu title={t.name} onClose={close} items={[

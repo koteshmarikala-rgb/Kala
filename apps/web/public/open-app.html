@@ -19,10 +19,10 @@
   <h1>Almost there</h1>
   <p>Tap the button to finish signing in to the KALA app.</p>
   <a class="go" id="go" href="kala://signin">Open KALA</a>
-  <p class="small">Nothing happens? Open this email on the phone where you asked for the link. The link works once.</p>
+  <p class="small">Nothing happens? Open this page on the phone where you started. It works once.</p>
 </main>
 <script>
-  // The emailed sign-in link lands here and is handed to the app. The code is useless on any other phone.
+  // The emailed sign-in link, and Google, land here and are handed to the app. The code is useless on any other phone.
   document.getElementById('go').href = 'kala://signin' + (location.search || '?' + location.hash.slice(1));
 </script>
 </body>

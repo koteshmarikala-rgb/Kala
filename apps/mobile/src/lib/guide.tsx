@@ -18,7 +18,7 @@ const SAW: [by: string, feeling: 'moved' | 'create' | 'calm', text: string][] = 
 /** The step the walk is on. Null once it's finished. */
 function step(t: Trip): { n: number; text: string; night?: boolean } | null {
   const d = world.d!, me = d.me, mine = d.works.find((w) => w.ownerId === me);
-  if (!d.profiles.find((p) => p.id === me)?.onboarded) return { n: 1, text: t.walk === 'artist' ? 'Join, choose “Show something I made”, and find a theatre' : 'Join, choose “Enjoy what others make”, and find a theatre' };
+  if (!d.profiles.find((p) => p.id === me)?.onboarded) return { n: 1, text: t.walk === 'artist' ? 'Join, choose “To show what I make”, and find a theatre' : 'Join, choose “To look and listen”, and find a theatre' };
   if (!mine && !t.opened.length && !d.members.some((m) => m.a === me)) return { n: 1, text: 'Find a theatre to belong to' };
   if (t.walk === 'artist') {
     if (!mine) return { n: 2, text: 'Share your first piece. Only the piece itself is needed' };

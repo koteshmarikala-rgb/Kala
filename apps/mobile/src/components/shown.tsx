@@ -14,11 +14,11 @@ import { Picture } from './ui';
 /** Room for the bar at the top of a lit screen, under the phone's own status line. */
 export const BAR = 62;
 /** A lit screen's own top bar: the way back, and what else can be done. The page moves underneath it. */
-export function Bar({ children }: { children?: ReactNode }) {
+export function Bar({ children, label }: { label?: string; children?: ReactNode }) {
   const nav = useNav(), inset = useSafeAreaInsets(), { routes, index } = nav.getState(), home = routes[index - 1]?.name === 'Start';
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingTop: inset.top + 8, paddingHorizontal: 14, flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => (nav.canGoBack() ? nav.goBack() : nav.navigate('Start'))} style={[PILL, { paddingLeft: 10, paddingRight: 18 }]}><ChevronLeft size={22} color={C.ink} /><T w={600} maxFontSizeMultiplier={1.2}>{home ? 'Canvas' : 'Back'}</T></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => (nav.canGoBack() ? nav.goBack() : nav.navigate('Start'))} style={[PILL, { paddingLeft: 10, paddingRight: 18 }]}><ChevronLeft size={22} color={C.ink} /><T w={600} maxFontSizeMultiplier={1.2}>{label ?? (home ? 'Canvas' : 'Back')}</T></Pressable>
       {children && <View style={[PILL, { paddingHorizontal: 4 }]}>{children}</View>}
     </View>
   );

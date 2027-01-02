@@ -14,7 +14,7 @@ import { Avatar, Button, Empty, Load, Page, Row, Section, Tabs, Title } from '..
 function Person({ c, note = true, children }: { c: ConnectionView; note?: boolean; children: ReactNode }) {
   const nav = useNav();
   return (
-    <View style={{ borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, padding: 18, gap: 14 }}>
+    <View style={{ borderRadius: 24, backgroundColor: C.surface, padding: 18, gap: 14 }}>
       <Pressable accessibilityRole="link" onPress={() => nav.push('Profile', { username: c.person.username })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar person={c.person} size={48} /><View style={{ flex: 1 }}><T w={600}>{c.person.displayName}</T><T color={C.muted}>{c.reason}, {ago(c.createdAt)}</T></View></Pressable>
       {note && !!c.note && <T size={17}>{c.note}</T>}<Row>{children}</Row>
     </View>
@@ -57,7 +57,7 @@ export function sentence(n: NotificationView, me?: string): { text: ReactNode; g
     case 'maker_request': return { text: <>{b} asked you to put your name on a {t}</>, go: work };
     case 'maker_accepted': return { text: <>{b} put their name on your {t} with you</>, go: work };
     case 'showcase': return { text: <>{b} put your {t} in a showcase: <T w={700}>{n.text}</T></>, go: work };
-    case 'content_hidden': return { text: n.text, go: work };
+    case 'content_hidden': return { text: n.text, go: (nav) => nav.navigate('Decisions') };
     case 'report_outcome': return { text: n.text, go: (nav) => nav.navigate('Legal', { page: 'guidelines' }) };
   }
 }
@@ -71,7 +71,7 @@ export function Notifications({ route }: Partial<Props<'Notifications'>>) {
 const when = (at: string) => { const d = (new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000; return d < 1 ? 'Today' : d < 2 ? 'Yesterday' : d < 7 ? 'This week' : 'Earlier'; };
 /** Puts "Today", "This week" and "Earlier" between the rows. */
 export function Dated<X extends { id: string }>({ items, at, children }: { items: X[]; at: (x: X) => string; children: (x: X) => ReactNode }) {
-  return <View>{items.map((x, i) => { const now = when(at(x)); return <View key={x.id}>{(!i || when(at(items[i - 1]!)) !== now) && <T size={18} w={600} style={{ marginTop: i ? 22 : 0, marginBottom: 6 }}>{now}</T>}{children(x)}</View>; })}</View>;
+  return <View>{items.map((x, i) => { const now = when(at(x)); return <View key={x.id}>{(!i || when(at(items[i - 1]!)) !== now) && <Heading size={22} style={{ marginTop: i ? 18 : 0, marginBottom: 10 }}>{now}</Heading>}{children(x)}</View>; })}</View>;
 }
 
 function ForYou() {
@@ -82,9 +82,9 @@ function ForYou() {
   return (
     <>
       <Load q={q}>{(ns) => ns.length ? <Dated items={ns} at={(n) => n.createdAt}>{(n) => { const s = sentence(n, me?.id); return (
-        <Pressable accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 14, padding: 10, marginHorizontal: -10, marginBottom: 2, backgroundColor: n.read ? 'transparent' : C.soft }}>
+        <Pressable accessibilityRole="link" onPress={() => { track('notification_open', { type: n.kind }); s.go(nav); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 12, marginBottom: 8, backgroundColor: n.read ? C.surface : C.soft }}>
           {n.actors[0] && <Avatar person={n.actors[0]} size={52} />}<View style={{ flex: 1 }}><T size={17} numberOfLines={3}>{s.text}</T><T size={14} color={C.muted}>{ago(n.createdAt)}</T></View>
-          {n.work && <View style={{ width: 58, height: 58, borderRadius: 8, overflow: 'hidden' }}><Cover work={n.work} mini /></View>}
+          {n.work && <View style={{ width: 62, height: 62, borderRadius: 16, overflow: 'hidden' }}><Cover work={n.work} mini /></View>}
         </Pressable>); }}</Dated> : <Empty title="Nothing new">When someone responds to you or your work, you’ll see it here.</Empty>}</Load>
       <T center style={{ marginTop: 24 }}><Go onPress={() => nav.navigate('Settings')}>Choose what you’re told about</Go></T>
     </>

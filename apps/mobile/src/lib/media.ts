@@ -3,12 +3,15 @@ import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipula
 import * as ImagePicker from 'expo-image-picker';
 import { createVideoPlayer } from 'expo-video';
 import { KalaError, type FileKind } from '@kala/types';
-import { checkFile, LIMITS } from '@kala/business-logic';
-import { fileAt } from './files';
+import { checkBytes, checkFile, cleanGif, cleanMp4, LIMITS, VIDEO_TARGET_BYTES } from '@kala/business-logic';
+import { blobOf, fileAt } from './files';
+import { shrink } from './shrink';
 
 export interface Prepared { file: Blob; kind: FileKind; thumb: Blob | null; width: number; height: number; seconds?: number; uri: string; name?: string }
 export type Source = 'library' | 'camera' | 'audio';
 
+/** The file's own bytes, once they are what its name says. */
+async function bytesOf(file: Blob, kind: FileKind) { const b = new Uint8Array(await file.arrayBuffer()); checkBytes(kind, b.subarray(0, 16)); return b; }
 const unreadable = () => new KalaError('invalid', 'That file couldn’t be opened. It may be damaged.');
 /** Saving a picture again also turns it the right way up and leaves out where it was taken. */
 async function save(from: string | ImageRef, w: number, h: number, max: number, keepClear = false) {
@@ -22,7 +25,7 @@ async function image(a: ImagePicker.ImagePickerAsset): Promise<Prepared> {
   try {
     const thumb = await save(a.uri, a.width, a.height, 900, clear);
     // An animated GIF would stop moving if it were saved again.
-    if (a.mimeType === 'image/gif') { const file = await fileAt(a.uri, 'image/gif'); checkFile(file); return { file, kind: 'image', thumb: thumb.blob, width: a.width, height: a.height, uri: a.uri }; }
+    if (a.mimeType === 'image/gif') { const gif = await fileAt(a.uri, 'image/gif'); checkFile(gif); const file = blobOf(cleanGif(await bytesOf(gif, 'image')), 'image/gif'); return { file, kind: 'image', thumb: thumb.blob, width: a.width, height: a.height, uri: a.uri }; }
     const full = await save(a.uri, a.width, a.height, 2400, clear);
     checkFile(full.blob);
     return { file: full.blob, kind: 'image', thumb: thumb.blob, width: full.width, height: full.height, uri: full.uri };
@@ -42,28 +45,44 @@ async function still(uri: string, seconds: number) {
   } catch { return null; } finally { player.release(); }
 }
 
-async function video(a: ImagePicker.ImagePickerAsset): Promise<Prepared> {
+const LONGEST = 1280;
+/** Small enough to play on a phone connection, and without where it was filmed. */
+async function small(uri: string, file: Blob, longest: number, onProgress?: (part: number) => void): Promise<{ file: Blob; uri: string }> {
+  // Small already, and in the format every phone plays: only the hidden notes go.
+  if (file.type === 'video/mp4' && file.size <= VIDEO_TARGET_BYTES && longest <= LONGEST) { const b = await bytesOf(file, 'video'); if (cleanMp4(b).h264) return { file: blobOf(b, file.type), uri }; }
+  const made = await shrink(uri, VIDEO_TARGET_BYTES, LONGEST, onProgress), less = await fileAt(made, 'video/mp4');
+  if (less.size > VIDEO_TARGET_BYTES) throw new KalaError('invalid', 'That video is still too large after making it smaller. Try a shorter one.');
+  const b = await bytesOf(less, 'video');
+  cleanMp4(b);
+  return { file: blobOf(b, 'video/mp4'), uri: made };
+}
+
+async function video(a: ImagePicker.ImagePickerAsset, onProgress?: (part: number) => void): Promise<Prepared> {
   const type = a.mimeType ?? (/\.mov$/i.test(a.fileName ?? a.uri) ? 'video/quicktime' : 'video/mp4');
-  const file = await fileAt(a.uri, type), seconds = (a.duration ?? 0) / 1000;
-  checkFile(file, seconds);
+  const original = await fileAt(a.uri, type), seconds = (a.duration ?? 0) / 1000;
+  checkFile({ type, size: 0 }, seconds); // A minute from a new phone is often over 100 MB. What counts is the size once it's smaller.
+  const less = await small(a.uri, original, Math.max(a.width, a.height), onProgress).catch((e) => { throw e instanceof KalaError ? e : unreadable(); });
   const poster = await still(a.uri, seconds);
   // The still knows which way up the video is.
-  return { file, kind: 'video', thumb: poster?.blob ?? null, width: poster?.width || a.width || 1280, height: poster?.height || a.height || 720, seconds, uri: a.uri };
+  return { file: less.file, kind: 'video', thumb: poster?.blob ?? null, width: poster?.width || a.width || 1280, height: poster?.height || a.height || 720, seconds, uri: less.uri };
 }
 
 /** Lets someone choose a file, checks it against KALA's limits and makes its preview. Null when they change their mind. */
-export async function choose(from: Source): Promise<Prepared | null> {
+export async function choose(from: Source, onProgress?: (part: number) => void): Promise<Prepared | null> {
   if (from === 'audio') {
     const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*' }), a = r.assets?.[0];
     if (!a) return null;
-    const file = await fileAt(a.uri, a.mimeType ?? 'audio/mpeg');
-    if (checkFile(file) !== 'audio') throw new KalaError('invalid', 'Choose an MP3, WAV or M4A file.');
+    const original = await fileAt(a.uri, a.mimeType ?? 'audio/mpeg');
+    if (checkFile(original) !== 'audio') throw new KalaError('invalid', 'Choose an MP3, WAV or M4A file.');
+    const b = await bytesOf(original, 'audio');
+    if (/mp4|m4a/.test(original.type)) cleanMp4(b); // A phone's voice recording can carry where it was made.
+    const file = blobOf(b, original.type);
     return { file, kind: 'audio', thumb: null, width: 800, height: 800, uri: a.uri, name: a.name };
   }
   if (from === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new KalaError('not_allowed', 'KALA can’t use the camera. You can allow it in your phone’s settings.');
   const r = from === 'camera' ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'] }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], videoMaxDuration: LIMITS.videoSeconds });
   const a = r.assets?.[0];
-  return a ? a.type === 'video' ? video(a) : image(a) : null;
+  return a ? a.type === 'video' ? video(a, onProgress) : image(a) : null;
 }
 
 export async function chooseAvatar(): Promise<Blob | null> {
