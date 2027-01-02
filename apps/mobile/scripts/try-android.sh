@@ -25,7 +25,14 @@ P
   [ -n "${x:-}" ] && adb shell input tap "$x" "$y" || { echo "Couldn't find: $1"; missing=1; }
 }
 missing=0
-adb shell am start -W -n $id/.MainActivity; sleep 15; shot 1-welcome
+adb shell am start -W -n $id/.MainActivity; sleep 15
+# The virtual phone's own home screen sometimes stops responding while it starts up, and says so on top of KALA. That message is put away, but never one about KALA.
+for i in 1 2 3; do
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null
+  grep -qE "text=\"[^\"]*isn.{1,6}t responding" /tmp/ui.xml && ! grep -qE "text=\"KALA isn" /tmp/ui.xml || break
+  echo "Another app on the virtual phone isn't responding:"; grep -oE 'text="[^"]*responding[^"]*"' /tmp/ui.xml; tap "Close app"; sleep 5
+done
+shot 1-welcome
 tap "Join or sign in"; sleep 8; shot 2-signin
 # The button only shows when Google sign-in works for real, and it opens Google in the phone's browser.
 tap "Continue with Google"; sleep 12; shot 2b-google; adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity"
