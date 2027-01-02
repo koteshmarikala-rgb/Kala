@@ -7,12 +7,12 @@ export type Step = 'edit' | 'work' | 'invite' | 'news' | 'challenge';
 const HIDDEN = 'kala-theatre-steps';
 const hiddenIds = (): string[] => { try { return JSON.parse(localStorage.getItem(HIDDEN) ?? '[]') as string[]; } catch { return []; } };
 
-const stepsOf = (t: TheatreDetail, notices: number): { key: Step; done: boolean; title: string; text: string }[] => [
-  { key: 'edit', done: !!t.about, title: 'Say who it’s for', text: 'One or two lines, and the city.' },
-  { key: 'work', done: t.works.length > 0, title: 'Put a first work on stage', text: 'A photo, a poem, a short video.' },
-  { key: 'invite', done: t.memberCount > 1, title: 'Invite people', text: 'A link, or a poster with a QR code.' },
-  { key: 'news', done: notices > 0, title: 'Post a notice', text: 'Members see it on their homepage.' },
-  { key: 'challenge', done: t.challenges.length > 0, title: 'Start a challenge', text: 'One idea for everyone to answer.' },
+const stepsOf = (t: TheatreDetail, notices: number): { key: Step; done: boolean; title: string }[] => [
+  { key: 'edit', done: !!t.about, title: 'Say who it’s for' },
+  { key: 'work', done: t.works.length > 0, title: 'Put a first work on stage' },
+  { key: 'invite', done: t.memberCount > 1, title: 'Invite people' },
+  { key: 'news', done: notices > 0, title: 'Post a notice' },
+  { key: 'challenge', done: t.challenges.length > 0, title: 'Start a challenge' },
 ];
 
 /** How many steps the director still sees. None once they have hidden the list. */
@@ -35,7 +35,7 @@ export function FirstSteps({ t, notices, onStep, onHide, page }: { t: TheatreDet
       <ol className="grid gap-3 lg:grid-cols-5">{steps.map((s, i) => {
         const body = <>
           <span className={`flex size-10 shrink-0 items-center justify-center rounded-full font-semibold ${s.done ? 'bg-green text-white' : s.key === next ? 'bg-ink text-marigold' : 'bg-green-soft text-green-deep'}`}>{s.done ? <Check size={20} aria-hidden /> : i + 1}</span>
-          <span className="min-w-0 flex-1"><span className="block text-lg leading-snug font-semibold">{s.title}</span><span className="block text-muted">{s.done ? 'Done' : s.text}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-lg leading-snug font-semibold">{s.title}</span>{s.done && <span className="block text-muted">Done</span>}</span>
           {!s.done && <ArrowRight size={20} aria-hidden className="shrink-0 max-lg:self-center" />}
         </>, box = 'flex h-full w-full items-start gap-4 rounded-2xl p-4 text-left lg:flex-col lg:gap-3';
         return <li key={s.key}>{s.done ? <div className={`${box} bg-green-soft`}>{body}</div> : <button type="button" onClick={() => onStep(s.key)} className={`${box} hang ${s.key === next ? 'bg-marigold hover:bg-[#f2d58d] [&_.text-muted]:text-ink/80' : 'bg-surface hover:bg-white'}`}>{body}</button>}</li>;

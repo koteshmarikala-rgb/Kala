@@ -70,8 +70,8 @@ export function PostUpdate({ kind, theatre, onClose }: { kind: UpdateFields['kin
     <Dialog title={news ? 'Share arts news' : theatre ? `News for ${theatre.name}` : 'News from KALA'} onClose={onClose}>
       <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await act(async () => { await api.postUpdate({ kind, body, link: link.trim() }, theatre?.id); return true; }, 'Posted.')) onClose(); }}>
         {news && <Field label="Link to the story">{(id) => <input id={id} type="url" required autoFocus className="field" maxLength={500} placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />}</Field>}
-        {news ? <Field label="Headline" hint="Write it in a few words of your own. Readers go to the website for the rest.">{(id) => <input id={id} required className="field" maxLength={200} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
-          : <Field label="What’s the news?" hint={theatre ? 'A meeting, a show, a thank-you. Members see it on their homepage.' : 'Every member sees it on their homepage.'}>{(id) => <textarea id={id} required autoFocus rows={5} className="field" maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>}
+        {news ? <Field label="Headline" tip="Write it in a few words of your own. Readers go to the website for the rest.">{(id) => <input id={id} required className="field" maxLength={200} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
+          : <Field label="What’s the news?" hint={theatre ? 'Members see it on their homepage.' : 'Every member sees it on their homepage.'}>{(id) => <textarea id={id} required autoFocus rows={5} className="field" maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>}
         {!news && <Field label="Link (optional)">{(id) => <input id={id} type="url" className="field" maxLength={500} placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />}</Field>}
         <Button type="submit" className="w-full" disabled={!body.trim()}>Post</Button>
       </form>

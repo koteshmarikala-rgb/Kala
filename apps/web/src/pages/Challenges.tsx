@@ -8,7 +8,7 @@ import { api, plural, timing, useAct, useSession, useShare } from '../lib/api';
 import { ChallengePanel, ChallengeRows, ChallengeTile, Chosen, Countdown, VoteButton, Wall, Ways, WinnerTile } from '../components/cards';
 import { ShareCard } from '../components/ShareCard';
 import { ChallengeForm } from '../components/dialogs';
-import { Button, ButtonLink, Chip, Confirm, Dialog, Empty, IconButton, Load, Page, Title } from '../components/ui';
+import { Button, ButtonLink, Chip, Confirm, Dialog, Empty, IconButton, Load, Page, Tip, Title } from '../components/ui';
 import { Section } from './Home';
 
 const QUICK = 30; // Minutes.
@@ -21,7 +21,7 @@ export function Challenges() {
   return (
     <Page>
       <div className="flex flex-wrap items-start justify-between gap-x-6">
-        <Title sub="One idea, and everyone’s own answer to it. Make something, or come to look and vote.">Challenges</Title>
+        <Title tip="One idea, and everyone’s own answer to it. Make something, or come to look and vote.">Challenges</Title>
         {me?.isAdmin && <Button className="mb-7" onClick={() => setCreating(true)}><Plus size={19} />New challenge</Button>}
       </div>
       <Load q={q}>{(cs) => {
@@ -32,7 +32,7 @@ export function Challenges() {
         const shown = others.filter((c) => (!form || !c.disciplines.length || c.disciplines.includes(form as Discipline)) && (!quick || (c.minutes && c.minutes <= QUICK)));
         const voting = of('ended').filter((c) => c.voting && c.entryCount > 0), past = of('ended').filter((c) => !voting.includes(c));
         return <>
-          <div className="mb-14">{week ? <ChallengePanel c={week} week /> : <Empty title="The next challenge is on its way">{me?.isAdmin ? 'Start one with New challenge. It appears here and on everyone’s Home from its first day.' : 'Come back soon, or look through the past ones.'}</Empty>}</div>
+          <div className="mb-14">{week ? <ChallengePanel c={week} week /> : <Empty title="The next challenge is on its way" />}</div>
           <Section title="Last chance to vote" show={voting.length}><ul className="space-y-3">{voting.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-5"><span className="min-w-0"><span className="block text-xl font-semibold break-words">{c.title}</span><span className="text-green-deep">{plural(c.entryCount, 'answer')}. Voting closes {closes(c)}.</span></span><ButtonLink to={`/challenges/${c.id}`}>{c.myVote ? 'See the answers' : 'Vote'}</ButtonLink></li>))}</ul></Section>
           <Section title="Easy ways in" show={others.length}>
@@ -98,10 +98,10 @@ function Detail({ c, admin }: { c: ChallengeDetail; admin: boolean }) {
       </header>
       {c.voting && c.works.length > 0 && <div className="mb-10 flex items-start gap-4 rounded-2xl bg-green-soft p-5"><Vote size={26} className="mt-0.5 shrink-0 text-green" /><div>
         <h2 className="text-xl font-semibold">{c.canEnter ? c.myVote ? 'You’ve voted' : 'Choose your favourite' : 'Members are voting'}</h2>
-        <p className="text-green-deep">{c.canEnter ? 'Everyone has one vote, and it can move until voting closes' : 'Join the theatre to vote. Voting closes'} {closes(c)}. {c.voterCount ? `${plural(c.voterCount, 'person has', 'people have')} voted. ` : ''}The result stays secret until then.</p></div></div>}
+        <p className="text-green-deep">{c.canEnter ? '' : 'Join the theatre to vote. '}Closes {closes(c)}{c.voterCount ? `, ${c.voterCount} voted` : ''}<Tip about="Voting">Everyone has one vote, and it can move to another work until voting closes. The result stays secret until then.</Tip></p></div></div>}
       <Section title={c.state === 'ended' && !c.voting ? 'Winners' : `Picked by ${c.theatre?.name ?? 'KALA'}`} show={chosen.length}><Wall works={chosen} below={below} /></Section>
       <Section title={chosen.length ? 'Everyone else’s answers' : plural(c.entryCount, 'answer so far', 'answers so far')} show={rest.length}><Wall works={rest} below={below} wide /></Section>
-      {!c.works.length && <Empty title={running ? 'Be the first to answer' : 'Nothing here yet'}>{running && 'A photo, a sketch, a tune, a few lines. It doesn’t have to be finished.'}</Empty>}
+      {!c.works.length && <Empty title={running ? 'Be the first to answer' : 'Nothing here yet'}></Empty>}
       {card && <ShareCard work={card} onClose={() => setMine(undefined)} />}
       {open === 'edit' && <Dialog title="Edit challenge" onClose={() => setOpen(null)}><ChallengeForm initial={c} theatre={c.theatre} submit="Save changes" onSubmit={async (f) => { if (await act(async () => { await api.updateChallenge(c.id, f); return true; }, 'Saved.')) setOpen(null); }} /></Dialog>}
       {open === 'delete' && <Confirm title="Delete this challenge?" action="Delete" onClose={() => setOpen(null)} onYes={async () => { navigate('/challenges', { replace: true }); await act(() => api.deleteChallenge(c.id), 'Deleted.'); }}>The works people made for it stay on KALA, but they’re no longer gathered here. This can’t be undone.</Confirm>}

@@ -56,7 +56,6 @@ export function ShareCard({ work: w, onClose }: { work: WorkCard; onClose: () =>
       <div ref={logo} hidden><Logo /></div>
       {state === 'failed' ? <p className="rounded-xl bg-green-soft p-5">The card couldn’t be made this time. You can still send the link.</p>
         : <canvas ref={canvas} width={W} height={H} role="img" aria-label={`A card showing “${w.title}”`} className="mx-auto block w-full max-w-60 rounded-xl" />}
-      <p className="mt-4 text-center text-muted">Sized for a WhatsApp status or an Instagram story. {w.challenge && 'Friends who join KALA can vote for it.'}</p>
       <div className="mt-5 grid gap-2">
         {state !== 'failed' && <Button disabled={state !== 'ready'} onClick={send}>{phone ? <><Share2 size={18} />Share the card</> : <><Download size={18} />Download the card</>}</Button>}
         <Button look="quiet" onClick={() => share('work', path, w.title)}><Copy size={18} />{phone ? 'Send the link' : 'Copy the link'}</Button>

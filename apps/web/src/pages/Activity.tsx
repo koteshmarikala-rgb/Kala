@@ -27,7 +27,7 @@ export function Connections() {
         <Section title="Requests for you" show={d.incoming.length}><ul className="space-y-3">{d.incoming.map((c) => <Person key={c.id} c={c}><Button onClick={() => answer(c, true)}>Accept</Button><Button look="quiet" onClick={() => answer(c, false)}>Decline</Button></Person>)}</ul></Section>
         <Section title="Waiting for an answer" show={d.outgoing.length}><ul className="space-y-3">{d.outgoing.map((c) => <Person key={c.id} c={c}><Button look="quiet" onClick={() => act(() => api.removeConnection(c.id), 'Request withdrawn.')}>Withdraw</Button></Person>)}</ul></Section>
         <Section title={plural(d.connected.length, 'connection')} show={d.connected.length}><ul className="space-y-3">{d.connected.map((c) => <Person key={c.id} c={{ ...c, note: '' }}><ButtonLink look="soft" to={`/messages/${c.person.username}`}>Message</ButtonLink><ButtonLink look="quiet" to={`/u/${c.person.username}`}>See their work</ButtonLink><Button look="bare" onClick={() => act(() => api.removeConnection(c.id), 'Connection ended.')}>End connection</Button></Person>)}</ul></Section>
-        {!d.incoming.length && !d.outgoing.length && !d.connected.length && <Empty title="No connections yet">Connect with people you meet on Discover.<div className="mt-4"><ButtonLink to="/discover">Discover people</ButtonLink></div></Empty>}
+        {!d.incoming.length && !d.outgoing.length && !d.connected.length && <Empty title="No connections yet"><div className="mt-4"><ButtonLink to="/discover">Discover people</ButtonLink></div></Empty>}
         <Suggestions title="People and places that fit you" className="mt-12" />
       </>}</Load>
     </Page>
@@ -71,7 +71,7 @@ export function Notifications() {
         <li key={n.id}><Link to={s.to} onClick={() => track('notification_open', { type: n.kind })} className={`flex items-center gap-4 rounded-2xl p-4 ${n.read ? 'hover:bg-surface' : 'bg-green-soft'}`}>
           {n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<span className="min-w-0 flex-1 break-words"><span className="line-clamp-3">{s.text}</span><span className="text-[15px] text-muted">{ago(n.createdAt)}</span></span>
           {n.work?.thumbUrl && <img src={n.work.thumbUrl} alt="" className="size-14 shrink-0 rounded-[4px] object-cover" />}
-        </Link></li>); })}</ul> : <Empty title="Nothing new">When someone responds to you or your work, you’ll see it here.</Empty>}</Load>
+        </Link></li>); })}</ul> : <Empty title="Nothing new" />}</Load>
       <p className="mt-6 text-center"><Link to="/settings" className="text-green underline">Choose what you’re told about</Link></p>
     </Page>
   );

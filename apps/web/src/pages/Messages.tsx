@@ -17,7 +17,7 @@ export function Messages() {
       <div className="grid h-full grid-cols-1 overflow-hidden bg-surface md:grid-cols-[300px_1fr] md:rounded-2xl md:border md:border-line lg:grid-cols-[360px_1fr]">
         <aside aria-label="Conversations" className={`min-h-0 min-w-0 flex-col border-line bg-[#fbfaf7] md:flex md:border-r ${username ? 'hidden' : 'flex'}`}><Inbox cards={q.data} open={username} /></aside>
         <section aria-label="Conversation" className={`min-h-0 min-w-0 flex-col md:flex ${username ? 'flex' : 'hidden'}`}>
-          {username ? <Thread key={`${me?.id}/${username}`} username={username} /> : <p className="m-auto max-w-xs p-8 text-center text-lg text-muted">Choose a conversation to read it here.</p>}
+          {username ? <Thread key={`${me?.id}/${username}`} username={username} /> : <p className="m-auto max-w-xs p-8 text-center text-lg text-muted">Choose a conversation</p>}
         </section>
       </div>
     </div>
@@ -47,7 +47,7 @@ function Inbox({ cards, open }: { cards?: ConversationCard[]; open?: string }) {
             {c.unread > 0 && <span aria-label={`${c.unread} new`} className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-green px-1.5 text-sm font-semibold text-white">{c.unread}</span>}
           </Link></li>
         ))}
-        {shown && !shown.length && <li className="p-4">{cards!.length ? <p className="p-4 text-center text-muted">Nobody by that name.</p> : <Empty title="No conversations yet">You can write to people once you’re connected.<div className="mt-4"><ButtonLink to="/discover">Find people</ButtonLink></div></Empty>}</li>}
+        {shown && !shown.length && <li className="p-4">{cards!.length ? <p className="p-4 text-center text-muted">Nobody by that name.</p> : <Empty title="No conversations yet"><div className="mt-4"><ButtonLink to="/discover">Find people</ButtonLink></div></Empty>}</li>}
       </ul>
     </>
   );
@@ -100,8 +100,8 @@ function Thread({ username }: { username: string }) {
           );
         })}
       </div>
-      {canSend ? <Compose to={person!} /> : <p className="border-t border-line p-5 text-center text-muted">You can write to each other when you’re connected. <Link to={`/u/${person!.username}`} className="text-green underline">See their profile</Link></p>}
-      {reporting && <ReportDialog type="message" id={reporting.id} what="this message" hint="Moderators will see this one message, not the rest of your conversation. To stop hearing from someone, block them on their profile." onClose={() => setReporting(null)} />}
+      {canSend ? <Compose to={person!} /> : <p className="border-t border-line p-5 text-center text-muted">Connect first to write. <Link to={`/u/${person!.username}`} className="text-green underline">See their profile</Link></p>}
+      {reporting && <ReportDialog type="message" id={reporting.id} what="this message" hint="Moderators will see this one message, not the rest of your conversation." onClose={() => setReporting(null)} />}
     </>
   );
 }

@@ -48,10 +48,9 @@ function Heard({ w, one, onAddMeaning }: Props) {
       </section>}
       {(w.meaning || !w.isMaker) && <section className="mb-6 rounded-2xl bg-ink p-5 text-white sm:p-6">
         <h2 className="text-xl font-semibold">What it means to {w.isMaker ? name(w) : 'you'}</h2>
-        <p className={`mt-2 break-words whitespace-pre-line ${w.meaning ? 'text-lg' : 'text-white/75'}`}>{w.meaning ?? 'Write a few lines. People read them after they’ve said how it feels, so nobody’s view is spoiled.'}</p>
+        <p className={`mt-2 break-words whitespace-pre-line ${w.meaning ? 'text-lg' : 'text-white/75'}`}>{w.meaning ?? 'People read it after they’ve said how it feels.'}</p>
         {onAddMeaning && !w.isMaker && <Button look="bare" className="mt-3 border border-white/50 !text-white hover:!bg-white/10" onClick={onAddMeaning}>{w.meaning ? 'Change it' : 'Add your meaning'}</Button>}
       </section>}
-      {!people && <p className="mb-6 text-muted">When someone tells you how it feels, they’ll appear here.</p>}
     </>
   );
 }

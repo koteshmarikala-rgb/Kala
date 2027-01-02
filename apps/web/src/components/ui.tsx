@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, type LinkProps } from 'react-router';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { Info, X } from 'lucide-react';
 import type { Profile } from '@kala/types';
 import { messageOf } from '../lib/api';
 
@@ -36,7 +37,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
   const ref = useRef<HTMLDialogElement>(null), id = useId();
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); }, []);
   return (
-    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}
+    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}
       className={`sheet max-h-[88dvh] w-full rounded-2xl bg-surface p-0 text-ink ${wide ? 'max-w-2xl' : 'max-w-md'}`}>
       <div className="p-5 sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
@@ -58,9 +59,20 @@ export function Confirm({ title, children, action, onYes, onClose }: { title: st
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: (id: string) => ReactNode }) {
+/** A small "i". What it explains opens only when somebody asks. Never put here who can see a work, a consent, or a warning. */
+export function Tip({ about, children, className = '' }: { about: string; children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false), close = () => setOpen(false);
+  return <>
+    <button type="button" aria-label="What is this?" aria-haspopup="dialog" onClick={() => setOpen(true)} className={`-my-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full align-middle opacity-65 hover:bg-current/10 hover:opacity-100 focus-visible:opacity-100 ${className}`}><Info size={19} aria-hidden /></button>
+    {/* Outside the page's own forms and headings, so that nothing around it reacts. */}
+    {open && createPortal(<Dialog title={about} onClose={close}><div className="text-lg text-muted">{children}</div><Button className="mt-6 w-full" onClick={close}>Got it</Button></Dialog>, document.body)}
+  </>;
+}
+
+/** `hint` stays in sight, for what people must know. `tip` waits behind an "i". */
+export function Field({ label, hint, tip, children }: { label: string; hint?: ReactNode; tip?: ReactNode; children: (id: string) => ReactNode }) {
   const id = useId();
-  return <div><label htmlFor={id} className="mb-1.5 block font-medium">{label}</label>{children(id)}{hint && <p className="mt-1.5 text-[15px] text-muted">{hint}</p>}</div>;
+  return <div><div className="mb-1.5 flex items-center"><label htmlFor={id} className="font-medium">{label}</label>{tip && <Tip about={label.replace(' (optional)', '')}>{tip}</Tip>}</div>{children(id)}{hint && <p className="mt-1.5 text-[15px] text-muted">{hint}</p>}</div>;
 }
 export const Check = ({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) => (
   <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-green" /><span>{children}</span></label>
@@ -88,5 +100,5 @@ export function Load<T>({ q, children }: { q: UseQueryResult<T>; children: (data
 
 export const Page = ({ children, narrow }: { children: ReactNode; narrow?: boolean }) =>
   <div className={`mx-auto w-full px-4 pt-6 pb-16 sm:px-6 md:pt-10 ${narrow ? 'max-w-2xl' : 'max-w-[1200px]'}`}>{children}</div>;
-export const Title = ({ children, sub }: { children: ReactNode; sub?: ReactNode }) =>
-  <header className="mb-7"><h1 className="text-[34px] leading-[1.08] font-semibold sm:text-[42px]">{children}</h1>{sub && <p className="mt-2 max-w-2xl text-lg text-muted">{sub}</p>}</header>;
+export const Title = ({ children, sub, tip }: { children: ReactNode; sub?: ReactNode; tip?: string }) =>
+  <header className="mb-7"><div className="flex items-center gap-1"><h1 className="min-w-0 text-[34px] leading-[1.08] font-semibold break-words sm:text-[42px]">{children}</h1>{tip && <Tip about={typeof children === 'string' ? children : 'About this page'}>{tip}</Tip>}</div>{sub && <p className="mt-2 max-w-2xl text-lg text-muted">{sub}</p>}</header>;

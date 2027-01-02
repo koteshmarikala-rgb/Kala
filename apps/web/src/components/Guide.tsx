@@ -7,7 +7,7 @@ import { track } from '@kala/analytics';
 import type { GuideProgress, GuideStep } from '@kala/types';
 import { api, useSession } from '../lib/api';
 import { Tile } from './Logo';
-import { Button, ButtonLink } from './ui';
+import { Button, ButtonLink, Tip } from './ui';
 
 /** Kept in this browser. What someone has done comes from KALA itself, so it's the same on every device. */
 interface Kept { started?: boolean; hidden?: boolean; skipped?: GuideStep[] }
@@ -38,7 +38,7 @@ export function GuideCard() {
   const { steps, current, p, kept } = g, done = steps.filter((s) => s.done).length, again = (kept.skipped ?? []).some((s) => steps.some((x) => x.step === s && !x.done));
   if (!current) return (
     <section aria-label="Your first steps" className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-5 sm:p-6">
-      <div><h2 className="text-2xl font-semibold">{again ? 'That’s all for now' : 'You know your way around'}</h2><p className="mt-1 text-lg text-muted">{again ? 'The steps you left for later are still here when you want them.' : 'Show, feel, reply. That’s all of KALA. Enjoy it.'}</p></div>
+      <h2 className="text-2xl font-semibold">{again ? 'That’s all for now' : 'You know your way around'}</h2>
       <div className="flex flex-wrap gap-2">{again && <Button look="quiet" onClick={() => g.set({ skipped: [] })}>Show them</Button>}<Button look="soft" onClick={() => g.set({ hidden: true })}>Close</Button></div>
     </section>
   );
@@ -50,8 +50,7 @@ export function GuideCard() {
           <p className="text-marigold">{steps.length > 1 ? `Step ${steps.findIndex((s) => s.step === current) + 1} of ${steps.length}` : 'Your first step'}</p>
           <button type="button" aria-label="Put the guide away" title="Put the guide away" onClick={() => g.set({ hidden: true })} className="-my-2 -mr-2 flex size-11 items-center justify-center rounded-full hover:bg-white/10"><X size={22} /></button>
         </div>
-        <div className="mt-1 flex items-center gap-4"><Tile letter={PICTURE[current]} className="size-14 shrink-0 rounded-xl sm:hidden" /><h2 className="min-w-0 text-[28px] leading-tight font-semibold sm:text-4xl">{GUIDE[current].title}</h2></div>
-        <p className="mt-2 max-w-xl text-lg text-white/80">{GUIDE[current].text}</p>
+        <div className="mt-1 flex items-center gap-4"><Tile letter={PICTURE[current]} className="size-14 shrink-0 rounded-xl sm:hidden" /><h2 className="min-w-0 text-[28px] leading-tight font-semibold sm:text-4xl">{GUIDE[current].title}<Tip about={GUIDE[current].title}>{GUIDE[current].text}</Tip></h2></div>
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <ButtonLink to={linkTo(current, p)} className="!bg-marigold !text-ink hover:!bg-[#f2d58d]" onClick={(e) => {
             // Home already has a work to look at, just below.

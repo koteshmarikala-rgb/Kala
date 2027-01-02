@@ -7,15 +7,15 @@ import { ChallengePanel, CollectionTile, Cover, PairTile, VideoTile } from '../c
 import { Logo, Tile } from '../components/Logo';
 import { Section } from './Home';
 import { TheatreTile } from './Theatres';
-import { Button, ButtonLink, Field, Page, Title } from '../components/ui';
+import { Button, ButtonLink, Field, Page, Tip, Title } from '../components/ui';
 
 /** Four ways in, each with its letter from the logo. */
 function Ways({ pair }: { pair?: InterpretationPair }) {
   const ways: { title: string; text: string; go: string; to: string }[] = [
-    { title: 'Perform', text: 'Put a photo, a song, a film or a poem on stage, for everyone or just for your theatre.', go: 'Take the stage', to: '/upload' },
-    { title: 'Create', text: 'Take on a challenge. One idea, a few days, and any art form you like.', go: 'See the challenges', to: '/challenges' },
-    { title: 'Interpret', text: 'Answer someone’s work with your own: a dance for a song, a poem for a photo. Both stay linked.', go: pair ? 'See one' : 'Join to try it', to: pair ? `/w/${pair.answer.id}` : '/signin' },
-    { title: 'Discover', text: 'Come to look, listen and collect. You belong here without ever posting a thing.', go: 'Start watching', to: '/watch' },
+    { title: 'Perform', text: 'Put your work on stage.', go: 'Take the stage', to: '/upload' },
+    { title: 'Create', text: 'Take on a challenge.', go: 'See the challenges', to: '/challenges' },
+    { title: 'Interpret', text: 'Answer a work with your own.', go: pair ? 'See one' : 'Join to try it', to: pair ? `/w/${pair.answer.id}` : '/signin' },
+    { title: 'Discover', text: 'Look, listen and collect.', go: 'Start watching', to: '/watch' },
   ];
   return (
     <ul className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{ways.map((w, i) => (
@@ -37,12 +37,12 @@ function FindTheatre({ theatres }: { theatres: TheatreCard[] }) {
     <section className="bg-ink text-white">
       <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-          <div><h2 className="text-3xl font-semibold sm:text-4xl">Is your university here?</h2><p className="mt-3 max-w-xl text-lg text-white/75">Each university, company, city or group of friends can have its own theatre, with its own people, stages and challenges.</p></div>
+          <div><h2 className="text-3xl font-semibold sm:text-4xl">Is your university here? <Tip about="Theatres">Each university, company, city or group of friends can have its own theatre, with its own people, stages and challenges. Any member can open one.</Tip></h2></div>
           {theatres.length > 3 && <input type="search" aria-label="Find a theatre by name or city" placeholder="Name or city" className="field !w-full text-ink sm:!w-80" value={find} onChange={(e) => setFind(e.target.value)} />}
         </div>
         {found.length > 0 && <div className="mt-9 grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3 [&>a]:ring-1 [&>a]:ring-white/20">{found.slice(0, 3).map((t) => <TheatreTile key={t.id} t={t} />)}</div>}
         <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3"><ButtonLink to="/theatres" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">{word && !found.length ? 'Open the first one' : 'Open a theatre'}</ButtonLink>
-          <p aria-live="polite" className="text-white/75">{word && !found.length ? `No theatre matches “${find.trim()}” yet.` : 'Can’t see yours? Any member can open one.'}</p></div>
+          <p aria-live="polite" className="text-white/75">{word && !found.length ? `No theatre matches “${find.trim()}” yet.` : ''}</p></div>
       </div>
     </section>
   );
@@ -65,7 +65,7 @@ export function Landing() {
         <div className="mx-auto grid max-w-[1200px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr]">
           <div className="pt-12 lg:py-24">
             <h1 className="max-w-[11ch] text-[clamp(2.55rem,11vw,3.5rem)] leading-[1.02] font-semibold tracking-[-0.055em] sm:text-[60px]">A theatre for creativity.</h1>
-            <p className="mt-5 max-w-lg text-xl leading-[1.55] text-green-soft">A shared stage for universities, creative communities and collectives. Create, interpret, collaborate — or simply enjoy the show.</p>
+            <p className="mt-5 max-w-lg text-xl leading-[1.55] text-green-soft">Make something, or simply enjoy the show.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink to="/signin" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">Join KALA</ButtonLink>
               <ButtonLink to="/theatres" look="bare" className="border border-white/50 !text-white hover:!bg-white/10">See the theatres</ButtonLink>
@@ -92,10 +92,10 @@ export function Landing() {
       </div>
       <section className="bg-terracotta">
         <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-14 sm:px-6 md:grid-cols-3">
-          {[['Your work stays yours', 'KALA never trains AI on it and never sells your data. Delete it whenever you like.'], ['Taste, not follower counts', 'Popularity never decides who you’re shown. Shared interests and collections do.'], ['Real people moderate', 'Every report is read by a person who follows written rules.']].map(([t, b]) => <div key={t}><h2 className="text-2xl font-semibold">{t}</h2><p className="mt-2 text-lg">{b}</p></div>)}
+          {[['Your work stays yours', 'No AI training. No selling your data.'], ['Taste, not follower counts', 'Popularity never decides who you’re shown.'], ['Real people moderate', 'A person reads every report.']].map(([t, b]) => <div key={t}><h2 className="text-2xl font-semibold">{t}</h2><p className="mt-2 text-lg">{b}</p></div>)}
         </div>
       </section>
-      <section className="px-4 py-20 text-center"><h2 className="text-4xl font-semibold tracking-[-0.04em] sm:text-[56px] sm:leading-[1.05]">Where art comes alive</h2><p className="mx-auto mt-4 max-w-md text-lg text-muted">Free to join, whether you make things or love what others make.</p><ButtonLink to="/signin" className="mt-7">Join KALA</ButtonLink></section>
+      <section className="px-4 py-20 text-center"><h2 className="text-4xl font-semibold tracking-[-0.04em] sm:text-[56px] sm:leading-[1.05]">Where art comes alive</h2><p className="mx-auto mt-4 max-w-md text-lg text-muted">Free to join.</p><ButtonLink to="/signin" className="mt-7">Join KALA</ButtonLink></section>
     </>
   );
 }
@@ -128,7 +128,7 @@ export function SignIn() {
   );
   return (
     <Page narrow>
-      <Title sub={demo ? 'No password needed. The live app will email you a sign-in link.' : 'No password needed. We’ll email you a link that signs you in.'}>Join or sign in</Title>
+      <Title tip={demo ? 'No password needed. The live app will email you a sign-in link.' : 'No password needed. We’ll email you a link that signs you in.'}>Join or sign in</Title>
       {signInProblem && <p role="alert" className="mb-5 rounded-xl bg-marigold px-5 py-3">{signInProblem}</p>}
       {google && <>
         <Button look="quiet" className="w-full !min-h-12" disabled={busy} onClick={withGoogle}>

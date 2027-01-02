@@ -14,7 +14,7 @@ import { ShareCard } from '../components/ShareCard';
 import { CollectSheet, ReportDialog } from '../components/dialogs';
 import { usePlace } from '../components/PlacePick';
 import { toFields, useWorkDraft, WordsInput, WorkInputs } from '../components/WorkForm';
-import { Avatar, Button, ButtonLink, Check, Confirm, Dialog, Founding, IconButton, Load, Page } from '../components/ui';
+import { Avatar, Button, ButtonLink, Check, Confirm, Dialog, Founding, IconButton, Load, Page, Tip } from '../components/ui';
 import { Section } from './Home';
 
 export function WorkPage() {
@@ -43,7 +43,7 @@ function Detail({ w }: { w: WorkDetail }) {
           <Link to={`/u/${w.owner.username}`} className="mt-4 flex items-center gap-3"><Avatar person={w.owner} size={46} /><span><span className="block font-semibold">{w.owner.displayName}</span><span className="text-muted">{w.owner.city}</span></span>{w.owner.isFounding && <Founding />}</Link>
           {w.makers.length > 0 && <ul aria-label="Made with">{w.makers.map((p) => <li key={p.id} className="mt-2 flex items-center gap-3"><Link to={`/u/${p.username}`} className="flex min-w-0 items-center gap-3"><Avatar person={p} size={46} /><span className="min-w-0"><span className="block font-semibold">{p.displayName}</span><span className="text-muted">Made it together</span></span></Link>{p.id === me?.id && <button type="button" className="min-h-11 text-muted underline underline-offset-4" onClick={() => act(() => api.removeMaker(w.id, p.id), 'Your name is off this work.')}>Take my name off</button>}</li>)}</ul>}
           {w.asked.length > 0 && <button type="button" className="mt-2 min-h-11 text-left text-muted underline underline-offset-4" onClick={() => setOpen('makers')}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</button>}
-          {w.askedToMake && <section className="mt-5 rounded-2xl bg-marigold p-5"><h2 className="text-xl font-semibold">Did you make this with {w.owner.displayName}?</h2><p className="mt-1">Say yes, and your name goes beside theirs. It shows on your profile too. You can take it off at any time.</p>
+          {w.askedToMake && <section className="mt-5 rounded-2xl bg-marigold p-5"><h2 className="text-xl font-semibold">Did you make this with {w.owner.displayName}?</h2><p className="mt-1">Your name goes beside theirs, and it shows on your profile.</p>
             <div className="mt-3 flex flex-wrap gap-2"><Button className="!bg-ink !text-canvas hover:!bg-black" onClick={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')}>Yes, add my name</Button><Button look="bare" onClick={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')}>No</Button></div></section>}
           {!w.hidden && <div className="mt-6"><Perception w={w} one={(c) => <One key={c.id} c={c} w={w} />} onAddMeaning={() => setOpen('edit')} writeBack={w.myView && <CommentBox workId={w.id} parentId={w.myView.id} placeholder={`Write back to ${w.owner.displayName}`} calm />} /></div>}
           {tucked ? <Button look="quiet" className="mb-6" onClick={() => setMore(true)}>More about this work</Button> : <>
@@ -74,7 +74,7 @@ function Detail({ w }: { w: WorkDetail }) {
       {!tucked && <div className="mt-16">
         {mine && fresh && <Suggestions title="Your work is up. Now meet someone" />}
         {w.interpretations.length > 0 ? <Section title={plural(w.interpretations.length, 'interpretation')} show={1}><Wall works={w.interpretations} wide below={mine ? (x) => <Button look="bare" className="-ml-5 text-muted" aria-label={`Unlink ${x.title} from my work`} onClick={() => act(() => api.unlinkInterpretation(x.id), 'It’s no longer linked to your work.')}>Unlink</Button> : undefined} /></Section>
-          : !ours && !w.hidden && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-6"><p className="max-w-xl text-lg">Does this make you want to make something? Answer it with a picture, a sound or a few lines, and the two stay linked.</p><ButtonLink to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret this</ButtonLink></div>}
+          : !ours && !w.hidden && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-6"><p className="max-w-xl text-lg">Answer this with a work of your own<Tip about="Interpret">A picture, a sound or a few lines. The two works stay linked.</Tip></p><ButtonLink to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret this</ButtonLink></div>}
         <Section title="Collected in" show={w.inCollections.length}><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{w.inCollections.map((c) => <CollectionTile key={c.id} c={c} />)}</div></Section>
         <Section title={`More from ${w.owner.displayName}`} show={w.moreByOwner.length}><Wall works={w.moreByOwner} wide /></Section>
       </div>}
@@ -124,7 +124,7 @@ function Comments({ w }: { w: WorkDetail }) {
   return (
     <section className="mt-8 border-t border-line pt-6">
       <h2 className="text-xl font-semibold">{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</h2>
-      {w.wantsFeedback && !mine && <p className="mt-1 text-green">{w.owner.displayName} would like feedback: what works, and what to try.</p>}
+      {w.wantsFeedback && !mine && <p className="mt-1 text-green">{w.owner.displayName} would like feedback</p>}
       <CommentBox workId={w.id} starters={mine ? undefined : w.wantsFeedback ? ['What works well is ', 'One thing to try is ', 'I’m curious about '] : ['What stayed with me is ', 'I’d love to know ']} />
       {w.comments.map((c) => <One key={c.id} c={c} w={w} />)}
     </section>

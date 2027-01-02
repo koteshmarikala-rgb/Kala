@@ -16,8 +16,8 @@ export function Watch() {
   const q = useQuery({ queryKey: ['videos', me?.id], queryFn: () => api.videos() });
   return (
     <Page>
-      <div className="flex flex-wrap items-start justify-between gap-x-6"><Title sub="Performances, films and lessons, shared by people here.">Watch</Title><ButtonLink to="/upload" look="quiet" className="mb-7"><Plus size={18} />Share a video</ButtonLink></div>
-      <Load q={q}>{(vs) => vs.length ? <Screen videos={vs} /> : <Empty title="The screen is free">Nobody has shared a video yet. Yours can be the first, up to 60 seconds long.</Empty>}</Load>
+      <div className="flex flex-wrap items-start justify-between gap-x-6"><Title tip="Performances, films and lessons, shared by people here.">Watch</Title><ButtonLink to="/upload" look="quiet" className="mb-7"><Plus size={18} />Share a video</ButtonLink></div>
+      <Load q={q}>{(vs) => vs.length ? <Screen videos={vs} /> : <Empty title="The screen is free" />}</Load>
     </Page>
   );
 }

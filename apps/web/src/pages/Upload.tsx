@@ -9,11 +9,13 @@ import { prepare, type Prepared } from '../lib/media';
 import { toFields, useWorkDraft, WordsInput, WorkInputs } from '../components/WorkForm';
 import { usePlace } from '../components/PlacePick';
 import { Cover } from '../components/cards';
-import { Button, ButtonLink, Check, Chip, Empty, Field, Load, Page, Title } from '../components/ui';
+import { Button, ButtonLink, Check, Chip, Empty, Field, Load, Page, Tip, Title } from '../components/ui';
+
+const LIMITS = 'Pictures can be up to 15 MB, sound up to 20 MB, and video up to 60 seconds and 50 MB.';
 
 export function Upload() {
   const { id } = useParams();
-  return <Page><Title>Share a work</Title><Form key={id} theatreId={id} /></Page>;
+  return <Page><Title tip={LIMITS}>Share a work</Title><Form key={id} theatreId={id} /></Page>;
 }
 
 export function EnterChallenge() {
@@ -30,8 +32,8 @@ export function EnterChallenge() {
 export function Interpret() {
   const { id = '' } = useParams(), { data: me } = useSession();
   const q = useQuery({ queryKey: ['work', id, me?.id], queryFn: () => api.work(id) });
-  return <Page><Load q={q}>{(w) => w.ownerId === me?.id ? <Empty title="This one is yours">Interpretations are for other people’s work.</Empty> : <>
-    <Title sub="Make something of your own that answers it, in any form you like. Even a few lines count.">Interpret “{w.title}”</Title>
+  return <Page><Load q={q}>{(w) => w.ownerId === me?.id ? <Empty title="This one is yours" /> : <>
+    <Title tip={`Make something of your own that answers it, in any form you like. Even a few lines count. ${LIMITS}`}>Interpret “{w.title}”</Title>
     <Link to={`/w/${w.id}`} className="mb-8 flex max-w-xl items-center gap-4 rounded-2xl bg-green-soft p-3">
       <span className="block size-24 shrink-0 overflow-hidden rounded-[4px] [&>*]:h-full [&>*]:object-cover"><Cover work={w} mini /></span>
       <span className="min-w-0"><span className="block truncate font-semibold">{w.title}</span><span className="block text-green-deep">{w.owner.displayName} is credited on your work, and told about it.</span></span>
@@ -98,11 +100,11 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
             {media?.kind === 'image' && <img src={media.previewUrl} alt="Preview of your work" className="hang max-h-[520px] max-w-full rounded-[4px]" />}
             {media?.kind === 'video' && <video src={media.previewUrl} controls className="max-h-[520px] max-w-full rounded-[4px]" />}
             {media?.kind === 'audio' && <audio src={media.previewUrl} controls className="w-full" />}
-            {!media && <><ImagePlus size={44} className="text-green" /><span className="text-xl font-semibold">Choose a file, or drop it here</span><span className="max-w-sm text-muted">Images up to 15 MB, audio up to 20 MB, or video up to 60 seconds and 50 MB</span></>}
+            {!media && <><ImagePlus size={44} className="text-green" /><span className="text-xl font-semibold">Choose a file, or drop it here</span><span className="max-w-sm text-muted">Picture, sound or video</span></>}
             {media && <span className="font-medium text-green underline">Choose a different file</span>}
           </label>
         )}
-        {part > 0 && <div className="mt-4"><p id="shrinking">Making your video smaller, so it plays on any connection. You can fill in the rest.</p><div role="progressbar" aria-labelledby="shrinking" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)} className="mt-2 h-2 overflow-hidden rounded-full bg-line"><div className="h-full bg-green" style={{ width: `${part * 100}%` }} /></div></div>}
+        {part > 0 && <div className="mt-4"><p id="shrinking">Making your video smaller</p><div role="progressbar" aria-labelledby="shrinking" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)} className="mt-2 h-2 overflow-hidden rounded-full bg-line"><div className="h-full bg-green" style={{ width: `${part * 100}%` }} /></div></div>}
         <p role="alert" className="mt-3 text-danger">{error}</p>
       </div>
       <div className="space-y-5">
@@ -114,7 +116,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
         {place.field}
         {friends.length > 0 && <details open={!!params.get('with')} className="rounded-2xl border border-line px-4">
           <summary className="flex min-h-12 cursor-pointer items-center font-medium">Made with someone?{chosen.length > 0 && ` ${plural(chosen.length, 'person', 'people')}`}</summary>
-          <p className="mb-3 text-muted">They’re asked first. When they say yes, the work carries both names and shows on both profiles.</p>
+          <p className="mb-3 text-muted">They’re asked first.<Tip about="Made with someone">When they say yes, the work carries both names and shows on both profiles.</Tip></p>
           <div className="flex flex-wrap gap-2 pb-4">{friends.map((p) => { const on = chosen.includes(p.id); return <Chip key={p.id} on={on} onClick={() => (on || chosen.length < 5) && setWithIds(on ? chosen.filter((x) => x !== p.id) : [...chosen, p.id])}>{p.displayName}</Chip>; })}</div>
         </details>}
         <Check checked={own} onChange={setOwn}>I made this work, or I have the right to share it.</Check>

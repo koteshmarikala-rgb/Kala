@@ -118,9 +118,9 @@ export function ChallengeForm({ initial, theatre, submit, onSubmit }: { initial?
         <Field label="Last day">{(id) => <input id={id} type="date" required className="field" min={f.first} value={f.last} onChange={(e) => set({ last: e.target.value })} />}</Field>
       </div>
       <Field label="How long does it take? (optional)">{(id) => <select id={id} className="field" value={f.minutes ?? ''} onChange={(e) => set({ minutes: e.target.value ? Number(e.target.value) : null })}><option value="">Don’t say</option>{TIMES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}</select>}</Field>
-      <Field label="What’s enough? (optional)" hint="The less people need, the easier it is to join in.">{(id) => <input id={id} className="field" maxLength={80} placeholder="A phone camera is enough" value={f.needs} onChange={(e) => set({ needs: e.target.value })} />}</Field>
+      <Field label="What’s enough? (optional)" tip="The less people need, the easier it is to join in.">{(id) => <input id={id} className="field" maxLength={80} placeholder="A phone camera is enough" value={f.needs} onChange={(e) => set({ needs: e.target.value })} />}</Field>
       {theatre && <Check checked={f.openToAll} onChange={(openToAll) => set({ openToAll })}>Let people outside {theatre.name} take part, if they can see the theatre</Check>}
-      <fieldset><legend className="font-medium">Art forms</legend><p className="mb-2 text-[15px] text-muted">Choose none to welcome all of them.</p>
+      <fieldset><legend className="font-medium">Art forms</legend><p className="mb-2 text-[15px] text-muted">None means all of them.</p>
         <div className="flex flex-wrap gap-2">{DISCIPLINES.map((d) => <Chip key={d} on={f.disciplines.includes(d)} onClick={() => set({ disciplines: f.disciplines.includes(d) ? f.disciplines.filter((x) => x !== d) : [...f.disciplines, d] })}>{d}</Chip>)}</div></fieldset>
       <Button type="submit" className="w-full">{submit}</Button>
     </form>

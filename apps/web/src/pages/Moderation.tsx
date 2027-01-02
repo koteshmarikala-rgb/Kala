@@ -28,9 +28,9 @@ export function Moderation() {
       <div role="tablist" aria-label="Moderation" className="mb-7 flex flex-wrap gap-2">{TABS.map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`min-h-11 rounded-full border px-4 font-medium ${tab === t ? 'border-ink bg-ink text-canvas' : 'border-[#cfc9bd] bg-surface hover:border-ink'}`}>{t}{waiting[t] ? <span className={`ml-2 rounded-full px-2 text-[15px] ${tab === t ? 'bg-marigold text-ink' : 'bg-danger text-white'}`}>{waiting[t]}</span> : null}</button>)}</div>
       <div role="tabpanel" aria-label={tab}>
         {tab === 'Reports' && desk.data && <div className="mb-5"><Check checked={desk.data.hideAtOnce} onChange={(on) => act(() => api.setHideAtOnce(on), on ? 'Urgent reports hide the work at once.' : 'Work stays up until you decide.')}>Hide work at once when it’s reported for nudity or child safety, until one of us decides.</Check></div>}
-        {tab === 'Reports' && <Load q={reports}>{(rs) => (rs.length ? <ul className="space-y-4">{rs.map((r) => <Report key={r.id} r={r} />)}</ul> : <Empty title="All clear">There are no open reports.</Empty>)}</Load>}
-        {tab === 'Appeals' && <Load q={desk}>{(d) => (d.appeals.length ? <ul className="space-y-4">{d.appeals.map((a) => <Appeal key={a.id} a={a} />)}</ul> : <Empty title="No appeals waiting">When someone asks for another look at a decision, it comes here.</Empty>)}</Load>}
-        {tab === 'Complaints' && <Load q={desk}>{(d) => (d.complaints.length ? <ul className="space-y-4">{[...d.complaints].sort((a, b) => due(a) - due(b)).map((c) => <ComplaintCard key={c.id} c={c} />)}</ul> : <Empty title="No complaints waiting">These come from the page “Raise a concern”, which works without an account.</Empty>)}</Load>}
+        {tab === 'Reports' && <Load q={reports}>{(rs) => (rs.length ? <ul className="space-y-4">{rs.map((r) => <Report key={r.id} r={r} />)}</ul> : <Empty title="All clear" />)}</Load>}
+        {tab === 'Appeals' && <Load q={desk}>{(d) => (d.appeals.length ? <ul className="space-y-4">{d.appeals.map((a) => <Appeal key={a.id} a={a} />)}</ul> : <Empty title="No appeals waiting" />)}</Load>}
+        {tab === 'Complaints' && <Load q={desk}>{(d) => (d.complaints.length ? <ul className="space-y-4">{[...d.complaints].sort((a, b) => due(a) - due(b)).map((c) => <ComplaintCard key={c.id} c={c} />)}</ul> : <Empty title="No complaints waiting" />)}</Load>}
         {tab === 'People' && <People />}
         {tab === 'Record' && <Log />}
       </div>
