@@ -150,7 +150,8 @@ export function createSupabaseApi(url: string, publishableKey: string, options: 
       const f = check(onboarding, input);
       return get<Profile>('complete_onboarding', {
         new_username: f.username, new_display_name: f.displayName, new_role: f.role, new_stage_roles: f.stageRoles ?? [], new_bio: f.bio, new_city: f.city, new_show_city: f.showCity,
-        new_disciplines: f.disciplines, new_interests: f.interests, adult: f.adult, accepted_terms: TERMS_VERSION,
+        new_disciplines: f.disciplines, new_interests: f.interests, adult: true, // The database still wants it, and stores it nowhere.
+        accepted_terms: TERMS_VERSION,
       });
     },
     recordVisit: () => call('record_visit'),
