@@ -31,10 +31,10 @@ export function Landing() {
     <ScrollView style={{ flex: 1, backgroundColor: C.canvas }} contentContainerStyle={{ paddingBottom: inset.bottom + 24 }}>
       <View style={{ minHeight: height, justifyContent: 'flex-end' }}>
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: tall, overflow: 'hidden' }}>
-          {works.length >= 6 ? <Quilt pieces={asPieces(works.filter((w) => w.thumbUrl || w.mediaKind === 'text'))} wide={width} max={tall} /> : one ? <Picture uri={one.thumbUrl!} style={{ width, height: tall }} /> : data && <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Beam wide={width} /><Logo square height={180} /></View>}
+          {works.length >= 6 ? <Quilt pieces={asPieces(works.filter((w) => w.thumbUrl || w.mediaKind === 'text'))} wide={width} max={tall} /> : one ? <Picture uri={one.thumbUrl!} style={{ width, height: tall }} /> : data && <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Beam wide={width} /><View style={{ marginBottom: 90 }}><Logo square height={170} /></View></View>}
           <Scrim from={0.5} top />
         </View>
-        {(works.length >= 6 || one) && <View style={{ position: 'absolute', left: 22, top: inset.top + 14 }}><Logo height={30} /></View>}
+        {(works.length >= 6 || one) && <View style={{ position: 'absolute', left: 22, top: inset.top + 14 }}><Logo height={38} /></View>}
         <View style={{ paddingHorizontal: 22, paddingBottom: inset.bottom + 14, gap: 12 }}>
           <Heading size={34} style={{ lineHeight: 38 }}>{'Make it. Feel it.\nSay what you saw.'}</Heading>
           <T size={18} color={C.deep}>Art by the people around you.</T>
@@ -83,7 +83,7 @@ export function SignIn({ navigation: nav }: Props<'SignIn'>) {
   );
   return (
     <View style={{ flex: 1, backgroundColor: C.canvas }}><Page bare>
-      <View style={{ height: top, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' }}>{still ? <Picture uri={still} style={[StyleSheet.absoluteFill, { opacity: 0.75 }]} /> : <Beam wide={width} />}<Scrim from={0.3} top /><View style={{ borderRadius: 18, overflow: 'hidden' }}><Logo square height={88} /></View></View>
+      <View style={{ height: top, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' }}>{still ? <Picture uri={still} style={[StyleSheet.absoluteFill, { opacity: 0.75 }]} /> : <Beam wide={width} />}<Scrim from={0.3} top /><View><Logo square height={104} /></View></View>
       <View style={{ paddingHorizontal: 22, paddingTop: 18, paddingBottom: inset.bottom + 24, gap: 16 }}>
         <View style={{ gap: 4 }}><Heading center size={27}>Join or sign in</Heading>{!asking && !google && <T center size={15} color={C.muted}>We’ll email you a link.</T>}</View>
         {problem && <Notice>{problem}</Notice>}

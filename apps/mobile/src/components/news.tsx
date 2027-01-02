@@ -23,7 +23,7 @@ export function Updates({ updates, inside }: { updates: Update[]; inside?: boole
   const nav = useNav();
   return <View>{updates.map((u, i) => (
     <View key={u.id} style={{ flexDirection: 'row', gap: 12, paddingTop: i ? 14 : 0, paddingBottom: i < updates.length - 1 ? 14 : 0, borderTopWidth: i ? 1 : 0, borderColor: C.line }}>
-      {u.theatre ? <Avatar person={u.author} size={42} /> : <View style={{ borderRadius: 11, overflow: 'hidden', width: 42, height: 42 }}><Tile letter={1} size={42} /></View>}
+      {u.theatre ? <Avatar person={u.author} size={42} /> : <Tile letter={1} size={42} />}
       <View style={{ flex: 1 }}>
         <T size={13} color={C.muted}>{u.theatre && !inside ? <T size={13} w={600} accessibilityRole="link" onPress={() => nav.push('Theatre', { id: u.theatre!.id })}>{u.theatre.name}</T> : <T size={13} w={600}>{u.theatre ? u.author.displayName : 'KALA'}</T>}, {ago(u.createdAt)}</T>
         <T size={15} style={{ marginTop: 3 }}>{u.body}</T>
