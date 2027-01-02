@@ -11,6 +11,7 @@ android {
   defaultConfig {
     versionCode 1
     versionName '0.1.0'
+    if (System.getenv("KEEP_MEDIA3") != "no") consumerProguardFiles "consumer-rules.pro"
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
   }
 }

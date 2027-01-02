@@ -32,5 +32,25 @@ adb shell am start -W -a android.intent.action.VIEW -d "kala://theatres" $id; sl
 adb shell input swipe 500 1500 500 1100; sleep 1; shot 3b-scrolled
 adb shell am start -W -a android.intent.action.VIEW -d "kala://watch" $id; sleep 6; shot 4-watch
 adb shell am start -W -a android.intent.action.VIEW -d "kala://signin?error_code=otp_expired" $id; sleep 2; shot 5-expired-link
+# Shares a video the way a member does: from the phone's gallery, through the app. The app itself is squeezed when it's built, so a test of the video part alone isn't enough.
+say() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null; grep -qF "$1" /tmp/ui.xml; }
+video() { # $1: the file, $2: a name for the pictures
+  adb shell am force-stop $id; adb shell "rm -f /sdcard/Movies/*.mp4"; adb push "$1" "/sdcard/Movies/$2.mp4" >/dev/null
+  adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null; sleep 3
+  adb shell am start -W -a android.intent.action.VIEW -d "kala://share" $id >/dev/null; sleep 10
+  tap "Photo or video"; sleep 6; shot "6-$2-gallery"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null
+  read -r x y < <(python3 -c "
+import re
+for n in re.findall(r'<node [^>]*>', open('/tmp/ui.xml', encoding='utf8').read()):
+    if re.search(r'content-desc=\"(Video|Media|Photo) (taken|item)?', n) :
+        a, b, c, d = map(int, re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n).groups()); print((a + c) // 2, (b + d) // 2); break")
+  [ -n "${x:-}" ] && adb shell input tap "$x" "$y" || { echo "No video in the gallery:"; grep -o 'content-desc="[^"]*"' /tmp/ui.xml | sort -u | head -40; }
+  for _ in $(seq 20); do sleep 3; if say "Choose something else"; then shot "6-$2"; echo "$2: ready to share"; return; fi; if say "be opened. It may" || say "still too large"; then break; fi; done
+  shot "6-$2"; echo "$2: NOT ready to share"; missing=1
+}
+here=$(cd "$(dirname "$0")/.." && pwd)
+video "$here/modules/kala-video/android/src/androidTest/assets/large.mp4" h264
+video "$here/modules/kala-video/android/src/androidTest/assets/hevc.mp4" hevc
 adb logcat -d > /tmp/log.txt; grep -E "ReactNativeJS|FATAL|AndroidRuntime" /tmp/log.txt | tail -60 | tee "$out/android-log.txt"
 if grep -q "FATAL EXCEPTION" /tmp/log.txt || [ -z "$(adb shell pidof $id)" ] || [ $missing = 1 ]; then echo "The app didn't hold up."; exit 1; fi

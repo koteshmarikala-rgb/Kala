@@ -12,7 +12,8 @@ export type Source = 'library' | 'camera' | 'audio';
 
 /** The file's own bytes, once they are what its name says. */
 async function bytesOf(file: Blob, kind: FileKind) { const b = new Uint8Array(await file.arrayBuffer()); checkBytes(kind, b.subarray(0, 16)); return b; }
-const unreadable = () => new KalaError('invalid', 'That file couldn’t be opened. It may be damaged.');
+/** The member reads a plain sentence. The phone's own log, which stays on the phone, says what really went wrong. */
+const unreadable = (why: unknown) => { console.warn('KALA media:', String(why)); return new KalaError('invalid', 'That file couldn’t be opened. It may be damaged.'); };
 /** Saving a picture again also turns it the right way up and leaves out where it was taken. */
 async function save(from: string | ImageRef, w: number, h: number, max: number, keepClear = false) {
   const k = max / Math.max(w, h), job = ImageManipulator.manipulate(from as string);
@@ -29,7 +30,7 @@ async function image(a: ImagePicker.ImagePickerAsset): Promise<Prepared> {
     const full = await save(a.uri, a.width, a.height, 2400, clear);
     checkFile(full.blob);
     return { file: full.blob, kind: 'image', thumb: thumb.blob, width: full.width, height: full.height, uri: full.uri };
-  } catch (e) { throw e instanceof KalaError ? e : unreadable(); }
+  } catch (e) { throw e instanceof KalaError ? e : unreadable(e); }
 }
 
 /** A still from early in the video. Without one, the video still uploads. */
@@ -61,7 +62,7 @@ async function video(a: ImagePicker.ImagePickerAsset, onProgress?: (part: number
   const type = a.mimeType ?? (/\.mov$/i.test(a.fileName ?? a.uri) ? 'video/quicktime' : 'video/mp4');
   const original = await fileAt(a.uri, type), seconds = (a.duration ?? 0) / 1000;
   checkFile({ type, size: 0 }, seconds); // A minute from a new phone is often over 100 MB. What counts is the size once it's smaller.
-  const less = await small(a.uri, original, Math.max(a.width, a.height), onProgress).catch((e) => { throw e instanceof KalaError ? e : unreadable(); });
+  const less = await small(a.uri, original, Math.max(a.width, a.height), onProgress).catch((e) => { throw e instanceof KalaError ? e : unreadable(e); });
   const poster = await still(a.uri, seconds);
   // The still knows which way up the video is.
   return { file: less.file, kind: 'video', thumb: poster?.blob ?? null, width: poster?.width || a.width || 1280, height: poster?.height || a.height || 720, seconds, uri: less.uri };
@@ -92,5 +93,5 @@ export async function chooseAvatar(): Promise<Blob | null> {
   try {
     const square = await ImageManipulator.manipulate(a.uri).crop({ originX: (a.width - side) / 2, originY: (a.height - side) / 2, width: side, height: side }).renderAsync();
     return (await save(square, side, side, 400)).blob;
-  } catch { throw unreadable(); }
+  } catch (e) { throw unreadable(e); }
 }

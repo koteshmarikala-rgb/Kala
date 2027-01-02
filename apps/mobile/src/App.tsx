@@ -47,7 +47,7 @@ const Stack = createNativeStackNavigator<Screens>();
 const linking: LinkingOptions<Screens> = {
   prefixes: ['kala://'],
   filter: (url) => !url.startsWith('kala://signin'),
-  config: { initialRouteName: 'Start', screens: { Work: 'w/:id', Collection: 'c/:id', Showcase: 'showcases/:id', Challenges: 'challenges', Challenge: 'challenges/:id', AllTheatres: 'theatres', Theatre: { path: 'theatres/:id', alias: ['theatres/:id/join/:code'] }, Profile: 'u/:username', Watch: 'watch', Legal: 'legal/:page' } },
+  config: { initialRouteName: 'Start', screens: { Work: 'w/:id', Collection: 'c/:id', Showcase: 'showcases/:id', Challenges: 'challenges', Challenge: 'challenges/:id', AllTheatres: 'theatres', Theatre: { path: 'theatres/:id', alias: ['theatres/:id/join/:code'] }, Profile: 'u/:username', Watch: 'watch', Share: 'share', Legal: 'legal/:page' } },
 };
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, primary: C.main, background: C.canvas, card: C.canvas, text: C.ink, border: C.line } };
 

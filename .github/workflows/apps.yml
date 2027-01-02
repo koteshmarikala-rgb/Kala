@@ -23,6 +23,8 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { keep: ['yes', 'no'] } }
+    env: { KEEP_MEDIA3: '${{ matrix.keep }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -57,7 +59,7 @@ jobs:
           script: |
             bash apps/mobile/scripts/try-android.sh kala.apk shots; app=$?; [ $app = 0 ] && touch app-opened; cd apps/mobile/android && ./gradlew :kala-video:connectedDebugAndroidTest --no-daemon -PreactNativeArchitectures=x86_64; video=$?; adb logcat -d -s KalaVideo; [ $app = 0 ] && [ $video = 0 ]
       - name: Publish the Android file and pictures
-        if: always()
+        if: always() && matrix.keep == 'yes'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release view "$RELEASE" >/dev/null 2>&1 || gh release create "$RELEASE" --prerelease --target "$GITHUB_SHA" --title "KALA for Android, $RELEASE" --notes "For trying KALA on an Android phone before it is in the Play Store."
