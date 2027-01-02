@@ -52,7 +52,7 @@ function Steps({ who, saved, onDone }: { who: string; saved: Draft; onDone: (mak
     setBusy(true);
     const p = await act(async () => {
       onDone(makes); // Before the session refreshes, or the app would open Home first.
-      return api.completeOnboarding({ ...rest, stageRoles: roles!, interests: [], bio: '', city: '', showCity: true, adult: true, terms: true });
+      return api.completeOnboarding({ ...rest, stageRoles: roles!, interests: [], bio: '', city: '', showCity: true, terms: true });
     });
     setBusy(false);
     if (!p) return onDone(null);
