@@ -29,13 +29,13 @@ export function FirstSteps({ t, notices, onStep, onHide, page }: { t: TheatreDet
   return (
     <section className={page ? 'mb-14' : 'mt-6'} aria-label={`First steps for ${t.name}`}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4">
-        <H className={page ? 'text-[28px] leading-tight font-semibold' : 'text-xl font-semibold'}>Set the stage<span className="ml-3 text-base font-normal text-muted">{steps.length - left} of {steps.length} done</span></H>
+        <H className={page ? 'text-xl sm:text-2xl leading-tight' : 'text-lg'}>Set the stage<span className="ml-3 text-base font-normal text-muted">{steps.length - left} of {steps.length} done</span></H>
         <button type="button" onClick={hide} className="min-h-11 text-muted underline underline-offset-4">Hide this</button>
       </div>
       <ol className="grid gap-3 lg:grid-cols-5">{steps.map((s, i) => {
         const body = <>
           <span className={`flex size-10 shrink-0 items-center justify-center rounded-full font-semibold ${s.done ? 'bg-green text-white' : s.key === next ? 'bg-ink text-marigold' : 'bg-green-soft text-green-deep'}`}>{s.done ? <Check size={20} aria-hidden /> : i + 1}</span>
-          <span className="min-w-0 flex-1"><span className="block text-lg leading-snug font-semibold">{s.title}</span>{s.done && <span className="block text-muted">Done</span>}</span>
+          <span className="min-w-0 flex-1"><span className="block text-lg leading-snug title">{s.title}</span>{s.done && <span className="block text-muted">Done</span>}</span>
           {!s.done && <ArrowRight size={20} aria-hidden className="shrink-0 max-lg:self-center" />}
         </>, box = 'flex h-full w-full items-start gap-4 rounded-2xl p-4 text-left lg:flex-col lg:gap-3';
         return <li key={s.key}>{s.done ? <div className={`${box} bg-green-soft`}>{body}</div> : <button type="button" onClick={() => onStep(s.key)} className={`${box} hang ${s.key === next ? 'bg-marigold hover:bg-[#f2d58d] [&_.text-muted]:text-ink/80' : 'bg-surface hover:bg-white'}`}>{body}</button>}</li>;

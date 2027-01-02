@@ -30,8 +30,8 @@ function Walk({ s }: { s: ShowcaseDetail }) {
       <header className="stage-light flex min-h-[78dvh] flex-col justify-center px-5 py-16 sm:px-10">
         <div className="mx-auto w-full max-w-[1200px]">
           <p className="text-lg text-marigold">{s.theatre && <>A showcase at <Link to={`/theatres/${s.theatre.id}`} className="underline underline-offset-4">{s.theatre.name}</Link></>}</p>
-          <h1 className="mt-3 max-w-4xl text-[46px] leading-[1.02] font-semibold break-words sm:text-[84px]">{s.title}</h1>
-          {s.statement && <p className="mt-6 max-w-2xl text-xl leading-relaxed break-words whitespace-pre-line text-white/90">{s.statement}</p>}
+          <h1 className="mt-3 max-w-4xl text-2xl leading-[1.2] break-words sm:text-5xl">{s.title}</h1>
+          {s.statement && <p className="mt-6 max-w-2xl text-lg leading-relaxed break-words whitespace-pre-line text-white/90">{s.statement}</p>}
           <p className="mt-6 text-white/80">{showDates(s)}. {plural(s.count, 'work')} by {plural(people.length, 'person', 'people')}.</p>
           <div className="mt-8 flex flex-wrap items-center gap-2">
             {s.rooms.length > 0 && <Button className={GOLD} onClick={enter}>Walk in<ArrowDown size={18} /></Button>}
@@ -46,7 +46,7 @@ function Walk({ s }: { s: ShowcaseDetail }) {
             <div className={`min-w-0 text-ink ${i % 2 ? 'lg:order-last' : ''}`}><Media w={w} url={mediaUrl} body={w.body} lazy /></div>
             <div className="min-w-0">
               <p className="text-white/75">{i + 1} of {s.rooms.length}</p>
-              <h2 className="mt-1 text-[32px] leading-tight font-semibold break-words sm:text-[40px]"><Link to={`/w/${w.id}`} className="hover:underline">{w.title}</Link></h2>
+              <h2 className="mt-1 text-2xl leading-tight break-words sm:text-3xl"><Link to={`/w/${w.id}`} className="hover:underline">{w.title}</Link></h2>
               <p className="mt-1 text-lg text-marigold"><Names w={w} className="underline-offset-4 hover:underline" /></p>
               <p className="text-white/75">{w.discipline}{w.interprets && s.rooms.some((r) => r.work.id === w.interprets!.id) && `, answering “${w.interprets.title}”`}</p>
               {label && <p className="mt-5 border-l-2 border-marigold pl-4 text-lg leading-relaxed break-words">{label}</p>}
@@ -56,8 +56,8 @@ function Walk({ s }: { s: ShowcaseDetail }) {
           </div>
         </section>))}
       <footer className="stage-light px-5 py-16 text-center sm:py-24">
-        <h2 className="text-[32px] leading-tight font-semibold sm:text-[40px]">Made by</h2>
-        <p className="mx-auto mt-4 max-w-2xl text-xl leading-relaxed">{people.map((p, i) => <span key={p.id}>{i > 0 && ', '}<Link to={`/u/${p.username}`} className="text-marigold underline-offset-4 hover:underline">{p.displayName}</Link></span>)}</p>
+        <h2 className="text-2xl leading-tight sm:text-3xl">Made by</h2>
+        <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed">{people.map((p, i) => <span key={p.id}>{i > 0 && ', '}<Link to={`/u/${p.username}`} className="text-marigold underline-offset-4 hover:underline">{p.displayName}</Link></span>)}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-2">{s.theatre && <ButtonLink to={`/theatres/${s.theatre.id}`} className={GOLD}>Visit {s.theatre.name}</ButtonLink>}{s.state !== 'planned' && <Button look="bare" className={LIGHT} onClick={shareIt}><Share2 size={18} />Share this showcase</Button>}</div>
       </footer>
       {open === 'edit' && s.theatre && <ShowcaseForm theatreId={s.theatre.id} initial={s} onClose={close} onSaved={close} />}

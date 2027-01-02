@@ -14,7 +14,7 @@ export function useWorkDraft(initial: WorkDraft) {
 type Inputs = { draft: WorkDraft; set: (p: Partial<WorkDraft>) => void };
 
 export const WordsInput = ({ draft, set }: Inputs) => (
-  <Field label="Your words">{(id) => <textarea id={id} className="field !text-xl !leading-relaxed" rows={11} maxLength={10000} placeholder="A poem, a story, a scene, a few lines" value={draft.body} onChange={(e) => set({ body: e.target.value })} />}</Field>
+  <Field label="Your words">{(id) => <textarea id={id} className="field !text-lg !leading-relaxed" rows={11} maxLength={10000} placeholder="A poem, a story, a scene, a few lines" value={draft.body} onChange={(e) => set({ body: e.target.value })} />}</Field>
 );
 
 /** `only` limits the art forms, for a challenge that asks for certain ones. `unnamed` lets a new work go up without a title. */

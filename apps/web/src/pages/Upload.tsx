@@ -100,7 +100,7 @@ function Form({ challenge, original, theatreId = '' }: { challenge?: ChallengeDe
             {media?.kind === 'image' && <img src={media.previewUrl} alt="Preview of your work" className="hang max-h-[520px] max-w-full rounded-[4px]" />}
             {media?.kind === 'video' && <video src={media.previewUrl} controls className="max-h-[520px] max-w-full rounded-[4px]" />}
             {media?.kind === 'audio' && <audio src={media.previewUrl} controls className="w-full" />}
-            {!media && <><ImagePlus size={44} className="text-green" /><span className="text-xl font-semibold">Choose a file, or drop it here</span><span className="max-w-sm text-muted">Picture, sound or video</span></>}
+            {!media && <><ImagePlus size={44} className="text-green" /><span className="text-lg title">Choose a file, or drop it here</span><span className="max-w-sm text-muted">Picture, sound or video</span></>}
             {media && <span className="font-medium text-green underline">Choose a different file</span>}
           </label>
         )}

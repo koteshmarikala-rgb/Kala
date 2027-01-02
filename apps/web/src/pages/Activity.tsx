@@ -69,7 +69,7 @@ export function Notifications() {
       <Title>Notifications</Title>
       <Load q={q}>{(ns) => ns.length ? <ul className="space-y-2">{ns.map((n) => { const s = sentence(n); return (
         <li key={n.id}><Link to={s.to} onClick={() => track('notification_open', { type: n.kind })} className={`flex items-center gap-4 rounded-2xl p-4 ${n.read ? 'hover:bg-surface' : 'bg-green-soft'}`}>
-          {n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<span className="min-w-0 flex-1 break-words"><span className="line-clamp-3">{s.text}</span><span className="text-[15px] text-muted">{ago(n.createdAt)}</span></span>
+          {n.actors[0] && <Avatar person={n.actors[0]} size={44} />}<span className="min-w-0 flex-1 break-words"><span className="line-clamp-3">{s.text}</span><span className="text-base text-muted">{ago(n.createdAt)}</span></span>
           {n.work?.thumbUrl && <img src={n.work.thumbUrl} alt="" className="size-14 shrink-0 rounded-[4px] object-cover" />}
         </Link></li>); })}</ul> : <Empty title="Nothing new" />}</Load>
       <p className="mt-6 text-center"><Link to="/settings" className="text-green underline">Choose what you’re told about</Link></p>

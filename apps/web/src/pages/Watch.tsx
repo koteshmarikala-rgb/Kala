@@ -46,12 +46,12 @@ function Screen({ videos }: { videos: VideoCard[] }) {
         <video key={now.id} ref={player} src={now.mediaUrl} poster={now.thumbUrl ?? undefined} preload="none" controls playsInline aria-label={now.title} onPlay={(e) => { if (e.currentTarget.currentTime < 0.5) track('video_play', { discipline: now.discipline }); }} className="aspect-video max-h-[74dvh] w-full rounded-2xl bg-[#171a18] object-contain" />
         <div className="mt-4 flex items-start gap-3">
           <Link to={`/u/${now.owner.username}`} tabIndex={-1} aria-hidden><Avatar person={now.owner} size={46} /></Link>
-          <div className="min-w-0 flex-1"><h2 className="text-2xl leading-tight font-semibold break-words"><Link to={`/w/${now.id}`} className="hover:underline">{now.title}</Link></h2>
+          <div className="min-w-0 flex-1"><h2 className="text-xl leading-tight break-words"><Link to={`/w/${now.id}`} className="hover:underline">{now.title}</Link></h2>
             <p className="mt-1 text-muted"><Names w={now} className="text-ink hover:underline" />, {ago(now.createdAt)}{now.theatre && <>, at <Link to={`/theatres/${now.theatre.id}`} className="text-ink hover:underline">{now.theatre.name}</Link></>}</p></div>
           <LikeButton work={now} />
         </div>
         {now.membersOnly && <p className="mt-3 flex items-center gap-1.5 text-muted"><Lock size={15} />Only members of its theatre can see this.</p>}
-        {now.description && <p className="mt-3 text-lg break-words whitespace-pre-line">{now.description}</p>}
+        {now.description && <p className="mt-3 text-base break-words whitespace-pre-line">{now.description}</p>}
         <ButtonLink to={`/w/${now.id}`} look="soft" className="mt-4">Comments and more</ButtonLink>
       </div>
       <div className="min-w-0">

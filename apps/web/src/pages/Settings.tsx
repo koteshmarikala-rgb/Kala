@@ -10,7 +10,7 @@ import { prepareAvatar } from '../lib/media';
 import { Avatar, Button, Check, Chip, Confirm, Dialog, Field, Page, Tip, Title } from '../components/ui';
 
 const flip = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
-const H = ({ children }: { children: ReactNode }) => <h2 className="mt-14 mb-4 text-2xl font-semibold">{children}</h2>;
+const H = ({ children }: { children: ReactNode }) => <h2 className="mt-14 mb-4 text-xl">{children}</h2>;
 
 export function Settings() {
   const { data: me } = useSession();

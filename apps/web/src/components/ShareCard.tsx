@@ -31,7 +31,7 @@ async function draw(g: CanvasRenderingContext2D, logo: CanvasImageSource, w: Wor
   const title = fit(g, w.title, W - EDGE * 2, 2, 72, 44);
   g.fillStyle = POSTER.cream; title.lines.forEach((l, i) => g.fillText(l, EDGE, bottom + i * title.size * 1.1));
   bottom += (title.lines.length - 1) * title.size * 1.1 + 62;
-  const by = fit(g, `by ${credit(w)}${w.ai ? `. ${AI_LABELS[w.ai]}` : ''}`, W - EDGE * 2, 1, 44, 30); g.font = font(400, by.size); g.fillText(by.lines[0]!, EDGE, bottom);
+  const by = fit(g, `by ${credit(w)}${w.ai ? `. ${AI_LABELS[w.ai]}` : ''}`, W - EDGE * 2, 1, 44, 30, (s) => font(400, s)); g.font = font(400, by.size); g.fillText(by.lines[0]!, EDGE, bottom);
   if (w.challenge) {
     const c = fit(g, `My answer to “${w.challenge.title}”`, W - EDGE * 2, 2, 50, 36);
     g.fillStyle = POSTER.marigold; c.lines.forEach((l, i) => g.fillText(l, EDGE, bottom + 85 + i * c.size * 1.15));
@@ -42,7 +42,7 @@ async function draw(g: CanvasRenderingContext2D, logo: CanvasImageSource, w: Wor
 /** A picture of someone's own work, ready for WhatsApp or Instagram. */
 export function ShareCard({ work: w, onClose }: { work: WorkCard; onClose: () => void }) {
   const share = useShare(), { say } = useAct(), path = `/w/${w.id}`, phone = matchMedia('(pointer: coarse)').matches;
-  const { canvas, logo, state, file } = usePoster((g, mark) => draw(g, mark, w), w.id);
+  const { canvas, logo, state, file } = usePoster((g, mark) => draw(g, mark, w), w.id, [w.title, w.body, credit(w), w.challenge?.title].join(' '));
   const send = async () => {
     if (isSingleFile) return say('The card can be sent or saved in the live app, not in this demo.');
     let card: File;

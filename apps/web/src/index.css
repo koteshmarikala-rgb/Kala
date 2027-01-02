@@ -1,21 +1,23 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/dm-sans';
+@import './fonts.css';
 @import '@kala/design-tokens/theme.css';
 
 :root { color-scheme: light; }
 html { scroll-padding-top: 80px; }
-body { text-rendering: optimizeLegibility; margin: 0; background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body { text-rendering: optimizeLegibility; margin: 0; background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
 button:not(:disabled), [role='button'], summary { cursor: pointer; }
 a, button, [role='button'] { -webkit-tap-highlight-color: transparent; }
 ::selection { background: #dce8df; color: var(--color-ink); }
 :focus-visible { outline: 2px solid var(--color-green); outline-offset: 3px; box-shadow: 0 0 0 4px rgb(49 91 76 / 0.16); }
 @layer base {
-  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
+  h1, h2, h3 { text-wrap: balance; font-family: var(--font-title); font-weight: 400; font-synthesis: none; }
   p { text-wrap: pretty; }
 }
 dialog { margin: auto; }
 dialog::backdrop { background: rgb(32 32 31 / 0.5); }
 
+/* A title outside a heading. Tiro has one weight, so the browser must not draw a false bold. */
+@utility title { font-family: var(--font-title); font-weight: 400; font-synthesis: none; }
 @utility field {
   width: 100%; min-height: 46px; padding: 10px 14px; font-size: 16px;
   background: var(--color-surface); border: 1px solid #cfc9bd; border-radius: 10px;

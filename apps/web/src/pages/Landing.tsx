@@ -22,7 +22,7 @@ function Ways({ pair }: { pair?: InterpretationPair }) {
       <li key={w.title} className="flex">
         <Link to={w.to} className="hang group flex w-full overflow-hidden rounded-2xl bg-surface transition-transform duration-200 hover:-translate-y-1 max-sm:items-stretch sm:flex-col">
           <Tile letter={i as 0 | 1 | 2 | 3} className="w-28 shrink-0 self-start sm:w-full" />
-          <span className="flex flex-1 flex-col p-4 sm:p-5"><h3 className="text-2xl font-semibold">{w.title}</h3><span className="mt-1.5 text-muted sm:text-lg sm:leading-snug">{w.text}</span><span className="mt-auto pt-3 font-medium text-green underline underline-offset-4">{w.go}</span></span>
+          <span className="flex flex-1 flex-col p-4 sm:p-5"><h3 className="text-xl">{w.title}</h3><span className="mt-1.5 text-muted sm:text-lg sm:leading-snug">{w.text}</span><span className="mt-auto pt-3 font-medium text-green underline underline-offset-4">{w.go}</span></span>
         </Link>
       </li>))}
     </ul>
@@ -37,7 +37,7 @@ function FindTheatre({ theatres }: { theatres: TheatreCard[] }) {
     <section className="bg-ink text-white">
       <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-          <div><h2 className="text-3xl font-semibold sm:text-4xl">Is your university here? <Tip about="Theatres">Each university, company, city or group of friends can have its own theatre, with its own people, stages and challenges. Any member can open one.</Tip></h2></div>
+          <div><h2 className="text-2xl sm:text-3xl">Is your university here? <Tip about="Theatres">Each university, company, city or group of friends can have its own theatre, with its own people, stages and challenges. Any member can open one.</Tip></h2></div>
           {theatres.length > 3 && <input type="search" aria-label="Find a theatre by name or city" placeholder="Name or city" className="field !w-full text-ink sm:!w-80" value={find} onChange={(e) => setFind(e.target.value)} />}
         </div>
         {found.length > 0 && <div className="mt-9 grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3 [&>a]:ring-1 [&>a]:ring-white/20">{found.slice(0, 3).map((t) => <TheatreTile key={t.id} t={t} />)}</div>}
@@ -64,8 +64,8 @@ export function Landing() {
       <section className="stage-light overflow-hidden bg-green text-white">
         <div className="mx-auto grid max-w-[1200px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr]">
           <div className="pt-12 lg:py-24">
-            <h1 className="max-w-[11ch] text-[clamp(2.55rem,11vw,3.5rem)] leading-[1.02] font-semibold tracking-[-0.055em] sm:text-[60px]">A theatre for creativity.</h1>
-            <p className="mt-5 max-w-lg text-xl leading-[1.55] text-green-soft">Make something, or simply enjoy the show.</p>
+            <h1 className="max-w-[11ch] text-3xl leading-[1.2] sm:text-5xl">A theatre for creativity.</h1>
+            <p className="mt-5 max-w-lg text-lg leading-[1.55] text-green-soft">Make something, or simply enjoy the show.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink to="/signin" className="!bg-marigold !text-ink hover:!bg-[#f2d58d]">Join KALA</ButtonLink>
               <ButtonLink to="/theatres" look="bare" className="border border-white/50 !text-white hover:!bg-white/10">See the theatres</ButtonLink>
@@ -81,7 +81,7 @@ export function Landing() {
       </section>
       <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6">
         {main && <section aria-label="On now" className="mb-16"><ChallengePanel c={main} />{open.length > 1 && <p className="mt-4"><Link to="/challenges" className="inline-flex min-h-11 items-center font-medium text-green underline underline-offset-4">See all {open.length} challenges running now</Link></p>}</section>}
-        <h2 className="max-w-2xl text-3xl font-semibold sm:text-4xl">Every person has a place. Every creation has an audience.</h2>
+        <h2 className="max-w-2xl text-2xl sm:text-3xl">Every person has a place. Every creation has an audience.</h2>
         <Ways pair={pairs[0]} />
       </div>
       {theatres && <FindTheatre theatres={theatres} />}
@@ -92,10 +92,10 @@ export function Landing() {
       </div>
       <section className="bg-terracotta">
         <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-14 sm:px-6 md:grid-cols-3">
-          {[['Your work stays yours', 'No AI training. No selling your data.'], ['Taste, not follower counts', 'Popularity never decides who you’re shown.'], ['Real people moderate', 'A person reads every report.']].map(([t, b]) => <div key={t}><h2 className="text-2xl font-semibold">{t}</h2><p className="mt-2 text-lg">{b}</p></div>)}
+          {[['Your work stays yours', 'No AI training. No selling your data.'], ['Taste, not follower counts', 'Popularity never decides who you’re shown.'], ['Real people moderate', 'A person reads every report.']].map(([t, b]) => <div key={t}><h2 className="text-xl">{t}</h2><p className="mt-2 text-base">{b}</p></div>)}
         </div>
       </section>
-      <section className="px-4 py-20 text-center"><h2 className="text-4xl font-semibold tracking-[-0.04em] sm:text-[56px] sm:leading-[1.05]">Where art comes alive</h2><p className="mx-auto mt-4 max-w-md text-lg text-muted">Free to join.</p><ButtonLink to="/signin" className="mt-7">Join KALA</ButtonLink></section>
+      <section className="px-4 py-20 text-center"><h2 className="text-2xl sm:text-4xl">Where art comes alive</h2><p className="mx-auto mt-4 max-w-md text-base text-muted">Free to join.</p><ButtonLink to="/signin" className="mt-7">Join KALA</ButtonLink></section>
     </>
   );
 }
@@ -121,7 +121,7 @@ export function SignIn() {
   if (sent) return (
     <Page narrow>
       <Title>Check your email</Title>
-      <p className="text-lg">We sent a sign-in link to <strong className="break-all">{sent}</strong>. Open it on this device. It works once and expires after an hour.</p>
+      <p className="text-base">We sent a sign-in link to <strong className="break-all">{sent}</strong>. Open it on this device. It works once and expires after an hour.</p>
       <p className="mt-3 text-muted">Nothing after a few minutes? Look in your spam folder.</p>
       <div className="mt-6 flex flex-wrap gap-2"><Button look="quiet" disabled={busy} onClick={send}>Send it again</Button><Button look="bare" onClick={() => setSent('')}>Use another address</Button></div>
     </Page>

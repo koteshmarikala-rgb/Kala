@@ -41,7 +41,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
       className={`sheet max-h-[88dvh] w-full rounded-2xl bg-surface p-0 text-ink ${wide ? 'max-w-2xl' : 'max-w-md'}`}>
       <div className="p-5 sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 id={id} className="pt-1.5 text-2xl font-semibold">{title}</h2>
+          <h2 id={id} className="pt-1.5 text-xl">{title}</h2>
           <IconButton label="Close" onClick={onClose} className="-mt-1 -mr-2"><X size={22} /></IconButton>
         </div>
         {children}
@@ -72,7 +72,7 @@ export function Tip({ about, children, className = '' }: { about: string; childr
 /** `hint` stays in sight, for what people must know. `tip` waits behind an "i". */
 export function Field({ label, hint, tip, children }: { label: string; hint?: ReactNode; tip?: ReactNode; children: (id: string) => ReactNode }) {
   const id = useId();
-  return <div><div className="mb-1.5 flex items-center"><label htmlFor={id} className="font-medium">{label}</label>{tip && <Tip about={label.replace(' (optional)', '')}>{tip}</Tip>}</div>{children(id)}{hint && <p className="mt-1.5 text-[15px] text-muted">{hint}</p>}</div>;
+  return <div><div className="mb-1.5 flex items-center"><label htmlFor={id} className="font-medium">{label}</label>{tip && <Tip about={label.replace(' (optional)', '')}>{tip}</Tip>}</div>{children(id)}{hint && <p className="mt-1.5 text-base text-muted">{hint}</p>}</div>;
 }
 export const Check = ({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) => (
   <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-green" /><span>{children}</span></label>
@@ -82,7 +82,7 @@ export const Chip = ({ on, onClick, children }: { on: boolean; onClick: () => vo
 );
 
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
-  <div className="rounded-2xl bg-green-soft px-6 py-12 text-center"><p className="text-xl font-semibold">{title}</p>{children && <div className="mx-auto mt-2 max-w-md text-green-deep">{children}</div>}</div>
+  <div className="rounded-2xl bg-green-soft px-6 py-12 text-center"><p className="text-lg title">{title}</p>{children && <div className="mx-auto mt-2 max-w-md text-green-deep">{children}</div>}</div>
 );
 
 const Skeleton = () => (
@@ -101,4 +101,4 @@ export function Load<T>({ q, children }: { q: UseQueryResult<T>; children: (data
 export const Page = ({ children, narrow }: { children: ReactNode; narrow?: boolean }) =>
   <div className={`mx-auto w-full px-4 pt-6 pb-16 sm:px-6 md:pt-10 ${narrow ? 'max-w-2xl' : 'max-w-[1200px]'}`}>{children}</div>;
 export const Title = ({ children, sub, tip }: { children: ReactNode; sub?: ReactNode; tip?: string }) =>
-  <header className="mb-7"><div className="flex items-center gap-1"><h1 className="min-w-0 text-[34px] leading-[1.08] font-semibold break-words sm:text-[42px]">{children}</h1>{tip && <Tip about={typeof children === 'string' ? children : 'About this page'}>{tip}</Tip>}</div>{sub && <p className="mt-2 max-w-2xl text-lg text-muted">{sub}</p>}</header>;
+  <header className="mb-7"><div className="flex items-center gap-1"><h1 className="min-w-0 text-2xl sm:text-3xl leading-[1.2] break-words">{children}</h1>{tip && <Tip about={typeof children === 'string' ? children : 'About this page'}>{tip}</Tip>}</div>{sub && <p className="mt-2 max-w-2xl text-base sm:text-lg text-muted">{sub}</p>}</header>;

@@ -31,7 +31,7 @@ function draw(g: CanvasRenderingContext2D, logo: CanvasImageSource, name: string
 export function Invite({ theatre: t, onClose }: { theatre: TheatreCard; onClose: () => void }) {
   const share = useShare(), { say } = useAct();
   const path = t.needsInvite ? `/theatres/${t.id}/join/${t.inviteCode}` : `/theatres/${t.id}`, link = sharedLink('theatre', path);
-  const { canvas, logo, state, file } = usePoster((g, mark) => draw(g, mark, t.name, link), t.name + link);
+  const { canvas, logo, state, file } = usePoster((g, mark) => draw(g, mark, t.name, link), t.name + link, t.name);
   const save = async () => {
     if (isSingleFile) return say('The poster can be downloaded in the live app, not in this demo.');
     try { download(await file(`${t.name}-poster`)); track('share_link', { what: 'theatre', method: 'poster' }); } catch { say('The poster couldn’t be made. Take a screenshot instead.'); }

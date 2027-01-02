@@ -39,11 +39,11 @@ function Detail({ w }: { w: WorkDetail }) {
           <Media w={w} url={w.mediaUrl} body={w.body} />
         </div>
         <div className="min-w-0">
-          <h1 className="text-[34px] leading-[1.1] font-semibold break-words">{w.title}</h1>
+          <h1 className="text-2xl sm:text-3xl leading-[1.2] break-words">{w.title}</h1>
           <Link to={`/u/${w.owner.username}`} className="mt-4 flex items-center gap-3"><Avatar person={w.owner} size={46} /><span><span className="block font-semibold">{w.owner.displayName}</span><span className="text-muted">{w.owner.city}</span></span>{w.owner.isFounding && <Founding />}</Link>
           {w.makers.length > 0 && <ul aria-label="Made with">{w.makers.map((p) => <li key={p.id} className="mt-2 flex items-center gap-3"><Link to={`/u/${p.username}`} className="flex min-w-0 items-center gap-3"><Avatar person={p} size={46} /><span className="min-w-0"><span className="block font-semibold">{p.displayName}</span><span className="text-muted">Made it together</span></span></Link>{p.id === me?.id && <button type="button" className="min-h-11 text-muted underline underline-offset-4" onClick={() => act(() => api.removeMaker(w.id, p.id), 'Your name is off this work.')}>Take my name off</button>}</li>)}</ul>}
           {w.asked.length > 0 && <button type="button" className="mt-2 min-h-11 text-left text-muted underline underline-offset-4" onClick={() => setOpen('makers')}>Waiting for {w.asked.map((p) => p.displayName).join(', ')} to say yes</button>}
-          {w.askedToMake && <section className="mt-5 rounded-2xl bg-marigold p-5"><h2 className="text-xl font-semibold">Did you make this with {w.owner.displayName}?</h2><p className="mt-1">Your name goes beside theirs, and it shows on your profile.</p>
+          {w.askedToMake && <section className="mt-5 rounded-2xl bg-marigold p-5"><h2 className="text-lg">Did you make this with {w.owner.displayName}?</h2><p className="mt-1">Your name goes beside theirs, and it shows on your profile.</p>
             <div className="mt-3 flex flex-wrap gap-2"><Button className="!bg-ink !text-canvas hover:!bg-black" onClick={() => act(() => api.answerMaker(w.id, true), 'Your name is on it.')}>Yes, add my name</Button><Button look="bare" onClick={() => act(() => api.answerMaker(w.id, false), 'Declined. They aren’t told.')}>No</Button></div></section>}
           {!w.hidden && <div className="mt-6"><Perception w={w} one={(c) => <One key={c.id} c={c} w={w} />} onAddMeaning={() => setOpen('edit')} writeBack={w.myView && <CommentBox workId={w.id} parentId={w.myView.id} placeholder={`Write back to ${w.owner.displayName}`} calm />} /></div>}
           {tucked ? <Button look="quiet" className="mb-6" onClick={() => setMore(true)}>More about this work</Button> : <>
@@ -64,7 +64,7 @@ function Detail({ w }: { w: WorkDetail }) {
           {(w.challenge || w.picked || w.theatre || w.membersOnly) && <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1">{w.picked && <Picked work={w} />}{(w.theatre || w.membersOnly) && <span className="inline-flex items-center gap-1.5">{w.membersOnly && <Lock size={15} />}{w.theatre ? <span>{w.membersOnly ? 'Only for members of ' : 'On stage at '}<Link to={`/theatres/${w.theatre.id}`} className="font-medium text-green underline underline-offset-4">{w.theatre.name}</Link>{w.place && `, ${w.place.name}`}</span> : 'Its theatre has closed, so only you can see this'}</span>}{w.challenge && <span>Made for <Link to={`/challenges/${w.challenge.id}`} className="font-medium text-green underline underline-offset-4">{w.challenge.title}</Link></span>}</p>}
           {challenge?.voting && challenge.canEnter && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-green-soft p-4"><p className="text-green-deep">{challenge.myVote === w.id ? 'This has your vote in the challenge.' : 'Is this your favourite in the challenge?'}</p><VoteButton c={challenge} work={w} /></div>}
           {w.showcases.length > 0 && <p className="mb-5">Shown in {w.showcases.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link to={`/showcases/${s.id}`} className="font-medium text-green underline underline-offset-4">{s.title}</Link></span>)}</p>}
-          {w.description && <p className="text-lg break-words whitespace-pre-line">{w.description}</p>}
+          {w.description && <p className="text-base break-words whitespace-pre-line">{w.description}</p>}
           <p className="mt-4 text-muted">{w.discipline}, shared {ago(w.createdAt)}{w.ai && `. ${AI_LABELS[w.ai]}`}{w.noAiTraining ? '. No AI training.' : w.ai && '.'}</p>
           <p className="mt-1 flex flex-wrap gap-x-4">{w.tags.map((t) => <Link key={t} to={`/discover?tab=works&q=${encodeURIComponent(`#${t}`)}`} className="flex min-h-9 items-center text-green hover:underline">#{t}</Link>)}</p>
           <Comments w={w} />
@@ -74,7 +74,7 @@ function Detail({ w }: { w: WorkDetail }) {
       {!tucked && <div className="mt-16">
         {mine && fresh && <Suggestions title="Your work is up. Now meet someone" />}
         {w.interpretations.length > 0 ? <Section title={plural(w.interpretations.length, 'interpretation')} show={1}><Wall works={w.interpretations} wide below={mine ? (x) => <Button look="bare" className="-ml-5 text-muted" aria-label={`Unlink ${x.title} from my work`} onClick={() => act(() => api.unlinkInterpretation(x.id), 'It’s no longer linked to your work.')}>Unlink</Button> : undefined} /></Section>
-          : !ours && !w.hidden && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-6"><p className="max-w-xl text-lg">Answer this with a work of your own<Tip about="Interpret">A picture, a sound or a few lines. The two works stay linked.</Tip></p><ButtonLink to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret this</ButtonLink></div>}
+          : !ours && !w.hidden && <div className="mb-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green-soft p-6"><p className="max-w-xl text-base">Answer this with a work of your own<Tip about="Interpret">A picture, a sound or a few lines. The two works stay linked.</Tip></p><ButtonLink to={`/upload/interpret/${w.id}`}><Brush size={18} />Interpret this</ButtonLink></div>}
         <Section title="Collected in" show={w.inCollections.length}><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">{w.inCollections.map((c) => <CollectionTile key={c.id} c={c} />)}</div></Section>
         <Section title={`More from ${w.owner.displayName}`} show={w.moreByOwner.length}><Wall works={w.moreByOwner} wide /></Section>
       </div>}
@@ -123,7 +123,7 @@ function Comments({ w }: { w: WorkDetail }) {
   const { data: me } = useSession(), mine = w.ownerId === me?.id;
   return (
     <section className="mt-8 border-t border-line pt-6">
-      <h2 className="text-xl font-semibold">{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</h2>
+      <h2 className="text-lg">{w.commentCount ? plural(w.commentCount, 'comment') : 'Comments'}</h2>
       {w.wantsFeedback && !mine && <p className="mt-1 text-green">{w.owner.displayName} would like feedback</p>}
       <CommentBox workId={w.id} starters={mine ? undefined : w.wantsFeedback ? ['What works well is ', 'One thing to try is ', 'I’m curious about '] : ['What stayed with me is ', 'I’d love to know ']} />
       {w.comments.map((c) => <One key={c.id} c={c} w={w} />)}
@@ -140,12 +140,12 @@ function One({ c, w }: { c: CommentView & { feeling?: Feeling | null }; w: WorkD
   // Only what people saw carries a feeling, and the artist answers each of those once.
   const quick = c.feeling !== undefined && (w.ownerId === me?.id || w.isMaker) && !c.replies.some((r) => r.authorId === me?.id);
   const say = async (words: string) => { if (await act(async () => { await api.addComment(w.id, words, c.id); return true; }, `${c.author.displayName} is told.`)) track('comment', { is_reply: true }); };
-  const link = 'min-h-11 pr-4 text-[15px] text-muted hover:text-ink';
+  const link = 'min-h-11 pr-4 text-base text-muted hover:text-ink';
   return (
     <div className="mt-4 flex gap-3">
       <Avatar person={c.author} size={36} />
       <div className="min-w-0 flex-1">
-        <p><Link to={`/u/${c.author.username}`} className="font-semibold">{c.author.displayName}</Link> <span className="text-[15px] text-muted">{ago(c.createdAt)}</span></p>
+        <p><Link to={`/u/${c.author.username}`} className="font-semibold">{c.author.displayName}</Link> <span className="text-base text-muted">{ago(c.createdAt)}</span></p>
         {c.feeling && <p className="mt-1"><Felt feeling={c.feeling} /></p>}
         <p className="break-words whitespace-pre-line">{c.body}</p>
         {quick && <div className="mt-2 flex flex-wrap gap-2">{REPLIES.map((r) => <Button key={r} look="soft" className="!px-4" onClick={() => say(r)}>{r}</Button>)}</div>}

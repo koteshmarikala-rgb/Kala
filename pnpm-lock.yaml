@@ -169,9 +169,21 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.1)
-      '@fontsource-variable/dm-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
+      '@fontsource-variable/manrope':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource-variable/noto-sans-devanagari':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource-variable/noto-sans-telugu':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/tiro-devanagari-hindi':
+        specifier: ^6.0.2
+        version: 6.0.2
+      '@fontsource/tiro-telugu':
+        specifier: ^6.0.2
+        version: 6.0.2
       '@kala/analytics':
         specifier: workspace:*
         version: link:../../packages/analytics
@@ -862,8 +874,20 @@ packages:
     resolution: {integrity: sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg==}
     hasBin: true
 
-  '@fontsource-variable/dm-sans@5.3.1':
-    resolution: {integrity: sha512-0BcrkzE8zG/6tShi1iXIZ2HXRflTtgtKICxRGOOls/+oxrOhDRbDGdmHvRIe4DY6XcDVP6fukIQJGBSmNEygeg==}
+  '@fontsource-variable/manrope@6.0.1':
+    resolution: {integrity: sha512-oMorYr2x0t8isHzc47hbGxE247YXt/XjLH5hqoZt/VV9bxtgXq8X2BY1cs7zayibf3TwRLqOchzx++kcAkjxSg==}
+
+  '@fontsource-variable/noto-sans-devanagari@6.0.1':
+    resolution: {integrity: sha512-6fh3USIuRAijzgF7Qfefg25ng5bb8ArRcO+r4cMT9WSB2tjLKAOyEFT2Hc23NxPfl3xjBR4BMYxspZA6LFqlWA==}
+
+  '@fontsource-variable/noto-sans-telugu@6.0.1':
+    resolution: {integrity: sha512-HXP6KR+An/EK3wS6iKMMGlZXo1mC0crbn23C3uDGivy1yemTXvU5Kaxe5ncMnFCM8HF4pncHMuOEbdHWOUXRjA==}
+
+  '@fontsource/tiro-devanagari-hindi@6.0.2':
+    resolution: {integrity: sha512-pqHvzO+IPE7dQqVYZnMnX+TIBacx825ZR3HbLKhMQRP2hM4zIkiiRCcZLK3mwyQFC9EdJAdH5lnCeyJAT1/a0A==}
+
+  '@fontsource/tiro-telugu@6.0.2':
+    resolution: {integrity: sha512-Lq/De2+OphcXeymEp4rdrbhcf42in7S23v0cskes+wpmHBjXzjIMvbuDX8C9u++8SAsEvXrMIb8QjvOlVUi/XQ==}
 
   '@isaacs/ttlcache@1.4.1':
     resolution: {integrity: sha512-RQgQ4uQ+pLbqXfOmieB91ejmLwvSgv9nLx6sT6sD83s7umBypgg+OIBOBbEUiJXrfpnp9j0mRhYYdzp9uqq3lA==}
@@ -4294,7 +4318,15 @@ snapshots:
       chalk: 4.1.2
       js-yaml: 4.3.3
 
-  '@fontsource-variable/dm-sans@5.3.1': {}
+  '@fontsource-variable/manrope@6.0.1': {}
+
+  '@fontsource-variable/noto-sans-devanagari@6.0.1': {}
+
+  '@fontsource-variable/noto-sans-telugu@6.0.1': {}
+
+  '@fontsource/tiro-devanagari-hindi@6.0.2': {}
+
+  '@fontsource/tiro-telugu@6.0.2': {}
 
   '@isaacs/ttlcache@1.4.1': {}
 

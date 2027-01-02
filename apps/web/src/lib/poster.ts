@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
 export const POSTER = { indigo: '#231b52', cream: '#fff3df', marigold: '#f6b022', vermilion: '#e5432d', teal: '#0b7f7a' };
-export const font = (weight: number, size: number) => `${weight} ${size}px "DM Sans Variable", sans-serif`;
+export const font = (weight: number, size: number) => `${weight} ${size}px "Manrope Variable", "Noto Sans Telugu Variable", "Noto Sans Devanagari Variable", sans-serif`;
+const titleFont = (size: number) => `400 ${size}px "Tiro Telugu", "Tiro Devanagari Hindi", Georgia, serif`;
 
 /** Breaks text into lines, shrinking it until it fits the space. */
-export function fit(g: CanvasRenderingContext2D, text: string, width: number, most: number, from: number, least = 40) {
+export function fit(g: CanvasRenderingContext2D, text: string, width: number, most: number, from: number, least = 40, face = titleFont) {
   for (let size = from; ; size -= 4) {
-    g.font = font(600, size);
+    g.font = face(size);
     const lines = text.split('\n').flatMap((row) => {
       const out: string[] = [''];
       for (const word of row.split(/\s+/)) {
@@ -28,8 +29,8 @@ export const picture = (src: string) => new Promise<HTMLImageElement>((ok, no) =
   i.src = src.startsWith('http') ? `${src}${src.includes('?') ? '&' : '?'}card=1` : src;
 });
 
-/** Draws a picture on a canvas, with the logo at hand. Give the hidden element that holds a <Logo /> as `logo`. */
-export function usePoster(paint: (g: CanvasRenderingContext2D, logo: HTMLImageElement) => void | Promise<void>, key: string) {
+/** Draws a picture on a canvas, with the logo at hand. Give the hidden element that holds a <Logo /> as `logo`, and everything people wrote that is drawn as `words`. */
+export function usePoster(paint: (g: CanvasRenderingContext2D, logo: HTMLImageElement) => void | Promise<void>, key: string, words: string) {
   const canvas = useRef<HTMLCanvasElement>(null), logo = useRef<HTMLDivElement>(null), latest = useRef(paint);
   const [state, setState] = useState<'drawing' | 'ready' | 'failed'>('drawing');
   latest.current = paint;
@@ -38,7 +39,8 @@ export function usePoster(paint: (g: CanvasRenderingContext2D, logo: HTMLImageEl
     (async () => {
       const svg = logo.current!.querySelector('svg')!.cloneNode(true) as SVGElement;
       svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', '1240'); svg.setAttribute('height', '310');
-      await document.fonts.load(font(600, 40)).catch(() => {});
+      // Each script's letters are a file of their own, fetched only for words that need them.
+      await Promise.all([titleFont(40), ...[400, 500, 600].map((w) => font(w, 40))].map((f) => document.fonts.load(f, `Kala ${words}`))).catch(() => {});
       const mark = await picture(`data:image/svg+xml,${encodeURIComponent(svg.outerHTML)}`);
       if (gone) return;
       await latest.current(canvas.current!.getContext('2d')!, mark);

@@ -28,7 +28,7 @@ export function AccountMenu({ me }: { me: Profile }) {
     <div ref={box} className="relative ml-1 shrink-0">
       <button ref={button} type="button" aria-label="Your account" aria-expanded={open} onClick={() => setOpen(!open)} className={`flex size-11 items-center justify-center rounded-full ${open ? 'bg-green-soft' : 'hover:bg-ink/5'}`}><Avatar person={me} size={36} /></button>
       {open && <div className="absolute top-full right-0 z-10 mt-2 w-64 rounded-2xl border border-line bg-surface p-2 shadow-xl">
-        <p className="truncate px-3 pt-2 font-semibold">{me.displayName}</p><p className="truncate px-3 pb-2 text-[15px] text-muted">@{me.username}</p>
+        <p className="truncate px-3 pt-2 font-semibold">{me.displayName}</p><p className="truncate px-3 pb-2 text-base text-muted">@{me.username}</p>
         <ul className="border-t border-line pt-2">
           <li><Link to={`/u/${me.username}`} onClick={() => setOpen(false)} className={row}><UserRound size={20} aria-hidden />Your profile</Link></li>
           <li><Link to="/connections" onClick={() => setOpen(false)} className={row}><UsersRound size={20} aria-hidden />Connections</Link></li>

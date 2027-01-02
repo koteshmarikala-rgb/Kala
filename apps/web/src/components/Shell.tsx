@@ -9,7 +9,7 @@ import { GuideNext } from './Guide';
 import { Logo } from './Logo';
 import { Avatar, Button, ButtonLink, Dialog } from './ui';
 
-const Badge = ({ n, className = '' }: { n?: number; className?: string }) => (n ? <span className={`absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[13px] font-semibold text-white ${className}`}>{n > 9 ? '9+' : n}</span> : null);
+const Badge = ({ n, className = '' }: { n?: number; className?: string }) => (n ? <span className={`absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-sm font-semibold text-white ${className}`}>{n > 9 ? '9+' : n}</span> : null);
 
 function DemoBar({ demo }: { demo: DemoApi }) {
   const { data: me } = useSession(), { act } = useAct(), navigate = useNavigate();
@@ -18,7 +18,7 @@ function DemoBar({ demo }: { demo: DemoApi }) {
   const go = async (work: () => Promise<void>, to: string, done: string) => { setOpen(false); await act(work, done); navigate(to); };
   return (
     <div className="bg-ink text-canvas">
-      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 text-[15px] sm:px-6">
+      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 text-base sm:px-6">
         <p className="min-w-0 truncate">Demo with sample people{me?.displayName ? `. You are ${me.displayName}` : ''}</p>
         <button type="button" onClick={() => setOpen(true)} className="min-h-11 shrink-0 font-medium underline underline-offset-4">Switch person</button>
       </div>
@@ -70,14 +70,14 @@ export function Shell({ embedded }: { embedded?: boolean }) {
         {member && <GuideNext />}
       </header>
       <main id="main"><Outlet /></main>
-      {!writing && <footer className="border-t border-line px-4 py-8 text-center text-[15px] text-muted">
+      {!writing && <footer className="border-t border-line px-4 py-8 text-center text-base text-muted">
         <Logo className="mx-auto mb-4 h-7 w-28 rounded-md" />
         <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5">{[['guidelines', 'Community Guidelines'], ['terms', 'Terms'], ['privacy', 'Privacy'], ['ai', 'AI and your work'], ['grievance', 'Raise a concern']].map(([p, l]) => <Link key={p} to={`/legal/${p}`} className="flex min-h-11 items-center hover:text-ink">{l}</Link>)}</nav>
       </footer>}
       {member && (
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(32_32_31/0.07)] md:hidden">
           {TABS.map(([to, label, Icon]) => (
-            <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[13px] tracking-tight ${isActive ? 'font-semibold text-green' : 'text-muted'}`}>
+            <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-sm tracking-tight ${isActive ? 'font-semibold text-green' : 'text-muted'}`}>
               {label === 'Create' ? <span className="flex h-7 w-11 items-center justify-center rounded-full bg-green text-white"><Icon size={20} /></span> : <Icon size={23} />}{label}
             </NavLink>
           ))}

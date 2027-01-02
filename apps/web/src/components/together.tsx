@@ -61,7 +61,7 @@ export const showDates = (s: ShowcaseCard) => s.state === 'planned' ? `Opens ${d
 export const ShowcaseTile = ({ s, inside }: { s: ShowcaseCard; inside?: boolean }) => (
   <Link to={`/showcases/${s.id}`} className="hang flex h-full flex-col overflow-hidden rounded-2xl bg-ink text-white transition-transform duration-200 hover:-translate-y-1">
     {s.covers.length > 0 && <span className="grid h-52 auto-cols-fr grid-flow-col gap-0.5 sm:h-64">{s.covers.map((u, i) => <img key={i} src={u} alt="" loading="lazy" className="h-52 w-full object-cover sm:h-64" />)}</span>}
-    <span className="flex flex-1 flex-col p-5 sm:p-7"><span className="text-marigold">{showDates(s)}</span><span className="mt-1 text-[28px] leading-tight font-semibold break-words">{s.title}</span>
+    <span className="flex flex-1 flex-col p-5 sm:p-7"><span className="text-marigold">{showDates(s)}</span><span className="mt-1 text-xl sm:text-2xl leading-tight title break-words">{s.title}</span>
       {s.statement && <span className="mt-2 line-clamp-2 text-white/85">{s.statement}</span>}<span className="mt-auto pt-4 text-white/75">{plural(s.count, 'work')}{s.theatre && !inside && `, at ${s.theatre.name}`}</span></span>
   </Link>
 );
@@ -90,7 +90,7 @@ export function ShowcaseForm({ theatreId, initial, works = [], chosen = [], titl
           <Field label="First day">{(id) => <input id={id} type="date" required className="field" value={f.first} onChange={(e) => set({ first: e.target.value })} />}</Field>
           <Field label="Last day (optional)">{(id) => <input id={id} type="date" className="field" min={f.first} value={f.last} onChange={(e) => set({ last: e.target.value })} />}</Field>
         </div>
-        <section><h3 className="font-medium">{rooms.length ? 'In this order' : 'Choose the works'}</h3>
+        <section><h3 className="">{rooms.length ? 'In this order' : 'Choose the works'}</h3>
           <ol className="mt-2 space-y-3">{rooms.map(({ work: w, label }, i) => (
             <li key={w.id} className="flex gap-3 rounded-xl border border-line p-2.5">
               <span className="block size-20 shrink-0 overflow-hidden rounded-[4px] [&>*]:h-full [&>*]:object-cover"><Cover work={w} mini /></span>

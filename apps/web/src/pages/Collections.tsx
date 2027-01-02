@@ -46,10 +46,10 @@ function Detail({ c, mine, me, admin, visitor }: { c: CollectionDetail; mine: bo
   };
   return (
     <>
-      {visitor && <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green p-6 text-white"><p className="text-lg">Collect works like these.</p><ButtonLink to="/signin" state={{ from: '/collections' }} className="!bg-marigold !text-ink">Join KALA</ButtonLink></div>}
+      {visitor && <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-green p-6 text-white"><p className="text-base">Collect works like these.</p><ButtonLink to="/signin" state={{ from: '/collections' }} className="!bg-marigold !text-ink">Join KALA</ButtonLink></div>}
       <header className="mb-8">
-        <h1 className="text-[34px] leading-[1.08] font-semibold break-words sm:text-[46px]">{c.title}</h1>
-        {c.description && <p className="mt-3 max-w-2xl text-lg text-muted">{c.description}</p>}
+        <h1 className="text-2xl sm:text-3xl leading-[1.2] break-words">{c.title}</h1>
+        {c.description && <p className="mt-3 max-w-2xl text-base sm:text-lg text-muted">{c.description}</p>}
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
           {c.theatre ? <span>Curated together at <Link to={`/theatres/${c.theatre.id}`} className="font-medium text-green underline underline-offset-4">{c.theatre.name}</Link></span> : <Link to={`/u/${c.owner.username}`} className="flex items-center gap-2.5 font-medium"><Avatar person={c.owner} size={36} />{c.owner.displayName}</Link>}
           <span className="flex items-center gap-1.5 text-muted">{!c.isPublic && <Lock size={16} />}{plural(c.count, 'work')}{!c.isPublic && (c.theatre ? ', members only' : ', private')}{c.featured && ', featured by KALA'}</span>
@@ -81,9 +81,9 @@ function Row({ w, i, mine, by, canRemove, up, remove }: { w: WorkCard; i: number
   const s = useSortable({ id: w.id, disabled: !mine });
   return (
     <li ref={s.setNodeRef} style={{ transform: CSS.Transform.toString(s.transform), transition: s.transition }} className={`flex items-center gap-3 rounded-2xl bg-surface p-3 sm:gap-5 sm:p-4 ${s.isDragging ? 'relative z-10 shadow-2xl' : 'border border-line'}`}>
-      <span className={`w-8 shrink-0 text-center font-semibold tabular-nums sm:w-14 ${i === 0 ? 'text-4xl text-terracotta sm:text-6xl' : 'text-2xl sm:text-4xl'}`}>{i + 1}</span>
+      <span className={`w-8 shrink-0 text-center title tabular-nums sm:w-14 ${i === 0 ? 'text-2xl text-terracotta sm:text-4xl' : 'text-xl sm:text-3xl'}`}>{i + 1}</span>
       <Link to={`/w/${w.id}`} className={`block shrink-0 overflow-hidden rounded-[4px] ${i === 0 ? 'size-28 sm:size-56' : 'size-20 sm:size-32'} [&>*]:h-full [&>*]:object-cover`}><Cover work={w} mini /></Link>
-      <div className="min-w-0 flex-1"><h2 className={`line-clamp-2 font-semibold ${i === 0 ? 'text-xl sm:text-3xl' : 'text-lg sm:text-xl'}`}><Link to={`/w/${w.id}`}>{w.title}</Link></h2><p className="text-muted"><Names w={w} /></p>{by && <p className="text-[15px] text-green">Added by {by.name}</p>}
+      <div className="min-w-0 flex-1"><h2 className={`line-clamp-2 ${i === 0 ? 'text-lg sm:text-3xl' : 'text-lg sm:text-xl'}`}><Link to={`/w/${w.id}`}>{w.title}</Link></h2><p className="text-muted"><Names w={w} /></p>{by && <p className="text-base text-green">Added by {by.name}</p>}
         {canRemove && <div className="-ml-3 flex">{mine && <IconButton label={`Move ${w.title} up`} disabled={i === 0} onClick={up}><ArrowUp size={19} /></IconButton>}<IconButton label={`Remove ${w.title}`} onClick={remove}><X size={19} /></IconButton></div>}
       </div>
       {mine && <button type="button" {...s.attributes} {...s.listeners} aria-label={`Drag ${w.title} to a new rank`} className="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted"><GripVertical /></button>}
